@@ -179,3 +179,90 @@ def test_a_403_model_deny_code_keeps_its_code_and_status(code):
             chat(c)
     assert caught.value.code == code
     assert caught.value.status_code == 403
+
+
+def test_nrouter_auto_wire_forwards_options_parses_headers_and_raises_cost_band_unsatisfiable():
+    import json
+    from nroutersdk import is_retryable, nRouterRequestError
+
+    seen = {}
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["body"] = json.loads(request.content.decode("utf-8"))
+        return httpx.Response(
+            200,
+            headers={
+                "x-nr-request-id": "req-auto-py",
+                "x-nr-routing": "auto",
+                "x-nr-model": "deepseek/deepseek-chat",
+                "x-nr-funding-source": "credits",
+            },
+            json={
+                "id": "chatcmpl-auto-py",
+                "object": "chat.completion",
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "routed"},
+                        "finish_reason": "stop",
+                    }
+                ],
+            },
+        )
+
+    c = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(ok_handler)),
+        max_retries=0,
+    )
+    with c:
+        res = c.chat.completions.create(
+            model="nrouter/auto",
+            messages=[{"role": "user", "content": "route me"}],
+            extra_body={
+                "nrouter_optimize": "cost",
+                "nrouter_cost_band": "low",
+                "nrouter_fallbacks": ["gpt-4o-mini", "claude-haiku-4-5"],
+            },
+        )
+        assert res.choices[0].message.content == "routed"
+        assert seen["path"] == "/v1/chat/completions"
+        assert seen["body"]["model"] == "nrouter/auto"
+        assert seen["body"]["nrouter_optimize"] == "cost"
+        assert seen["body"]["nrouter_cost_band"] == "low"
+        assert seen["body"]["nrouter_fallbacks"] == ["gpt-4o-mini", "claude-haiku-4-5"]
+        assert c.last_response is not None
+        assert c.last_response.model == "deepseek/deepseek-chat"
+        assert c.last_response.funding_source == "credits"
+
+    def err_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            headers={"x-nr-request-id": "req-band-py"},
+            json={
+                "error": {
+                    "type": "invalid_request_error",
+                    "code": "cost_band_unsatisfiable",
+                    "message": "no model satisfies low band",
+                }
+            },
+        )
+
+    c_err = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(err_handler)),
+        max_retries=0,
+    )
+    with c_err:
+        with pytest.raises(nRouterRequestError) as caught:
+            c_err.chat.completions.create(
+                model="nrouter/auto",
+                messages=[{"role": "user", "content": "route me"}],
+                extra_body={"nrouter_cost_band": "low"},
+            )
+    assert caught.value.code == "cost_band_unsatisfiable"
+    assert caught.value.status_code == 400
+    assert is_retryable(caught.value) is False

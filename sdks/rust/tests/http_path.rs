@@ -580,3 +580,78 @@ async fn budget_exceeded_402_envelope_maps_to_budget_exceeded_variant() {
     }
     assert!(!err.is_retryable());
 }
+
+#[tokio::test]
+async fn nrouter_auto_forwards_options_parses_headers_and_maps_cost_band_unsatisfiable() {
+    use nrouter::options::{build_extra_body, FeatureOptions};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    tokio::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        for idx in 0..2 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let n = socket.read(&mut buf).await.unwrap();
+            tx.send(String::from_utf8_lossy(&buf[..n]).into_owned())
+                .unwrap();
+            if idx == 0 {
+                let body = r#"{"id":"chatcmpl-auto-rs","choices":[{"message":{"content":"ok"}}]}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nx-nr-request-id: req-auto-rs\r\nx-nr-routing: auto\r\nx-nr-model: deepseek/deepseek-chat\r\nx-nr-funding-source: credits\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                socket.write_all(resp.as_bytes()).await.unwrap();
+            } else {
+                let body = r#"{"error":{"message":"no model fits low band","type":"invalid_request_error","code":"cost_band_unsatisfiable"}}"#;
+                let resp = format!(
+                    "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\nx-nr-request-id: req-band-rs\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                socket.write_all(resp.as_bytes()).await.unwrap();
+            }
+        }
+    });
+
+    let client = nrouter::http::Client::new("sk-nrouter-test")
+        .unwrap()
+        .with_base_url(format!("http://{addr}/v1"));
+    let extra = build_extra_body(&FeatureOptions {
+        optimize: Some("cost".into()),
+        cost_band: Some("low".into()),
+        fallbacks: vec!["gpt-4o-mini".into(), "claude-haiku-4-5".into()],
+        ..FeatureOptions::default()
+    })
+    .unwrap();
+    let mut payload = json!({
+        "model": "nrouter/auto",
+        "messages": [{"role": "user", "content": "route me"}],
+    });
+    for (k, v) in extra {
+        payload[k] = v;
+    }
+
+    let ok = client.chat_completions(&payload).await.unwrap();
+    assert_eq!(ok.meta.routing.as_deref(), Some("auto"));
+    assert_eq!(ok.meta.model.as_deref(), Some("deepseek/deepseek-chat"));
+    assert_eq!(ok.meta.funding_source.as_deref(), Some("credits"));
+    let sent = rx.recv().unwrap();
+    assert!(sent.contains("POST /v1/chat/completions"), "{sent}");
+    assert!(sent.contains(r#""model":"nrouter/auto""#), "{sent}");
+    assert!(sent.contains(r#""nrouter_optimize":"cost""#), "{sent}");
+    assert!(sent.contains(r#""nrouter_cost_band":"low""#), "{sent}");
+
+    let err = client.chat_completions(&payload).await.unwrap_err();
+    match &err {
+        nrouter::NRouterError::Request(b) => {
+            assert_eq!(b.code.as_deref(), Some("cost_band_unsatisfiable"));
+            assert_eq!(b.status, Some(400));
+            assert_eq!(b.request_id.as_deref(), Some("req-band-rs"));
+        }
+        other => panic!("expected Request, got {other:?}"),
+    }
+    assert!(!err.is_retryable());
+}

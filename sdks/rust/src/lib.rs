@@ -184,5 +184,6 @@ mod tests {
         assert!(uses_messages_wire("custom-model", Some("anthropic")));
         assert!(!uses_messages_wire("gpt-4o", None));
         assert!(!uses_messages_wire("llama-3", Some("meta")));
+        assert!(!uses_messages_wire("nrouter/auto", None));
     }
 }

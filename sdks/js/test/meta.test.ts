@@ -135,6 +135,7 @@ test('every one of the declared headers is actually read', () => {
   assert.equal(parsed.intent, 'chitchat');
   assert.equal(parsed.budgetWarning, 'org soft_budget 80.00/100.00');
   assert.equal(parsed.guardrails, 'pass');
+  assert.equal(parsed.fundingSource, 'allowance');
   assert.equal(parsed.byokFallback, 'rate_limited');
   assert.equal(parsed.potFallback, 'pot_empty');
   assert.equal(isPriced(parsed), true);
@@ -325,6 +326,17 @@ test('fundingSource and allowanceReset are parsed', () => {
   });
   assert.equal(m.fundingSource, 'allowance');
   assert.equal(m.allowanceReset, 86400);
+});
+
+test('x-nr-funding-source accepts every documented funding mode', () => {
+  for (const source of ['allowance', 'credits', 'promo', 'hack', 'byok'] as const) {
+    const m = metaFromHeaders({
+      'x-nr-model': 'deepseek/deepseek-chat',
+      'x-nr-funding-source': source,
+    });
+    assert.equal(m.model, 'deepseek/deepseek-chat');
+    assert.equal(m.fundingSource, source);
+  }
 });
 
 test('modelDeprecated and deprecationNotice are parsed, and an unknown flag stays null', () => {

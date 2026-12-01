@@ -600,6 +600,63 @@ test('an OpenAI model stays on /chat/completions', async () => {
   assert.equal(runner.seen.path, '/chat/completions');
 });
 
+test('nrouter/auto stays on /chat/completions, forwards auto options, and reads x-nr-model and x-nr-funding-source', async () => {
+  assert.equal(usesMessagesWire('nrouter/auto'), false);
+  const runner = fakeRunner({
+    text: OK_BODY,
+    headers: {
+      'x-nr-request-id': 'nrouter-auto-1',
+      'x-nr-routing': 'auto',
+      'x-nr-model': 'claude-sonnet-4-6',
+      'x-nr-funding-source': 'credits',
+      'x-nr-cost-status': 'exact',
+      'x-nr-request-cost': '0.00125',
+    },
+  });
+  const res = await chat(runner, {
+    model: 'nrouter/auto',
+    prompt: 'route this cleanly',
+    optimize: 'balanced',
+    costBand: 'mid',
+    fallbacks: ['gpt-4o-mini', 'claude-haiku-4-5'],
+  });
+  assert.equal(runner.seen.path, '/chat/completions');
+  assert.equal(runner.seen.body?.model, 'nrouter/auto');
+  assert.equal(runner.seen.body?.nrouter_optimize, 'balanced');
+  assert.equal(runner.seen.body?.nrouter_cost_band, 'mid');
+  assert.deepEqual(runner.seen.body?.nrouter_fallbacks, ['gpt-4o-mini', 'claude-haiku-4-5']);
+  assert.equal(res.meta.routing, 'auto');
+  assert.equal(res.meta.model, 'claude-sonnet-4-6');
+  assert.equal(res.meta.fundingSource, 'credits');
+});
+
+test('nrouter/auto routing and model-ACL refusals map to non-retryable nRouterError', async () => {
+  const cases: Array<[number, string, string]> = [
+    [400, 'cost_band_unsatisfiable', 'request'],
+    [400, 'fallback_not_allowed', 'request'],
+    [400, 'image_input_unsupported', 'request'],
+    [403, 'model_denied_by_org', 'other'],
+    [403, 'model_denied_by_team', 'other'],
+    [403, 'model_denied_by_key', 'other'],
+  ];
+  for (const [status, code, expectedKind] of cases) {
+    const runner = fakeRunner({
+      status,
+      contentType: 'application/json',
+      headers: { 'x-nr-request-id': `req-${code}` },
+      text: JSON.stringify({ error: { code, message: `refused: ${code}` } }),
+    });
+    const err = await rejection(
+      chat(runner, { model: 'nrouter/auto', prompt: 'hi', costBand: 'low' }),
+    );
+    assert.ok(err instanceof nRouterError);
+    assert.equal(err.code, code);
+    assert.equal(err.status, status);
+    assert.equal(err.kind, expectedKind);
+    assert.equal(isRetryable(err), false);
+  }
+});
+
 test('the /messages body is TRANSLATED, not the OpenAI shape at a new path', async () => {
   const runner = fakeRunner({ text: ANTHROPIC_BODY });
   await chat(runner, {

@@ -21,11 +21,15 @@ sys.path.insert(0, str(PYTHON_SDK))
 from nroutersdk import (  # noqa: E402
     AsyncnRouter,
     nRouter,
+    nRouterConfigurationError,
     nRouterCreditError,
+    nRouterError,
     nRouterGuardrailBlockedError,
     nRouterRateLimitError,
+    nRouterRequestError,
     nRouterResponseMeta,
     nRouterServiceError,
+    is_retryable,
 )
 
 
@@ -764,6 +768,49 @@ class SpecContractTests(unittest.TestCase):
             self.assertNotIn("x-nr-guardrail-*", text, rel)
             self.assertIn("x-nr-guardrails", text, rel)
 
+    def test_spec_pins_nrouter_auto_options_funding_sources_and_errors(self) -> None:
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        self.assertIn("nrouter/auto", spec["selection_routes"])
+
+        extra_fields = spec["extra_body_fields"]
+        self.assertEqual(
+            set(extra_fields["nrouter_optimize"]["enum"]),
+            {"quality", "balanced", "cost"},
+        )
+        self.assertEqual(extra_fields["nrouter_cost_band"]["default"], "mid")
+        self.assertEqual(
+            set(extra_fields["nrouter_cost_band"]["enum"]),
+            {"low", "mid", "high"},
+        )
+        self.assertEqual(extra_fields["nrouter_fallbacks"]["max"], 4)
+
+        headers = spec["response_headers"]
+        self.assertIn("x-nr-model", headers)
+        self.assertIn("x-nr-funding-source", headers)
+        self.assertEqual(
+            set(headers["x-nr-funding-source"]["values"]),
+            {"allowance", "credits", "promo", "hack", "byok"},
+        )
+
+        errors = spec["errors"]
+        for code in (
+            "cost_band_unsatisfiable",
+            "fallback_not_allowed",
+            "image_input_unsupported",
+        ):
+            self.assertIn(code, errors)
+            self.assertEqual(errors[code]["http"], 400)
+            self.assertEqual(errors[code]["class"], "nRouterRequestError")
+
+        for acl_code in (
+            "model_denied_by_org",
+            "model_denied_by_team",
+            "model_denied_by_key",
+        ):
+            self.assertIn(acl_code, errors)
+            self.assertEqual(errors[acl_code]["http"], 403)
+            self.assertEqual(errors[acl_code]["class"], "nRouterError")
+
 
 class ClientContractTests(unittest.TestCase):
     def test_every_advertised_python_sdk_method_is_callable(self) -> None:
@@ -1114,6 +1161,134 @@ class ClientContractTests(unittest.TestCase):
         self.assertTrue(seen[3][2].startswith("multipart/form-data; boundary="))
         self.assertTrue(seen[4][2].startswith("multipart/form-data; boundary="))
 
+    def test_nrouter_auto_options_and_response_headers_on_completions(self) -> None:
+        seen = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["path"] = request.url.path
+            seen["body"] = json.loads(request.content.decode("utf-8"))
+            return httpx.Response(
+                200,
+                headers={
+                    "x-nr-request-id": "req_auto_sync",
+                    "x-nr-routing": "auto",
+                    "x-nr-model": "deepseek/deepseek-chat",
+                    "x-nr-provider": "azure",
+                    "x-nr-funding-source": "credits",
+                },
+                json={
+                    "id": "chatcmpl_auto_sync",
+                    "object": "chat.completion",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": "routed"},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                },
+            )
+
+        client = nRouter(
+            api_key="sk-nrouter-contract-test",
+            base_url="https://gateway.example/v1",
+            http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        )
+        self.addCleanup(client.close)
+        response = client.chat.completions.create(
+            model="nrouter/auto",
+            messages=[{"role": "user", "content": "route me"}],
+            extra_body={
+                "nrouter_optimize": "cost",
+                "nrouter_cost_band": "low",
+                "nrouter_fallbacks": ["gpt-4o-mini", "claude-haiku-4-5"],
+            },
+        )
+        self.assertEqual(seen["path"], "/v1/chat/completions")
+        self.assertEqual(seen["body"]["model"], "nrouter/auto")
+        self.assertEqual(seen["body"]["nrouter_optimize"], "cost")
+        self.assertEqual(seen["body"]["nrouter_cost_band"], "low")
+        self.assertEqual(
+            seen["body"]["nrouter_fallbacks"],
+            ["gpt-4o-mini", "claude-haiku-4-5"],
+        )
+        self.assertEqual(response.choices[0].message.content, "routed")
+        assert client.last_response is not None
+        self.assertEqual(client.last_response.routing, "auto")
+        self.assertEqual(client.last_response.model, "deepseek/deepseek-chat")
+        self.assertEqual(client.last_response.funding_source, "credits")
+
+    def test_nrouter_auto_routing_errors_raise_non_retryable_request_error(
+        self,
+    ) -> None:
+        for code in (
+            "cost_band_unsatisfiable",
+            "fallback_not_allowed",
+            "image_input_unsupported",
+        ):
+            def handler(request: httpx.Request, err_code: str = code) -> httpx.Response:
+                return httpx.Response(
+                    400,
+                    headers={"x-nr-request-id": f"req_{err_code}"},
+                    json={
+                        "error": {
+                            "type": "invalid_request_error",
+                            "code": err_code,
+                            "message": f"failed: {err_code}",
+                        }
+                    },
+                )
+
+            client = nRouter(
+                api_key="sk-nrouter-contract-test",
+                base_url="https://gateway.example/v1",
+                http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+            )
+            self.addCleanup(client.close)
+            with self.assertRaises(nRouterRequestError) as ctx:
+                client.chat.completions.create(
+                    model="nrouter/auto",
+                    messages=[{"role": "user", "content": "hi"}],
+                    extra_body={"nrouter_cost_band": "low"},
+                )
+            self.assertEqual(ctx.exception.code, code)
+            self.assertEqual(ctx.exception.status_code, 400)
+            self.assertFalse(is_retryable(ctx.exception))
+
+    def test_model_acl_403_denials_on_nrouter_auto_preserve_code(self) -> None:
+        for acl_code in (
+            "model_denied_by_org",
+            "model_denied_by_team",
+            "model_denied_by_key",
+        ):
+            def handler(request: httpx.Request, err_code: str = acl_code) -> httpx.Response:
+                return httpx.Response(
+                    403,
+                    headers={"x-nr-request-id": f"req_{err_code}"},
+                    json={
+                        "error": {
+                            "type": "permission_error",
+                            "code": err_code,
+                            "message": f"model denied: {err_code}",
+                        }
+                    },
+                )
+
+            client = nRouter(
+                api_key="sk-nrouter-contract-test",
+                base_url="https://gateway.example/v1",
+                http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+            )
+            self.addCleanup(client.close)
+            with self.assertRaises(nRouterError) as ctx:
+                client.chat.completions.create(
+                    model="nrouter/auto",
+                    messages=[{"role": "user", "content": "hi"}],
+                )
+            self.assertEqual(ctx.exception.code, acl_code)
+            self.assertEqual(ctx.exception.status_code, 403)
+            self.assertFalse(is_retryable(ctx.exception))
+
 
 class AsyncClientContractTests(unittest.IsolatedAsyncioTestCase):
     async def test_anthropic_messages_uses_the_async_transport(self) -> None:
@@ -1191,6 +1366,76 @@ class AsyncClientContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(retrieved["status"], "queued")
         self.assertEqual(content, b"video")
         self.assertEqual(len(seen), 5)
+
+    async def test_async_nrouter_auto_options_headers_and_cost_band_error(
+        self,
+    ) -> None:
+        seen = {}
+        call_count = 0
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal call_count
+            call_count += 1
+            seen["body"] = json.loads(request.content.decode("utf-8"))
+            if call_count == 1:
+                return httpx.Response(
+                    200,
+                    headers={
+                        "x-nr-request-id": "req_auto_async",
+                        "x-nr-routing": "auto",
+                        "x-nr-model": "claude-sonnet-4-6",
+                        "x-nr-funding-source": "allowance",
+                    },
+                    json={
+                        "id": "chatcmpl_auto_async",
+                        "object": "chat.completion",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": "ok"},
+                                "finish_reason": "stop",
+                            }
+                        ],
+                    },
+                )
+            return httpx.Response(
+                400,
+                headers={"x-nr-request-id": "req_auto_async_err"},
+                json={
+                    "error": {
+                        "type": "invalid_request_error",
+                        "code": "cost_band_unsatisfiable",
+                        "message": "no candidate matches low cost band",
+                    }
+                },
+            )
+
+        client = AsyncnRouter(
+            api_key="sk-nrouter-contract-test",
+            base_url="https://gateway.example/v1",
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+        self.addCleanup(client.close)
+        response = await client.chat.completions.create(
+            model="nrouter/auto",
+            messages=[{"role": "user", "content": "hi"}],
+            extra_body={"nrouter_optimize": "quality", "nrouter_cost_band": "high"},
+        )
+        self.assertEqual(seen["body"]["nrouter_optimize"], "quality")
+        self.assertEqual(seen["body"]["nrouter_cost_band"], "high")
+        self.assertEqual(response.choices[0].message.content, "ok")
+        assert client.last_response is not None
+        self.assertEqual(client.last_response.model, "claude-sonnet-4-6")
+        self.assertEqual(client.last_response.funding_source, "allowance")
+
+        with self.assertRaises(nRouterRequestError) as ctx:
+            await client.chat.completions.create(
+                model="nrouter/auto",
+                messages=[{"role": "user", "content": "hi"}],
+                extra_body={"nrouter_cost_band": "low"},
+            )
+        self.assertEqual(ctx.exception.code, "cost_band_unsatisfiable")
+        self.assertFalse(is_retryable(ctx.exception))
 
 
 class PackagingContractTests(unittest.TestCase):
@@ -1827,6 +2072,27 @@ class TwoModeRoutingDocsTests(unittest.TestCase):
                 text,
                 balanced_default,
                 f'{rel} does not document "balanced" as the organization default strategy',
+            )
+
+    def test_all_sdks_and_docs_document_cost_band_and_unsatisfiable_error(
+        self,
+    ) -> None:
+        docs = [
+            self.ROOT_README,
+            self.ROUTING_DOC,
+            *sorted(SDK_ROOT.glob("sdks/*/README.md")),
+        ]
+        for path in docs:
+            text = path.read_text(encoding="utf-8")
+            rel = path.relative_to(SDK_ROOT)
+            self.assertIn("nrouter/auto", text, f"{rel} missing nrouter/auto")
+            self.assertIn(
+                "nrouter_cost_band", text, f"{rel} missing nrouter_cost_band"
+            )
+            self.assertIn(
+                "cost_band_unsatisfiable",
+                text,
+                f"{rel} missing cost_band_unsatisfiable",
             )
 
 
