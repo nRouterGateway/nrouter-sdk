@@ -18,7 +18,7 @@ func errorText(_ error: Error) -> String {
 }
 
 let chatModel = env("NROUTER_VALIDATION_CHAT_MODEL", "gpt-4o-mini")
-let messagesModel = env("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-4-5-20251001")
+let messagesModel = env("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-4-5")
 let embeddingModel = env("NROUTER_VALIDATION_EMBEDDING_MODEL", "text-embedding-3-small")
 let imageModel = env("NROUTER_VALIDATION_IMAGE_MODEL")
 let videoModel = env("NROUTER_VALIDATION_VIDEO_MODEL")

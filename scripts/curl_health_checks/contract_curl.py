@@ -800,7 +800,7 @@ def run_self_test() -> int:
 
     messages_suite = ContractCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001", spec=spec, curl_fn=messages_aware,
+        model="claude-haiku-4-5", spec=spec, curl_fn=messages_aware,
     ).run_suite()
     assert messages_suite["route"] == "/messages"
     assert messages_suite["all_passed"] is True, [

@@ -85,6 +85,18 @@ class TestCheckModelNames(unittest.TestCase):
         models_found = [f["model"] for f in data["findings"]]
         self.assertNotIn("nrouter/auto", models_found)
 
+    def test_bare_name_served_under_maker_prefix(self):
+        """The gateway resolves a bare name to its maker/name id, so `gpt-x` is served when `openai/gpt-x` is."""
+        from check_model_names import model_is_served
+
+        served = {"openai/gpt-x", "anthropic/claude-y"}
+        self.assertTrue(model_is_served("gpt-x", served))
+        self.assertTrue(model_is_served("openai/gpt-x", served))
+        self.assertTrue(model_is_served("claude-y", served))
+        self.assertFalse(model_is_served("gpt-z", served))
+        # A maker prefix never matches a different maker's model.
+        self.assertFalse(model_is_served("google/gpt-x", served))
+
     def test_plain_array_served_file_accepted(self):
         """A plain JSON array of strings is accepted as a valid served list."""
         cmd = [

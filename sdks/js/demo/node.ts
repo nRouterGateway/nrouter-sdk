@@ -11,7 +11,7 @@ import {
   systemVariableConflicts,
 } from "@nrouter_ai/sdk";
 
-const MODEL = "claude-sonnet-4-5-20250929";
+const MODEL = "claude-sonnet-4-6";
 const client = new nRouter();
 
 function printResult(name: string, result: Awaited<ReturnType<typeof client.nr.chat>>) {
@@ -88,7 +88,7 @@ async function main() {
       maxTokens: 12,
       cache: false,
     },
-    ["claude-haiku-4-5-20251001", MODEL],
+    ["claude-haiku-4-5", MODEL],
   );
   console.log("\ncompare");
   console.log(compared.map((result) => client.nr.text(result)));

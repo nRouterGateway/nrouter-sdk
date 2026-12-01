@@ -44,7 +44,7 @@ import { loadKnowledgeIndex } from '@nrouter_ai/support-agent/node';
 const knowledge = await loadKnowledgeIndex('./data/support-agent-kb.json');
 const agent = createSupportAgent({
   apiKey: process.env.NROUTER_API_KEY,   // a virtual key; baseURL defaults to the public gateway
-  model: 'claude-haiku-4-5-20251001',
+  model: 'claude-haiku-4-5',
   knowledge,
   maskPii: true,
 });

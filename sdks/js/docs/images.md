@@ -28,7 +28,7 @@ only.
 
 ```ts
 const res = await client.nr.media.image({
-  model: 'gpt-image-1-mini',
+  model: 'gpt-image-2',
   prompt: 'A flat vector lighthouse at dusk, three colours, no text.',
   n: 1,                      // 1 through 10 — each image is a separate charge
   size: '1024x1024',

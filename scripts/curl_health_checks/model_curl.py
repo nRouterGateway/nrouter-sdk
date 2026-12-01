@@ -579,8 +579,8 @@ def _run_self_test_body() -> int:
             return 200, {"x-nr-request-id": "req-scoped-catalog"}, json.dumps({
                 "object": "list",
                 "data": [
-                    {"id": "claude-haiku-4-5-20251001", "object": "model"},
-                    {"id": "claude-sonnet-4-5-20250929", "object": "model"},
+                    {"id": "claude-haiku-4-5", "object": "model"},
+                    {"id": "claude-sonnet-4-6", "object": "model"},
                 ],
             }), 11.0
         if endpoint.endswith("/messages"):
@@ -588,7 +588,7 @@ def _run_self_test_body() -> int:
             # NOT at choices[0].message.content.
             return 200, {
                 "x-nr-request-id": "req-scoped-probe",
-                "x-nr-model": "claude-haiku-4-5-20251001",
+                "x-nr-model": "claude-haiku-4-5",
             }, json.dumps({
                 "id": "msg_scoped",
                 "type": "message",
@@ -604,7 +604,7 @@ def _run_self_test_body() -> int:
         base_url="https://mock.api.nrouter.ai/v1",
         api_key="sk-nrouter-mock-key-for-test",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         curl_fn=mock_scoped_curl,
     )
     scoped_result = scoped.run_all()
@@ -622,7 +622,7 @@ def _run_self_test_body() -> int:
     assert not any(path.endswith("/chat/completions") for path in seen_paths), (
         f"the probe still posted to the hardcoded route: {seen_paths!r}"
     )
-    assert seen_bodies and '"claude-haiku-4-5-20251001"' in seen_bodies[0], (
+    assert seen_bodies and '"claude-haiku-4-5"' in seen_bodies[0], (
         f"the probe sent a model the operator did not name: {seen_bodies!r}"
     )
     assert scoped_result["passed"] is True, (
@@ -645,7 +645,7 @@ def _run_self_test_body() -> int:
         base_url="https://mock.api.nrouter.ai/v1",
         api_key="sk-nrouter-mock-key-for-test",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         curl_fn=mock_model_denied,
     )
     # A run in which EVERY check was NOT-CONFIGURED proved NOTHING, and must never
@@ -657,7 +657,7 @@ def _run_self_test_body() -> int:
         base_url="https://mock.api.nrouter.ai/v1",
         api_key="sk-nrouter-mock-key-for-test",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         curl_fn=mock_scoped_curl,
     )
 

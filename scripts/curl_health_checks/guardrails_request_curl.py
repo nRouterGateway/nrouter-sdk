@@ -745,7 +745,7 @@ def run_self_test() -> int:
     # completion lives at content[0].text and there are no `choices` at all.
     messages_checker = GuardrailsRequestCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         guardrail_id=known_id, blocked_keyword="forbidden_keyword",
         tenant_block_keyword="tenant-forbidden", foreign_guardrail_id=foreign_id,
         curl_fn=mock_curl,

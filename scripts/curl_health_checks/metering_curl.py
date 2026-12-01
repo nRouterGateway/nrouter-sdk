@@ -839,7 +839,7 @@ def run_self_test() -> int:
 
     messages_suite = MeteringCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001", unpriced_model="vendor/unpriced",
+        model="claude-haiku-4-5", unpriced_model="vendor/unpriced",
         curl_fn=messages_aware,
     ).run_suite()
     assert messages_suite["route"] == "/messages"

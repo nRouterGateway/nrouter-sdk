@@ -517,7 +517,7 @@ async function main() {
     fs.mkdirSync(workB);
     const b = await runExample({
       port: tokenPort,
-      model: 'gpt-image-1-mini',
+      model: 'gpt-image-2',
       prompts: 1,
       n: 1,
       size: '1024x1024',

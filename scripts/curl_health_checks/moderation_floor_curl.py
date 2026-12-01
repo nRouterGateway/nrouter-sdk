@@ -702,7 +702,7 @@ def run_self_test() -> int:
     # BOTH WIRES: the floor is wire-independent, the served body is not.
     messages_suite = ModerationFloorCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         guardrails_disabled_api_key="sk-nrouter-mock-key-disabled",
         curl_fn=mock_curl,
     ).run_suite()

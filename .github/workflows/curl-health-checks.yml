@@ -29,7 +29,7 @@ on:
       guardrail_model:
         description: 'Model for guardrail checks'
         required: false
-        default: 'claude-haiku-4-5-20251001'
+        default: 'claude-haiku-4-5'
         type: string
       feature:
         description: 'Filter feature checks by prefix (e.g. fallback_, ratelimit_, cache_, context_limit_, chat_)'
@@ -92,7 +92,7 @@ jobs:
     env:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: ${{ inputs.base_url || 'https://api.nrouter.ai/v1' }}
-      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || 'claude-haiku-4-5-20251001' }}
+      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || 'claude-haiku-4-5' }}
 
     steps:
       - name: Checkout repository
@@ -156,7 +156,7 @@ jobs:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: ${{ inputs.base_url || 'https://api.nrouter.ai/v1' }}
       PROBE_MODEL: ${{ inputs.probe_model || 'openai/gpt-4o-mini' }}
-      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || 'claude-haiku-4-5-20251001' }}
+      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || 'claude-haiku-4-5' }}
 
     steps:
       - name: Checkout repository

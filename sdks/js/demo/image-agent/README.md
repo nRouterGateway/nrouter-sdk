@@ -14,17 +14,17 @@ explain.
 node image-agent.mjs
 
 gateway   https://api.nrouter.ai/v1
-model     gpt-image-1-mini
+model     gpt-image-2
 size      1024x1024 (quality low)
 n         1 per call, 2 prompt(s)
 format    provider default (gpt-image-* always returns b64_json and rejects the parameter)
 
 prompt 1: A flat vector illustration of a lighthouse on a rocky shore at dusk, three colours, no text.
       wrote out/image-1-1.png (1104382 bytes)
-[image] p=1 req_01J... gpt-image-1-mini exact $0.011200 n=1 1024x1024 low tokens=41/1056 guardrails=pass gw=9412ms client=9980ms  generate
+[image] p=1 req_01J... gpt-image-2 exact $0.011200 n=1 1024x1024 low tokens=41/1056 guardrails=pass gw=9412ms client=9980ms  generate
 prompt 2: An isometric diagram of a small server rack with routed cables, muted palette, no text.
       wrote out/image-2-1.png (1233008 bytes)
-[image] p=2 req_01J... gpt-image-1-mini exact $0.011900 n=1 1024x1024 low tokens=41/1120 guardrails=pass gw=8801ms client=9350ms  generate
+[image] p=2 req_01J... gpt-image-2 exact $0.011900 n=1 1024x1024 low tokens=41/1120 guardrails=pass gw=8801ms client=9350ms  generate
 
 SESSION SUMMARY
   calls            2

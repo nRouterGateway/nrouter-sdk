@@ -38,7 +38,7 @@ A runnable example is in [`examples/basic.ts`](examples/basic.ts).
 |---|---|---|---|
 | `query` | `string` | required | Non-empty after trimming; at most `MAX_QUERY_LENGTH` (8000) characters. |
 | `videoModel` | `string` | required | One of the guides in `skills/models/`, see below. |
-| `model` | `string` | `NROUTER_MODEL`, then `DEFAULT_MODEL` (`claude-haiku-4-5-20251001`) | nRouter model id that writes the brief. A blank `NROUTER_MODEL` counts as unset. |
+| `model` | `string` | `NROUTER_MODEL`, then `DEFAULT_MODEL` (`claude-haiku-4-5`) | nRouter model id that writes the brief. A blank `NROUTER_MODEL` counts as unset. |
 | `maxTokens` | `number` | `DEFAULT_MAX_TOKENS` (1024) | Positive integer, sent as `max_tokens`. |
 | `apiKey` | `string` | `NROUTER_API_KEY` | Passed to `new nRouter({ apiKey })`; the SDK reads the env var when omitted. |
 | `conversation` | `{ role: 'user' \| 'assistant'; content: string }[]` | `[]` | Earlier turns, oldest first; at most 50. `query` is sent after them. |

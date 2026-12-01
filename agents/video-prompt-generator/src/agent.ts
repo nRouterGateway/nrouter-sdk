@@ -3,7 +3,7 @@ import { VideoPromptResponseError, VideoPromptValidationError } from './errors.j
 import { findVideoModel, listVideoModels, readSkill } from './skills.js';
 
 /** Model used when neither `options.model` nor `NROUTER_MODEL` is set. */
-export const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
+export const DEFAULT_MODEL = 'claude-haiku-4-5';
 /** `max_tokens` sent when `options.maxTokens` is not set. */
 export const DEFAULT_MAX_TOKENS = 1024;
 /** Longest accepted `query`, in UTF-16 code units (JavaScript string length). */

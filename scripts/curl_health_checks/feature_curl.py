@@ -178,7 +178,7 @@ def _default_messages_model() -> str:
             return resolve_model()
     except ValueError:
         pass
-    return os.environ.get("NROUTER_HEALTH_MESSAGES_MODEL", "") or "claude-haiku-4-5-20251001"
+    return os.environ.get("NROUTER_HEALTH_MESSAGES_MODEL", "") or "claude-haiku-4-5"
 
 
 DEFAULT_MESSAGES_MODEL = _default_messages_model()
@@ -1365,14 +1365,14 @@ def run_self_test() -> int:
         if endpoint.endswith("/models"):
             body = json.dumps({
                 "object": "list",
-                "data": [{"id": "claude-haiku-4-5-20251001", "object": "model"}],
+                "data": [{"id": "claude-haiku-4-5", "object": "model"}],
             })
             return 200, headers, body, 8.0
 
         # Check for model detail
         if "/models/" in endpoint:
             body = json.dumps({
-                "id": "claude-haiku-4-5-20251001",
+                "id": "claude-haiku-4-5",
                 "object": "model",
                 "nrouter_endpoints": ["/v1/messages", "/v1/messages/count_tokens"],
             })
@@ -1418,7 +1418,7 @@ def run_self_test() -> int:
         api_key="sk-nrouter-mock-test-key",
         route="/chat/completions",
         model="openai/gpt-4o-mini",
-        messages_model="claude-haiku-4-5-20251001",
+        messages_model="claude-haiku-4-5",
         curl_fn=mock_curl,
     )
 
@@ -1491,7 +1491,7 @@ def run_self_test() -> int:
         headers: Dict[str, str] = {
             "x-nr-request-id": "req-scoped-feature",
             "content-type": "application/json",
-            "x-nr-model": "claude-haiku-4-5-20251001",
+            "x-nr-model": "claude-haiku-4-5",
             "x-nr-request-cost": "0.000005",
             "x-nr-total-tokens": "9",
         }
@@ -1502,7 +1502,7 @@ def run_self_test() -> int:
         if endpoint.endswith("/models"):
             return 200, headers, json.dumps({
                 "object": "list",
-                "data": [{"id": "claude-haiku-4-5-20251001", "object": "model"}],
+                "data": [{"id": "claude-haiku-4-5", "object": "model"}],
             }), 6.0
         if "/models/" in endpoint:
             return 200, headers, json.dumps({
@@ -1548,7 +1548,7 @@ def run_self_test() -> int:
         base_url="https://mock.api.nrouter.ai/v1",
         api_key="sk-nrouter-mock-test-key",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         curl_fn=mock_messages_only,
     )
     scoped = scoped_checker.run_suite()
@@ -1582,7 +1582,7 @@ def run_self_test() -> int:
             f"{field} was sent on the messages wire, which does not accept it"
         )
     valid_docs = [json.loads(body) for body in messages_bodies if "invalid json" not in body]
-    assert all(doc.get("model") == "claude-haiku-4-5-20251001" for doc in valid_docs), (
+    assert all(doc.get("model") == "claude-haiku-4-5" for doc in valid_docs), (
         "a probe sent a model the operator did not name"
     )
     # ...and the Anthropic wire's own required fields ARE present.
@@ -1615,7 +1615,7 @@ def run_self_test() -> int:
     assert rows["waf_unauthorized_token"]["passed"] is True, rows["waf_unauthorized_token"].get("error")
 
     # The model detail probe asks for the model under test, not a constant.
-    assert "claude-haiku-4-5-20251001" in rows["models_detail_retrieve"]["endpoint"], (
+    assert "claude-haiku-4-5" in rows["models_detail_retrieve"]["endpoint"], (
         rows["models_detail_retrieve"]["endpoint"]
     )
 
@@ -1627,7 +1627,7 @@ def run_self_test() -> int:
         base_url="https://mock.api.nrouter.ai/v1",
         api_key="sk-nrouter-mock-test-key",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         curl_fn=mock_messages_only,
     )
 
@@ -1668,7 +1668,7 @@ def run_self_test() -> int:
         base_url="https://mock.api.nrouter.ai/v1",
         api_key="sk-nrouter-mock-test-key",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         curl_fn=mock_other_denial,
     ).run_suite(feature_filter="embed_")
     embed_row = other["checks"][0]
@@ -1686,7 +1686,7 @@ def run_self_test() -> int:
         base_url="https://mock.api.nrouter.ai/v1",
         api_key="sk-nrouter-mock-test-key",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         curl_fn=mock_500_on_fixed,
     ).run_suite(feature_filter="embed_")
     assert five_hundred["checks"][0]["passed"] is False, "a 500 is a failure"
