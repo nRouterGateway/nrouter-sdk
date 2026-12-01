@@ -220,7 +220,9 @@ python3 ../../conformance/check_conformance.py
 ## Per-request routing and guardrail overrides
 
 Four `FeatureOptions` fields reach the gateway's per-request overrides. All are
-text wires only (chat completions, completions, messages, responses).
+text wires only (chat completions, completions, messages, responses);
+`Optimize` and `CostBand` apply to `nrouter/auto`, which is served on chat
+completions, messages and responses only (legacy completions answers `404`).
 
 | Field | Wire field | Notes |
 |---|---|---|

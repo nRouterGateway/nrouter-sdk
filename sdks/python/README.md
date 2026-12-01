@@ -402,7 +402,9 @@ All endpoints route through `https://api.nrouter.ai/v1`:
 ## Per-request routing and guardrail overrides
 
 Four options on `client.nr.chat()` reach the gateway's per-request overrides.
-All are text wires only (chat completions, completions, messages, responses).
+All are text wires only (chat completions, completions, messages, responses);
+`optimize` and `cost_band` apply to `nrouter/auto`, which is served on chat
+completions, messages and responses only (legacy completions answers `404`).
 
 | Option | Wire field | Notes |
 |---|---|---|
