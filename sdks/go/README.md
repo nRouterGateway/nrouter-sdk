@@ -163,7 +163,7 @@ after the HTTP status has already been sent:
 
 ```go
 stream, err := client.MessagesStream(ctx, map[string]any{
-	"model": "claude-sonnet-4-5-20250929",
+	"model": "claude-sonnet-4-6",
 	"max_tokens": 256,
 	"messages": []any{
 		map[string]any{"role": "user", "content": "Hello!"},

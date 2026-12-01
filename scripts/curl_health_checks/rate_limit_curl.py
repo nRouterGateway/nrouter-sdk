@@ -863,7 +863,7 @@ def run_self_test() -> int:
     # BOTH WIRES: the served baseline must read the Anthropic-shaped body too.
     messages_suite = RateLimitCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001", burst=12,
+        model="claude-haiku-4-5", burst=12,
         depleted_api_key="sk-nrouter-depleted", curl_fn=make_backend(),
     ).run_suite()
     assert messages_suite["route"] == "/messages"

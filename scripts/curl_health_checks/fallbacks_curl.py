@@ -946,7 +946,7 @@ def run_self_test() -> int:
         base_url="https://mock.invalid/v1",
         api_key="sk-nrouter-mock-key",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         failing_primary_model="vendor/down-primary",
         healthy_fallback_model="vendor/healthy-secondary",
         curl_fn=mock_curl,
@@ -971,7 +971,7 @@ def run_self_test() -> int:
 
     mismatched = FallbacksCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001", curl_fn=mock_always_chat_shaped,
+        model="claude-haiku-4-5", curl_fn=mock_always_chat_shaped,
     )
     mismatched_row = mismatched.run_suite(quick=True)["checks"][0]
     assert mismatched_row["result"] == FAIL, (

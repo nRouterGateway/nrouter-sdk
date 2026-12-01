@@ -659,7 +659,7 @@ def run_self_test() -> int:
     # the served body has no `choices` and max_tokens is mandatory.
     messages_suite = ContextLimitCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001", oversize_words=40_000, curl_fn=mock_curl,
+        model="claude-haiku-4-5", oversize_words=40_000, curl_fn=mock_curl,
     ).run_suite()
     assert messages_suite["route"] == "/messages"
     assert messages_suite["all_passed"] is True, [

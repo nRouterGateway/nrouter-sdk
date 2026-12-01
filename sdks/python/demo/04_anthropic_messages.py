@@ -11,14 +11,14 @@ def main() -> None:
     with nRouter() as client:
         # Pre-call token count (Free route, carries no cost)
         token_count = client.messages.count_tokens(
-            model="claude-sonnet-4-5-20250929",
+            model="claude-sonnet-4-6",
             messages=[{"role": "user", "content": "Analyze system performance across clusters."}],
         )
         print(f"Pre-call token count: {token_count.get('input_tokens')} tokens\n")
 
         # Create message using native Anthropic Messages wire format
         message = client.messages.create(
-            model="claude-sonnet-4-5-20250929",
+            model="claude-sonnet-4-6",
             messages=[{"role": "user", "content": "Analyze system performance across clusters."}],
             max_tokens=300,
         )

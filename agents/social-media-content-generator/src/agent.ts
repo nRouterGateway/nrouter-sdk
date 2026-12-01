@@ -5,7 +5,7 @@ import { nRouter, type NRouterSurface } from '@nrouter_ai/sdk';
 import { SocialMediaInputError, SocialMediaResponseError } from './errors.js';
 
 /** Model used when neither `options.model` nor `NROUTER_MODEL` is set. */
-export const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
+export const DEFAULT_MODEL = 'claude-haiku-4-5';
 /** `max_tokens` sent when `options.maxTokens` is not set. */
 export const DEFAULT_MAX_TOKENS = 1024;
 /** Longest accepted topic, in characters, after trimming. */

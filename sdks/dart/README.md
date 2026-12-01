@@ -70,7 +70,7 @@ typed exceptions as buffered calls.
 
 ```dart
 await for (final chunk in client.messagesStream({
-  'model': 'claude-haiku-4-5-20251001',
+  'model': 'claude-haiku-4-5',
   'max_tokens': 64,
   'messages': [{'role': 'user', 'content': 'Hello!'}],
 })) {

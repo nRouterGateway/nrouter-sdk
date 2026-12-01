@@ -7,7 +7,7 @@ organization's configuration.
 ## Two ways to ask for a model
 
 ```ts
-await client.nr.chat({ model: 'claude-sonnet-4-5-20250929', prompt }); // direct
+await client.nr.chat({ model: 'claude-sonnet-4-6', prompt }); // direct
 await client.nr.chat({ model: 'nrouter/auto', prompt });                // nRouter chooses
 ```
 

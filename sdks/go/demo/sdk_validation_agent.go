@@ -25,7 +25,7 @@ func main() {
 	flag.Parse()
 
 	chatModel := envOr("NROUTER_VALIDATION_CHAT_MODEL", "gpt-4o-mini")
-	claudeModel := envOr("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-4-5-20251001")
+	claudeModel := envOr("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-4-5")
 	embeddingModel := envOr("NROUTER_VALIDATION_EMBEDDING_MODEL", "text-embedding-3-small")
 	imageModel := os.Getenv("NROUTER_VALIDATION_IMAGE_MODEL")
 	videoModel := os.Getenv("NROUTER_VALIDATION_VIDEO_MODEL")

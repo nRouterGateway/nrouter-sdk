@@ -37,7 +37,7 @@ import { nRouter } from "@nrouter_ai/sdk";
 const client = new nRouter(); // reads NROUTER_API_KEY from env
 
 const response = await client.nr.chat({
-  model: "claude-sonnet-4-5-20250929",
+  model: "claude-sonnet-4-6",
   prompt: "Hello!",
   maxTokens: 32,
 });
@@ -119,7 +119,7 @@ one call:
 
 ```typescript
 const result = await client.nr.chat({
-  model: "claude-sonnet-4-5-20250929",
+  model: "claude-sonnet-4-6",
   prompt: "Summarize this ticket.",
   systemPrompt: "Be concise.",
   promptTemplateId: "<prompt-template-id>",
@@ -217,7 +217,7 @@ base64 inside the body, and there is no image-bytes route to return instead:
 
 ```typescript
 const res = await client.nr.media.image({
-  model: "gpt-image-1-mini",
+  model: "gpt-image-2",
   prompt: "A flat vector lighthouse at dusk, three colours, no text.",
   n: 1,                     // 1 through 10 — each image is a separate charge
   size: "1024x1024",
@@ -299,7 +299,7 @@ import {
 } from "@nrouter_ai/sdk";
 
 try {
-  await client.nr.chat({ model: "claude-sonnet-4-5-20250929", prompt: "Hello!" });
+  await client.nr.chat({ model: "claude-sonnet-4-6", prompt: "Hello!" });
 } catch (err) {
   if (err instanceof nRouterGuardrailBlockedError) {
     // a rule denied it — changing the request is the fix

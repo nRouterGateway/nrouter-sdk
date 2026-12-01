@@ -35,7 +35,7 @@ Each call is a billed request to the nRouter gateway. A runnable example is in
 | Option | Type | Default | Notes |
 |---|---|---|---|
 | `query` | `string` | — (required) | Trimmed. Must be non-empty and at most `MAX_QUERY_LENGTH` (4000) characters. |
-| `model` | `string` | `NROUTER_MODEL`, then `DEFAULT_MODEL` (`claude-haiku-4-5-20251001`) | A blank `NROUTER_MODEL` counts as unset. |
+| `model` | `string` | `NROUTER_MODEL`, then `DEFAULT_MODEL` (`claude-haiku-4-5`) | A blank `NROUTER_MODEL` counts as unset. |
 | `maxTokens` | `number` | `DEFAULT_MAX_TOKENS` (1024) | Must be a positive integer. Sent as `max_tokens`. |
 | `apiKey` | `string` | `NROUTER_API_KEY` | Passed to the SDK client. |
 | `baseUrl` | `string` | SDK default | Passed to the SDK client as `baseURL`. |

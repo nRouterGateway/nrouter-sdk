@@ -20,11 +20,11 @@ export NROUTER_API_KEY="sk-nrouter-..."
 node demo/agent.js --live
 ```
 
-The live mode defaults to `claude-haiku-4-5-20251001`. Override with:
+The live mode defaults to `claude-haiku-4-5`. Override with:
 
 ```bash
 <!-- nrouter-doc-wire: messages -->
-NROUTER_DEMO_MODEL=claude-sonnet-4-5-20250929 node demo/agent.js --live
+NROUTER_DEMO_MODEL=claude-sonnet-4-6 node demo/agent.js --live
 ```
 
 ### Interactive Terminal Agent & Web UI

@@ -70,7 +70,7 @@ if (!API_KEY) {
 }
 
 const BASE_URL = env.NROUTER_BASE_URL || 'https://api.nrouter.ai/v1';
-const IMAGE_MODEL = env.NROUTER_IMAGE_MODEL || 'gpt-image-1-mini';
+const IMAGE_MODEL = env.NROUTER_IMAGE_MODEL || 'gpt-image-2';
 const IMAGE_SIZE = env.NROUTER_IMAGE_SIZE || '1024x1024';
 const IMAGE_QUALITY = env.NROUTER_IMAGE_QUALITY || 'low';
 // PARSED here, BOUNDED by the SDK. `image()` refuses an `n` outside 1..10

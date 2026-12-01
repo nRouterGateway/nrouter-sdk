@@ -194,7 +194,7 @@ the key policy, once per check. So both are a runtime choice:
 ```bash
 # A key scoped to the Anthropic-shaped wire:
 NROUTER_HEALTH_ROUTE=/messages \
-NROUTER_HEALTH_MODEL=claude-haiku-4-5-20251001 \
+NROUTER_HEALTH_MODEL=claude-haiku-4-5 \
   python3 scripts/curl_health_checks/run_all.py
 ```
 
@@ -273,7 +273,7 @@ gateway being **right**, not a defect:
 
 ```bash
 NROUTER_HEALTH_ROUTE=/messages \
-NROUTER_HEALTH_MODEL=claude-haiku-4-5-20251001 \
+NROUTER_HEALTH_MODEL=claude-haiku-4-5 \
 NROUTER_HEALTH_FALLBACK_MODEL=<a second model this key allows> \
   python3 scripts/curl_health_checks/fallbacks_curl.py
 ```

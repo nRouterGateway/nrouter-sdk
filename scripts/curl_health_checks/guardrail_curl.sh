@@ -15,7 +15,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 export NROUTER_BASE_URL="${NROUTER_BASE_URL:-https://api.nrouter.ai/v1}"
 export NROUTER_HEALTH_GUARDRAIL_ROUTE="${NROUTER_HEALTH_GUARDRAIL_ROUTE:-/messages}"
-export NROUTER_HEALTH_GUARDRAIL_MODEL="${NROUTER_HEALTH_GUARDRAIL_MODEL:-claude-haiku-4-5-20251001}"
+export NROUTER_HEALTH_GUARDRAIL_MODEL="${NROUTER_HEALTH_GUARDRAIL_MODEL:-claude-haiku-4-5}"
 
 # Check if running offline self-test
 IS_SELF_TEST=false

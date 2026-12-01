@@ -197,6 +197,16 @@ def load_served_models(target: str) -> set[str]:
     return served
 
 
+def model_is_served(model_id: str, served: set[str]) -> bool:
+    """True when the gateway would resolve model_id: an exact served id, or a bare name whose
+    `maker/name` form is served (the gateway resolves a bare name to its maker/name id)."""
+    if model_id in served:
+        return True
+    if "/" in model_id:
+        return False
+    return any(s.rsplit("/", 1)[-1] == model_id for s in served if "/" in s)
+
+
 class CheckResult(tuple):
     """Result tuple of (exit_code, findings, scanned_count, served_count) with optional error message."""
 
@@ -320,7 +330,7 @@ def run_check(
             return CheckResult((2, [], 0, 0), error=err_msg)
 
         for line_no, model_id in candidates:
-            if model_id not in served_models:
+            if not model_is_served(model_id, served_models):
                 findings.append({
                     "file": rel_path,
                     "line": line_no,

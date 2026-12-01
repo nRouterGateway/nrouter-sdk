@@ -10,7 +10,7 @@ final class LiveTests: XCTestCase {
             ?? NRouter.defaultBaseURL
         let client = try NRouter(baseURL: baseURL)
         let response = try await client.messagesStream([
-            "model": "claude-haiku-4-5-20251001",
+            "model": "claude-haiku-4-5",
             "max_tokens": 2,
             "messages": [["role": "user", "content": "Reply OK"]],
         ])

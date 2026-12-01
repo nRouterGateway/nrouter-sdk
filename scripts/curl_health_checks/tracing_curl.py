@@ -717,7 +717,7 @@ def run_self_test() -> int:
     # assertion is not.
     messages_suite = TracingCurlHealthCheck(
         base_url="https://mock.invalid/v1", api_key="k", route="/messages",
-        model="claude-haiku-4-5-20251001", curl_fn=make_backend(),
+        model="claude-haiku-4-5", curl_fn=make_backend(),
     ).run_suite()
     assert messages_suite["route"] == "/messages"
     assert messages_suite["all_passed"] is True, [

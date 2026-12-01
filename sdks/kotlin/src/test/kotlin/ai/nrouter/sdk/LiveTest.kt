@@ -101,7 +101,7 @@ class LiveTest {
     @Test
     fun `live Claude stream reaches the configured gateway`() = runBlocking {
         val client = liveClient()
-        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-4-5-20251001"
+        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-4-5"
         val chunks = withTimeout(60_000) {
             client.messagesStream(
                 JSONObject()
@@ -158,7 +158,7 @@ class LiveTest {
     @Test
     fun `live Claude buffered messages reaches the configured gateway`() = runBlocking {
         val client = liveClient()
-        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-4-5-20251001"
+        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-4-5"
         val response = withTimeout(60_000) {
             client.messages(
                 JSONObject()

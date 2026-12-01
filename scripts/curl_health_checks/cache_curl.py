@@ -941,7 +941,7 @@ def run_self_test() -> int:
         base_url="https://mock.invalid/v1",
         api_key="sk-nrouter-mock-key-a",
         route="/messages",
-        model="claude-haiku-4-5-20251001",
+        model="claude-haiku-4-5",
         second_api_key="sk-nrouter-mock-key-b",
         guardrail_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
         curl_fn=make_backend(),

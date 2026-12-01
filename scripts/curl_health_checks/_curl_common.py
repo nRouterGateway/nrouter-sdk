@@ -866,9 +866,9 @@ def wire_contract_self_test() -> None:
         assert resolve_model("") == DEFAULT_HEALTH_MODEL
         assert resolve_route("messages") == "/messages", "a bare route name should normalize"
         os.environ[ROUTE_ENV] = "/messages"
-        os.environ[MODEL_ENV] = "claude-haiku-4-5-20251001"
+        os.environ[MODEL_ENV] = "claude-haiku-4-5"
         assert resolve_route("") == "/messages"
-        assert resolve_model("") == "claude-haiku-4-5-20251001"
+        assert resolve_model("") == "claude-haiku-4-5"
         assert resolve_route("/responses") == "/responses", "an explicit flag outranks the env"
         try:
             resolve_route("/v1/embeddings")
@@ -887,7 +887,7 @@ def wire_contract_self_test() -> None:
     # The route-scope guard: narrow, and NOT-CONFIGURED rather than FAIL.
     class _Checker:
         route = "/messages"
-        model = "claude-haiku-4-5-20251001"
+        model = "claude-haiku-4-5"
         scope_detail = None
         _current_path = "/messages"
 
