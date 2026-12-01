@@ -283,7 +283,7 @@ The method column is the spec's canonical name; each language spells it in its o
 
 ### Per-request options
 
-Also from the spec (`request_headers`, `extra_body_fields`). The body fields apply to the four text wires only.
+Also from the spec (`request_headers`, `extra_body_fields`). The body fields apply to the four text wires only; `nrouter_optimize` and `nrouter_cost_band` apply to `nrouter/auto`, which is served on `/v1/chat/completions`, `/v1/messages` and `/v1/responses` only (`/v1/completions` answers `404`).
 
 | Option | Where | What it does |
 |---|---|---|
