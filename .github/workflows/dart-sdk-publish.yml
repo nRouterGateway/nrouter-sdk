@@ -3,15 +3,7 @@ name: SDK Publish — Dart (pub.dev)
 
 on:
   push:
-    branches: [main]
     tags: ['sdk-dart-v*']
-    paths:
-      - 'sdks/dart/**'
-      - 'spec/**'
-      - 'conformance/**'
-      - 'tests/**'
-      - 'examples/**'
-      - '.github/workflows/dart-sdk-publish.yml'
   pull_request:
     paths:
       - 'sdks/dart/**'
