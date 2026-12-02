@@ -55,8 +55,8 @@ await generateImagePrompt({ query: 'launch banner' }, { client });
 
 The system prompt is `skills/instructions.md` followed by `skills/brand.md`,
 read at call time from the `skills/` directory shipped in this package. Edit
-those files to change the agent's behaviour; the brand rules (obsidian
-`#0a0a0b` backgrounds, mint `#90FCA6` as an accent only, no text or logos,
+those files to change the agent's behaviour; the brand rules (the public press
+kit at https://nrouter.ai/press/kit for palette and marks, no text or logos,
 nRouter shown as a gateway, never as an AI model) live in `brand.md`.
 
 ## Errors

@@ -22,6 +22,7 @@ def test_uses_messages_wire_returns_false_for_openai_and_other_families():
     assert uses_messages_wire("meta-llama/llama-3-70b") is False
     assert uses_messages_wire("mistralai/mistral-large") is False
     assert uses_messages_wire("bedrock/amazon.titan-text-express-v1", provider="bedrock") is False
+    assert uses_messages_wire("nrouter/auto") is False
 
 
 def test_is_claude_model_aliases():

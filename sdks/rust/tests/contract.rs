@@ -99,6 +99,9 @@ fn each_gateway_code_maps_to_its_variant() {
         ("tpm_limit_exceeded", "RateLimit"),
         ("credit_check_failed", "Service"),
         ("service_unavailable", "Service"),
+        ("cost_band_unsatisfiable", "Request"),
+        ("fallback_not_allowed", "Request"),
+        ("image_input_unsupported", "Request"),
         ("model_denied_by_org", "Other"),
         ("model_denied_by_team", "Other"),
         ("model_denied_by_key", "Other"),
@@ -168,6 +171,12 @@ fn only_transient_failures_are_retryable() {
         "invalid_api_key",
         "insufficient_credits",
         "model_not_found",
+        "cost_band_unsatisfiable",
+        "fallback_not_allowed",
+        "image_input_unsupported",
+        "model_denied_by_org",
+        "model_denied_by_team",
+        "model_denied_by_key",
     ] {
         assert!(
             !NRouterError::from_code(body(permanent)).is_retryable(),
@@ -530,6 +539,16 @@ fn test_parses_funding_source_and_allowance_reset() {
     });
     assert_eq!(byok_fb.funding_source.as_deref(), Some("credits"));
     assert_eq!(byok_fb.byok_fallback.as_deref(), Some("plan_inactive"));
+
+    for source in ["allowance", "credits", "promo", "hack", "byok"] {
+        let meta = nrouter::meta::ResponseMeta::from_lookup(|name| match name {
+            "x-nr-model" => Some("deepseek/deepseek-chat".into()),
+            "x-nr-funding-source" => Some(source.into()),
+            _ => None,
+        });
+        assert_eq!(meta.model.as_deref(), Some("deepseek/deepseek-chat"));
+        assert_eq!(meta.funding_source.as_deref(), Some(source));
+    }
 }
 
 #[test]

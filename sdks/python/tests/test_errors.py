@@ -795,3 +795,19 @@ def test_rate_limit_unavailable_stream_frame_raises_retryable_service_error():
         )
     assert caught.value.code == "rate_limit_unavailable"
     assert is_retryable(caught.value) is True
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["cost_band_unsatisfiable", "fallback_not_allowed", "image_input_unsupported"],
+)
+def test_nrouter_auto_400_codes_raise_non_retryable_request_error(code):
+    from nroutersdk import is_retryable
+
+    with pytest.raises(nRouterRequestError) as caught:
+        _maybe_raise_nrouter_error(
+            status_error(400, f"refused: {code}", code=code, error_type="invalid_request_error")
+        )
+    assert caught.value.code == code
+    assert caught.value.status_code == 400
+    assert is_retryable(caught.value) is False

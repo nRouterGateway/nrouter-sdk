@@ -144,6 +144,10 @@ class ContractTest {
     fun `each gateway code maps to its type`() {
         val expected = mapOf(
             "invalid_request" to NRouterError.Request::class,
+            // nrouter/auto refusals: fix the body, never retry.
+            "cost_band_unsatisfiable" to NRouterError.Request::class,
+            "fallback_not_allowed" to NRouterError.Request::class,
+            "image_input_unsupported" to NRouterError.Request::class,
             "guardrail_blocked" to NRouterError.GuardrailBlocked::class,
             "invalid_api_key" to NRouterError.Authentication::class,
             "insufficient_credits" to NRouterError.Credit::class,

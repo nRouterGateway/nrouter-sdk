@@ -79,6 +79,10 @@ final class ContractTests: XCTestCase {
     func testEachGatewayCodeMapsToItsCase() {
         let expected: [(String, String)] = [
             ("invalid_request", "request"),
+            // nrouter/auto refusals: fix the body, never retry.
+            ("cost_band_unsatisfiable", "request"),
+            ("fallback_not_allowed", "request"),
+            ("image_input_unsupported", "request"),
             ("guardrail_blocked", "guardrailBlocked"),
             ("invalid_api_key", "authentication"),
             ("insufficient_credits", "credit"),

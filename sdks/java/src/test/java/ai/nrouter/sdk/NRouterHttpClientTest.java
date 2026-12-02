@@ -958,6 +958,82 @@ class NRouterHttpClientTest {
     }
 
     @Test
+    void nrouterAutoRoutingRefusalsMapToNonRetryableRequestKind() {
+        // nrouter/auto 400s: the caller must change the body (cost band, fallbacks,
+        // image input); retrying the same request can never succeed.
+        for (String code : new String[] {"cost_band_unsatisfiable", "fallback_not_allowed", "image_input_unsupported"}) {
+            NRouterException ex = NRouterException.gateway("auto refused", code, null, "invalid_request_error", 400, null, null);
+            assertEquals(NRouterException.Kind.REQUEST, ex.kind(), code);
+            assertEquals(code, ex.code());
+            assertFalse(ex.isRetryable(), code);
+        }
+    }
+
+    @Test
+    void nrouterAutoForwardsOptionsReadsRoutingHeadersAndSurfacesCostBandRefusal() throws IOException {
+        List<String> bodies = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            bodies.add(body);
+            byte[] out;
+            int status;
+            if (body.contains("\"nrouter_cost_band\":\"low\"")) {
+                status = 400;
+                out = "{\"error\":{\"message\":\"no candidate fits the low cost band\",\"type\":\"invalid_request_error\",\"code\":\"cost_band_unsatisfiable\"}}"
+                        .getBytes(StandardCharsets.UTF_8);
+            } else {
+                status = 200;
+                out = "{\"id\":\"chatcmpl-auto\",\"model\":\"gpt-4o-mini\",\"choices\":[]}".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("x-nr-model", "gpt-4o-mini");
+                exchange.getResponseHeaders().set("x-nr-routing", "fallback:1");
+                exchange.getResponseHeaders().set("x-nr-attempts", "2");
+                exchange.getResponseHeaders().set("x-nr-funding-source", "credits");
+            }
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.getResponseHeaders().set("x-nr-request-id", "req_auto_" + status);
+            exchange.sendResponseHeaders(status, out.length);
+            exchange.getResponseBody().write(out);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            NRouterHttpClient client = NRouter.httpClient("sk-nrouter-test", base);
+
+            NRouterHttpResponse ok = client.chatCompletions(Map.of(
+                    "model", "nrouter/auto",
+                    "messages", List.of(Map.of("role", "user", "content", "hi")),
+                    "nrouter_optimize", "quality",
+                    "nrouter_cost_band", "high",
+                    "nrouter_fallbacks", List.of("gpt-4o-mini")));
+            assertEquals("gpt-4o-mini", ok.meta().model());
+            assertEquals("fallback:1", ok.meta().routing());
+            assertEquals(Long.valueOf(2L), ok.meta().attempts());
+            assertEquals("credits", ok.meta().fundingSource());
+            String sent = bodies.get(0);
+            assertTrue(sent.contains("\"model\":\"nrouter/auto\""), sent);
+            assertTrue(sent.contains("\"nrouter_optimize\":\"quality\""), sent);
+            assertTrue(sent.contains("\"nrouter_cost_band\":\"high\""), sent);
+            assertTrue(sent.contains("\"nrouter_fallbacks\":[\"gpt-4o-mini\"]"), sent);
+
+            NRouterException error = assertThrows(NRouterException.class, () -> client.chatCompletions(Map.of(
+                    "model", "nrouter/auto",
+                    "messages", List.of(Map.of("role", "user", "content", "hi")),
+                    "nrouter_optimize", "cost",
+                    "nrouter_cost_band", "low")));
+            assertEquals(NRouterException.Kind.REQUEST, error.kind());
+            assertEquals("cost_band_unsatisfiable", error.code());
+            assertEquals(400, error.status());
+            assertEquals("req_auto_400", error.requestId());
+            assertFalse(error.isRetryable());
+            assertEquals(2, bodies.size(), "a cost_band_unsatisfiable refusal is never retried by the SDK");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void propagatesTraceContextAndRejectsCrlf() throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", exchange -> {

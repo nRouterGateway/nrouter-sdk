@@ -1537,6 +1537,9 @@ func TestUsesMessagesWire(t *testing.T) {
 	if UsesMessagesWire("meta-llama/llama-3") {
 		t.Error("expected false for llama-3")
 	}
+	if UsesMessagesWire("nrouter/auto") {
+		t.Error("expected false for nrouter/auto")
+	}
 }
 
 func TestResponseMetaHelpers(t *testing.T) {
@@ -1823,5 +1826,81 @@ func TestGuardrailBlockedClassificationAndMetadata(t *testing.T) {
 	}
 	if err2.Code != "guardrail_blocked" {
 		t.Errorf("expected code guardrail_blocked, got %q", err2.Code)
+	}
+}
+
+func TestNRouterAutoWireHeadersAndCostBandErrors(t *testing.T) {
+	extra, err := BuildExtraBody(FeatureOptions{
+		Optimize:  "balanced",
+		CostBand:  "mid",
+		Fallbacks: []string{"gpt-4o-mini", "claude-haiku-4-5"},
+	})
+	if err != nil {
+		t.Fatalf("BuildExtraBody: %v", err)
+	}
+	payload := map[string]any{
+		"model":    "nrouter/auto",
+		"messages": []map[string]string{{"role": "user", "content": "hi"}},
+	}
+	for k, v := range extra {
+		payload[k] = v
+	}
+
+	var gotBody map[string]any
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &gotBody)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("x-nr-request-id", "req-auto-go")
+		w.Header().Set("x-nr-routing", "auto")
+		w.Header().Set("x-nr-model", "deepseek/deepseek-chat")
+		w.Header().Set("x-nr-funding-source", "credits")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte(`{"id":"chatcmpl-auto","choices":[{"message":{"role":"assistant","content":"ok"}}]}`))
+	})
+	res, err := c.Post(context.Background(), "/chat/completions", payload)
+	if err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	if gotBody["model"] != "nrouter/auto" || gotBody["nrouter_optimize"] != "balanced" || gotBody["nrouter_cost_band"] != "mid" {
+		t.Errorf("unexpected wire body: %#v", gotBody)
+	}
+	if res.Meta.Model != "deepseek/deepseek-chat" || res.Meta.Routing != "auto" || res.Meta.FundingSource != "credits" {
+		t.Errorf("unexpected auto response meta: %#v", res.Meta)
+	}
+
+	for _, source := range []string{"allowance", "credits", "promo", "hack", "byok"} {
+		h := http.Header{}
+		h.Set("x-nr-model", "claude-sonnet-4-6")
+		h.Set("x-nr-funding-source", source)
+		m := MetaFromLookup(func(k string) string { return h.Get(k) })
+		if m.Model != "claude-sonnet-4-6" || m.FundingSource != source {
+			t.Errorf("funding source %q parse mismatch: %#v", source, m)
+		}
+	}
+
+	for _, code := range []string{"cost_band_unsatisfiable", "fallback_not_allowed", "image_input_unsupported"} {
+		ec := newTestClient(t, jsonHandler(400, map[string]string{"x-nr-request-id": "req-" + code}, map[string]any{
+			"error": map[string]any{"type": "invalid_request_error", "code": code, "message": "failed: " + code},
+		}))
+		_, err := ec.Post(context.Background(), "/chat/completions", payload)
+		var ge *Error
+		if !errors.As(err, &ge) {
+			t.Fatalf("%s: expected *Error, got %T (%v)", code, err, err)
+		}
+		if ge.Kind != KindRequest || ge.Code != code || ge.Status != 400 || ge.IsRetryable() {
+			t.Errorf("%s: got %+v; want non-retryable KindRequest status 400", code, ge)
+		}
+	}
+
+	for _, acl := range []string{"model_denied_by_org", "model_denied_by_team", "model_denied_by_key"} {
+		ac := newTestClient(t, jsonHandler(403, nil, map[string]any{
+			"error": map[string]any{"type": "permission_error", "code": acl, "message": "denied: " + acl},
+		}))
+		_, err := ac.Post(context.Background(), "/chat/completions", payload)
+		var ge *Error
+		if !errors.As(err, &ge) || ge.Code != acl || ge.Status != 403 || ge.IsRetryable() {
+			t.Errorf("%s: got %+v; want non-retryable 403", acl, ge)
+		}
 	}
 }

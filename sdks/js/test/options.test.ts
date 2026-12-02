@@ -139,6 +139,42 @@ test('costBand MAPS onto nrouter_cost_band and anything else is refused, naming 
   );
 });
 
+test('nrouter/auto combines optimize, costBand, and up to 4 fallbacks and rejects blank fallbacks', () => {
+  const extra = buildExtraBody({
+    model: 'nrouter/auto',
+    optimize: 'cost',
+    costBand: 'low',
+    fallbacks: ['gpt-4o-mini', 'claude-haiku-4-5', 'gemini-2.5-flash', 'deepseek/deepseek-chat'],
+  });
+  assert.deepEqual(extra, {
+    nrouter_optimize: 'cost',
+    nrouter_cost_band: 'low',
+    nrouter_fallbacks: ['gpt-4o-mini', 'claude-haiku-4-5', 'gemini-2.5-flash', 'deepseek/deepseek-chat'],
+  });
+
+  const body = buildChatBody({
+    model: 'nrouter/auto',
+    prompt: 'hello',
+    optimize: 'quality',
+    costBand: 'high',
+    fallbacks: ['gpt-4o-mini'],
+  }, {});
+  assert.equal(body.model, 'nrouter/auto');
+  assert.equal(body.nrouter_optimize, 'quality');
+  assert.equal(body.nrouter_cost_band, 'high');
+  assert.deepEqual(body.nrouter_fallbacks, ['gpt-4o-mini']);
+
+  assert.throws(
+    () => buildExtraBody({ model: 'nrouter/auto', fallbacks: ['   '] }),
+    (err: unknown) => {
+      const e = err as { kind?: string; message?: string };
+      assert.equal(e.kind, 'configuration');
+      assert.match(String(e.message), /fallbacks/);
+      return true;
+    },
+  );
+});
+
 test('host MAPS onto nrouter_host / formatHost and refuses retired host aliases', () => {
   assert.deepEqual(NROUTER_HOSTS, [
     'openai',

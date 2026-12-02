@@ -101,8 +101,7 @@ describe('generateImagePrompt', () => {
     expect(system).toContain(INSTRUCTIONS.trim());
     expect(system).toContain(BRAND.trim());
     // Brand invariants that must survive any tidy-up of the skill files.
-    expect(system).toContain('#90FCA6');
-    expect(system).toContain('#0a0a0b');
+    expect(system).toContain('https://nrouter.ai/press/kit');
     expect(system).toMatch(/NEVER as an AI model/);
   });
 

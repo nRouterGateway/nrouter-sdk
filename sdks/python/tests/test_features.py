@@ -106,6 +106,31 @@ def test_cost_band_maps_onto_the_gateway_field_and_refuses_other_values():
         build_extra_body(cost_band="ultra")  # type: ignore[arg-type]
 
 
+def test_nrouter_auto_combines_optimize_cost_band_and_fallbacks_and_rejects_blank():
+    body = build_extra_body(
+        optimize="cost",
+        cost_band="low",
+        fallbacks=[
+            "gpt-4o-mini",
+            "claude-haiku-4-5",
+            "gemini-2.5-flash",
+            "deepseek/deepseek-chat",
+        ],
+    )
+    assert body == {
+        "nrouter_optimize": "cost",
+        "nrouter_cost_band": "low",
+        "nrouter_fallbacks": [
+            "gpt-4o-mini",
+            "claude-haiku-4-5",
+            "gemini-2.5-flash",
+            "deepseek/deepseek-chat",
+        ],
+    }
+    with pytest.raises(nRouterConfigurationError, match="fallbacks"):
+        build_extra_body(fallbacks=["   "])
+
+
 def test_host_maps_onto_the_gateway_field_and_header_and_refuses_retired_aliases():
     from nroutersdk import HOST_VALUES, format_host, nRouter
     from nroutersdk.client import _prepare_default_headers

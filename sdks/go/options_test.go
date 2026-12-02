@@ -105,6 +105,33 @@ func TestBuildExtraBodyMapsCostBandAndRefusesOtherValues(t *testing.T) {
 	}
 }
 
+func TestBuildExtraBodyCombinesAutoOptionsAndRejectsBlankFallbacks(t *testing.T) {
+	body, err := BuildExtraBody(FeatureOptions{
+		Optimize:  "cost",
+		CostBand:  "low",
+		Fallbacks: []string{"gpt-4o-mini", "claude-haiku-4-5", "gemini-2.5-flash", "deepseek/deepseek-chat"},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error combining nrouter/auto options: %v", err)
+	}
+	if body["nrouter_optimize"] != "cost" {
+		t.Errorf("nrouter_optimize = %v; want cost", body["nrouter_optimize"])
+	}
+	if body["nrouter_cost_band"] != "low" {
+		t.Errorf("nrouter_cost_band = %v; want low", body["nrouter_cost_band"])
+	}
+	fb, ok := body["nrouter_fallbacks"].([]string)
+	if !ok || len(fb) != 4 || fb[3] != "deepseek/deepseek-chat" {
+		t.Errorf("nrouter_fallbacks = %#v; want 4 items", body["nrouter_fallbacks"])
+	}
+
+	_, err = BuildExtraBody(FeatureOptions{Fallbacks: []string{"   "}})
+	var e *Error
+	if !errors.As(err, &e) || e.Kind != KindConfiguration {
+		t.Errorf("blank fallback entry must fail with KindConfiguration, got %#v", err)
+	}
+}
+
 func TestBuildExtraBodyMapsHostAndRefusesRetiredAliases(t *testing.T) {
 	for _, h := range ValidHosts {
 		body, err := BuildExtraBody(FeatureOptions{Host: h})

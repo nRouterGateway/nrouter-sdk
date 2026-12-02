@@ -152,6 +152,39 @@ fn cost_band_maps_onto_the_gateway_field_and_refuses_other_values() {
 }
 
 #[test]
+fn nrouter_auto_combines_optimize_cost_band_and_fallbacks_and_rejects_blank() {
+    let body = build_extra_body(&FeatureOptions {
+        optimize: Some("cost".into()),
+        cost_band: Some("low".into()),
+        fallbacks: vec![
+            "gpt-4o-mini".into(),
+            "claude-haiku-4-5".into(),
+            "gemini-2.5-flash".into(),
+            "deepseek/deepseek-chat".into(),
+        ],
+        ..FeatureOptions::default()
+    })
+    .unwrap();
+    assert_eq!(body["nrouter_optimize"], json!("cost"));
+    assert_eq!(body["nrouter_cost_band"], json!("low"));
+    assert_eq!(
+        body["nrouter_fallbacks"],
+        json!([
+            "gpt-4o-mini",
+            "claude-haiku-4-5",
+            "gemini-2.5-flash",
+            "deepseek/deepseek-chat"
+        ])
+    );
+
+    assert!(build_extra_body(&FeatureOptions {
+        fallbacks: vec!["   ".into()],
+        ..FeatureOptions::default()
+    })
+    .is_err());
+}
+
+#[test]
 fn host_maps_onto_the_gateway_field_and_client_header_and_refuses_retired_aliases() {
     assert_eq!(
         HOST_VALUES,
