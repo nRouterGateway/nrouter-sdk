@@ -1,7 +1,7 @@
 # CLAUDE.md — nrouter-sdk
 
 Public repository (`github.com/nRouterGateway/nrouter-sdk`). Never commit secrets, personal paths, or internal endpoints.
-Skills: `nrouter-sdk`, `deploy` (`references/sdk.md`; `/deploy <plane> sdk`), `sdk-upkeep`, `release-deploy`, `feature-tests`, `commit-tests`.
+Skills: `nrouter-sdk`, `deploy` (`/deploy <plane> sdk`), `sdk-upkeep`, `release-deploy`, `feature-tests`, `commit-tests`.
 
 ## Architecture & Wire Contract (Rule #14)
 - **Ten official SDKs (`sdks/`):** `android`, `dart`, `go`, `java`, `js`, `kotlin`, `python`, `r`, `rust`, `swift` — all aligned to one wire contract (`https://api.nrouter.ai/v1`).
