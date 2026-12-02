@@ -52,7 +52,7 @@ them and the second `cd` resolves inside the first SDK's directory and fails.
 Each remaining SDK under `sdks/` carries its own suite; run the one you touch.
 
 Opening a pull request runs these checks on GitHub for the **JavaScript and
-Python** SDKs only (`publish-npm.yml`, `publish-pypi.yml`), and only when the
+Python** SDKs only (`js-sdk-publish.yml`, `python-sdk-publish.yml`), and only when the
 PR touches `sdks/js/**`, `sdks/python/**`, `spec/**` or `conformance/**`. A
 change to any other SDK is verified by you locally and by review — nothing on
 GitHub will catch it, so run its suite before you open the PR. The checks that
