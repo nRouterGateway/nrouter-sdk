@@ -31,7 +31,7 @@
 # stale the day a model is added, and this repository is world-readable, so the
 # stale number is what a customer reads. README.md must instead name the live
 # catalogue at nrouter.ai/api/public/models.
-name: guards
+name: SDK — Guards
 
 # PULL REQUESTS ONLY — operator direction 2026-08-29: "on PR is fine and don't
 # need run for each commit". A guard that re-runs on every push to main re-checks

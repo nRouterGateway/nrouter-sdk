@@ -2,7 +2,7 @@
 #
 # Support scope does not authorize a pub.dev release. This workflow validates
 # the package without accepting credentials or attempting publication.
-name: publish-dart
+name: SDK Verify — Dart
 
 on:
   push:

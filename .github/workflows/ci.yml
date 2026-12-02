@@ -1,6 +1,6 @@
 # Unified multi-language CI workflow for nRouter SDKs.
 # Runs on every pull request and on main push.
-name: CI
+name: SDK — CI (All Languages)
 
 on:
   push:

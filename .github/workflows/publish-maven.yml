@@ -9,7 +9,7 @@
 # - CENTRAL_PASSWORD: Sonatype Central Portal token password
 # - GPG_PRIVATE_KEY: ASCII-armored private signing key
 # - MAVEN_GPG_PASSPHRASE: passphrase for that private key
-name: maven
+name: SDK Publish — Java (Maven)
 
 on:
   push:

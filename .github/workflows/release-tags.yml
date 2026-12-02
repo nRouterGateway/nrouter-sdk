@@ -13,7 +13,7 @@
 # nothing was watching.
 #
 # This closes that by deriving both tags from the one canonical version.
-name: release-tags
+name: SDK — Release Tags (Go & Swift)
 
 on:
   push:

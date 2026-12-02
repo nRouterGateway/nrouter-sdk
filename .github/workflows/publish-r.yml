@@ -2,7 +2,7 @@
 #
 # ONE workflow for R: installs system dependencies, builds package,
 # runs R CMD check --as-cran, and validates R-universe / GitHub release readiness.
-name: publish-r
+name: SDK Publish — R
 
 on:
   push:
