@@ -1,8 +1,5 @@
-# Verify the source-preview nRouter Rust SDK (`nrouter`).
-#
-# Support scope does not authorize a crates.io release. This workflow validates
-# the package without accepting credentials or attempting publication.
-name: SDK Verify — Rust
+# Test and publish nRouter Rust SDK (`nrouter`) to crates.io, on merge to main.
+name: SDK Publish — Rust (crates.io)
 
 on:
   push:
@@ -13,7 +10,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/rust-sdk-verify.yml'
+      - '.github/workflows/rust-sdk-publish.yml'
   pull_request:
     paths:
       - 'sdks/rust/**'
@@ -21,7 +18,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/rust-sdk-verify.yml'
+      - '.github/workflows/rust-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:
@@ -67,7 +64,7 @@ jobs:
 
       - name: Already on crates.io?
         id: check
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
           VERSION="$(cargo metadata --no-deps --format-version 1 |
             python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')"
