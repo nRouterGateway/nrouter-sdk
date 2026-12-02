@@ -22,7 +22,7 @@
 # from those in January 2027 (github.blog changelog, 2026-07-31). OIDC removes
 # the credential rather than rotating it: nothing to expire, leak, or re-issue
 # every 90 days.
-name: npm
+name: SDK Publish — JS/TS (npm)
 
 on:
   push:

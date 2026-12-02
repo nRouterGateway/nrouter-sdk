@@ -3,7 +3,7 @@
 # Android is not a registry-released supported package. This workflow builds,
 # lints, tests, and locally publishes both linked JVM artifacts without release
 # credentials or a dependency on an unpublished Maven Central staging upload.
-name: verify-android
+name: SDK Verify — Android
 
 on:
   push:

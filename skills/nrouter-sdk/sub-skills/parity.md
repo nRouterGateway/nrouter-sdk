@@ -28,8 +28,8 @@ This sub-skill enforces that all ten nRouter SDKs adhere to one synchronized con
    - Installation instructions showing the active release version from `spec.version`.
    - Quickstart showing client initialization and chat completion.
    - Named endpoint / feature list.
-   - Direct link to the SDK's [`demo/`](demo/) directory.
-   - Direct link to the SDK's [`validation-playbook.md`](docs/validation-playbook.md).
+   - Direct link to the SDK's `` `[demo/](demo/)` `` directory (relative to `sdks/<tech>/`).
+   - Direct link to the SDK's `` `[validation-playbook.md](docs/validation-playbook.md)` `` (relative to `sdks/<tech>/`).
    - The required gateway routing invariant (`## How guardrails, budgets and routing work`).
    - License (MIT) and Contributing / Issue tracker links.
 

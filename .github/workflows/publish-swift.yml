@@ -2,7 +2,7 @@
 #
 # ONE workflow for Swift: it tests on macOS runner with Xcode / Swift toolchain,
 # validates the SPM package manifest parity, and validates release tagging for Swift Package Index.
-name: publish-swift
+name: SDK Publish — Swift
 
 on:
   # SDKCI-003 — SWIFT PUBLISHES FROM A GIT TAG, so the tag is what must be

@@ -3,7 +3,7 @@
 # Kotlin is not a registry-released supported package. This workflow builds the
 # exact local Maven artifact consumers can inspect without accepting release
 # credentials or claiming that a staging upload is a published Central release.
-name: verify-kotlin
+name: SDK Verify — Kotlin
 
 on:
   push:

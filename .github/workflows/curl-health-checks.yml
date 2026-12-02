@@ -1,4 +1,4 @@
-name: Curl Health Checks
+name: SDK — Curl Health Checks
 
 on:
   schedule:

@@ -2,7 +2,7 @@
 #
 # ONE workflow for Go: formats, vets, tests with race detector, runs conformance,
 # and verifies proxy.golang.org tag readiness.
-name: publish-go
+name: SDK Publish — Go
 
 on:
   # SDKCI-003 — GO PUBLISHES FROM A GIT TAG, so the tag is what must be

@@ -13,7 +13,7 @@
 # Requires the PYPI_API_TOKEN repo secret, scoped to the `nrouter-sdk` project.
 # ⚠️ The token in the local credential store is NOT this one — it is scoped to
 # the retired brand's project name and cannot publish here.
-name: pypi
+name: SDK Publish — Python (PyPI)
 
 on:
   push:
