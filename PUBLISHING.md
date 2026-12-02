@@ -9,9 +9,9 @@ Three supported registry packages publish from merge-triggered workflows:
 
 | package / target | registry | workflow | version lives in |
 |---|---|---|---|
-| `@nrouter_ai/sdk` (TypeScript / JS) | [npmjs.org](https://www.npmjs.com/package/@nrouter_ai/sdk) | `.github/workflows/publish-npm.yml` | `sdks/js/package.json` |
-| `nrouter-sdk` (Python) | [pypi.org](https://pypi.org/project/nrouter-sdk/) | `.github/workflows/publish-pypi.yml` | `sdks/python/pyproject.toml` |
-| `ai.nrouter:nrouter-sdk` (Java) | [Maven Central](https://central.sonatype.com/) | `.github/workflows/publish-maven.yml` | `sdks/java/pom.xml` |
+| `@nrouter_ai/sdk` (TypeScript / JS) | [npmjs.org](https://www.npmjs.com/package/@nrouter_ai/sdk) | `.github/workflows/js-sdk-publish.yml` | `sdks/js/package.json` |
+| `nrouter-sdk` (Python) | [pypi.org](https://pypi.org/project/nrouter-sdk/) | `.github/workflows/python-sdk-publish.yml` | `sdks/python/pyproject.toml` |
+| `ai.nrouter:nrouter-sdk` (Java) | [Maven Central](https://central.sonatype.com/) | `.github/workflows/java-sdk-publish.yml` | `sdks/java/pom.xml` |
 
 The other seven are **public previews, not supported packages**. Six of them
 are nevertheless reachable from a real registry — a preview is a support scope,
@@ -22,10 +22,10 @@ All ten SDKs share the single coordinated release version **`3.1.5`**.
 
 | target | distribution | release version | release mechanism |
 |---|---|---|---|
-| Kotlin | Maven Central `ai.nrouter:nrouter-sdk-kotlin` ([central.sonatype.com](https://central.sonatype.com/artifact/ai.nrouter/nrouter-sdk-kotlin)) | `3.1.5` | Automated: `publish-kotlin.yml` builds, signs, and stages to Central on main merge |
-| Android | Maven Central `ai.nrouter:nrouter-sdk-android` ([central.sonatype.com](https://central.sonatype.com/artifact/ai.nrouter/nrouter-sdk-android)) | `3.1.5` | Automated: `publish-android.yml` publishes to Central once Kotlin core is verified |
-| Rust | crates.io `nrouter` ([crates.io/crates/nrouter](https://crates.io/crates/nrouter)) | `3.1.5` | Registry package: `publish-rust.yml` verification / `cargo publish` |
-| Dart / Flutter | pub.dev `nrouter` ([pub.dev/packages/nrouter](https://pub.dev/packages/nrouter)) | `3.1.5` | Registry package: `publish-dart.yml` verification / `dart pub publish` |
+| Kotlin | Maven Central `ai.nrouter:nrouter-sdk-kotlin` ([central.sonatype.com](https://central.sonatype.com/artifact/ai.nrouter/nrouter-sdk-kotlin)) | `3.1.5` | Automated: `kotlin-sdk-publish.yml` builds, signs, and stages to Central on main merge |
+| Android | Maven Central `ai.nrouter:nrouter-sdk-android` ([central.sonatype.com](https://central.sonatype.com/artifact/ai.nrouter/nrouter-sdk-android)) | `3.1.5` | Automated: `android-sdk-publish.yml` publishes to Central once Kotlin core is verified |
+| Rust | crates.io `nrouter` ([crates.io/crates/nrouter](https://crates.io/crates/nrouter)) | `3.1.5` | Registry package: `rust-sdk-publish.yml` verification / `cargo publish` |
+| Dart / Flutter | pub.dev `nrouter` ([pub.dev/packages/nrouter](https://pub.dev/packages/nrouter)) | `3.1.5` | Registry package: `dart-sdk-publish.yml` verification / `dart pub publish` |
 | R | [R-universe](https://nroutergateway.r-universe.dev/nrouter) | `3.1.5` | Automated: R-universe builds from `release-r` branch |
 | Swift | bare SemVer git tag, resolved by SwiftPM | `3.1.5` | Tagged release: git tag `3.1.5` |
 | Go | `sdks/go/v*` git tag, resolved by `proxy.golang.org` | `v3.1.5` | Tagged release: git tag `sdks/go/v3.1.5` |
@@ -85,18 +85,18 @@ curl -s https://nroutergateway.r-universe.dev/src/contrib/PACKAGES | grep -A1 '^
 
 ### npm needs NO secret — trusted publishing (OIDC)
 
-DONE 2026-08-29. `@nrouter_ai/sdk` publishes with no credential: `publish-npm.yml`
+DONE 2026-08-29. `@nrouter_ai/sdk` publishes with no credential: `js-sdk-publish.yml`
 declares `id-token: write` on its publish job, and npm exchanges a short-lived
 runner-minted token for publish rights after matching this repository and this
 workflow FILENAME against the trusted publisher registered on the package.
 `NPM_TOKEN` has been deleted from the repository.
 
-**Renaming `publish-npm.yml` breaks publishing** until the registration is
+**Renaming `js-sdk-publish.yml` breaks publishing** until the registration is
 updated to match. That is the security property.
 
 The registration itself lives at npmjs.com > `@nrouter_ai/sdk` > Settings >
 Trusted Publisher > GitHub Actions — organization `nRouterGateway`, repository
-`nrouter-sdk`, workflow filename `publish-npm.yml`, environment **empty** (the
+`nrouter-sdk`, workflow filename `js-sdk-publish.yml`, environment **empty** (the
 job declares none, and a name here would never match). Editing it requires an
 interactive 2FA challenge, so no automation can do it.
 

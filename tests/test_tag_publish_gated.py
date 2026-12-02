@@ -7,7 +7,7 @@ Swift Package Index resolve straight from this repo's git tags:
     -> {"Version":"v2.2.1","Origin":{"VCS":"git","Ref":"refs/tags/sdks/go/v2.2.1",...}}
 
 `Origin.VCS` is `git`, not a CI upload. Their workflows only VERIFY readiness —
-publish-go.yml greps the module path and echoes; publish-swift.yml dumps the
+go-sdk-publish.yml greps the module path and echoes; swift-sdk-publish.yml dumps the
 package manifest and echoes.
 
 So the publish trigger is `git push --tags`, and before this gate NO workflow in
@@ -60,7 +60,7 @@ TAG_PUBLISHED = {
 
 
 def _on(sdk: str) -> dict:
-    path = WORKFLOWS / f"publish-{sdk}.yml"
+    path = WORKFLOWS / f"{sdk}-sdk-publish.yml"
     assert path.is_file(), f"{path.relative_to(ROOT)} is missing"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     # PyYAML parses the bare key `on` as the boolean True.

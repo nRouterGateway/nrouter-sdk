@@ -1553,7 +1553,7 @@ class PackagingContractTests(unittest.TestCase):
         # — so a bare `import tomllib` makes this whole file raise
         # ModuleNotFoundError on the interpreter the project claims to support,
         # before a single assertion runs. `tomli` is the same parser under its
-        # old name; publish-pypi.yml already installs it for the same reason in
+        # old name; python-sdk-publish.yml already installs it for the same reason in
         # its version check.
         try:
             import tomllib  # type: ignore[import-not-found]

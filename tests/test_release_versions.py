@@ -98,7 +98,7 @@ def test_sdk_version_3_android_cannot_publish_ahead_of_its_kotlin_core() -> None
     This replaces the old source-only assertion.  Android now publishes; what
     must stay true is the ORDER.
     """
-    workflow = (ROOT / ".github/workflows/publish-android.yml").read_text()
+    workflow = (ROOT / ".github/workflows/android-sdk-publish.yml").read_text()
     assert "nrouter-sdk-kotlin/$VERSION/nrouter-sdk-kotlin-$VERSION.pom" in workflow, (
         "android must check its Kotlin core is on Central before publishing"
     )
@@ -119,7 +119,7 @@ def test_sdk_version_5_kotlin_release_cannot_skip_signing_or_staging() -> None:
     workflow must (a) verify a signature exists before uploading and (b) stage
     rather than auto-release.  Neither is provable by running the happy path.
     """
-    workflow = (ROOT / ".github/workflows/publish-kotlin.yml").read_text()
+    workflow = (ROOT / ".github/workflows/kotlin-sdk-publish.yml").read_text()
 
     # Kotlin publishes automatically, like every other lane and like the Java
     # SDK's <autoPublish>true</autoPublish>. The guards that matter run BEFORE
@@ -154,7 +154,7 @@ def test_sdk_version_6_registry_publishes_refuse_an_ambiguous_existence_check() 
     third — anything that is neither 200 nor 404 — must stop the run.  Treating
     an error page as "not published" is what republishes a live coordinate.
     """
-    for wf in ("publish-rust", "publish-kotlin", "publish-dart"):
+    for wf in ("rust-sdk-publish", "kotlin-sdk-publish", "dart-sdk-publish"):
         workflow = (ROOT / f".github/workflows/{wf}.yml").read_text()
         assert "cannot tell whether" in workflow, f"{wf} guesses on an ambiguous status"
         assert "is not a release version" in workflow, f"{wf} accepts a junk version"
@@ -162,9 +162,9 @@ def test_sdk_version_6_registry_publishes_refuse_an_ambiguous_existence_check() 
 
     # Publishing must be verified at the registry: `cargo publish` exiting 0
     # means the upload was accepted, not that the index serves it.
-    rust = (ROOT / ".github/workflows/publish-rust.yml").read_text()
+    rust = (ROOT / ".github/workflows/rust-sdk-publish.yml").read_text()
     assert "Verify crates.io serves it" in rust
-    dart = (ROOT / ".github/workflows/publish-dart.yml").read_text()
+    dart = (ROOT / ".github/workflows/dart-sdk-publish.yml").read_text()
     assert "Verify pub.dev serves it" in dart
 
 
@@ -173,12 +173,12 @@ def test_sdk_version_7_tag_driven_sdks_are_tagged_by_the_release_workflow() -> N
 
     The tag the release workflow pushes must match the pattern the publishing
     workflow triggers on, or the release ships with no lane having checked it.
-    That already happened: 3.1.1 pushed `v3.1.1`, publish-swift.yml listens for
+    That already happened: 3.1.1 pushed `v3.1.1`, swift-sdk-publish.yml listens for
     a BARE `[0-9]+.[0-9]+.[0-9]+`, and Swift's lane never ran for that release.
     """
-    tagger = (ROOT / ".github/workflows/release-tags.yml").read_text()
-    swift = yaml.safe_load((ROOT / ".github/workflows/publish-swift.yml").read_text())
-    go = yaml.safe_load((ROOT / ".github/workflows/publish-go.yml").read_text())
+    tagger = (ROOT / ".github/workflows/sdk-release-tags.yml").read_text()
+    swift = yaml.safe_load((ROOT / ".github/workflows/swift-sdk-publish.yml").read_text())
+    go = yaml.safe_load((ROOT / ".github/workflows/go-sdk-publish.yml").read_text())
 
     # `on` parses as the boolean True in YAML 1.1, which is why this is d[True].
     swift_patterns = swift[True]["push"]["tags"]
