@@ -1,8 +1,5 @@
-# Verify the source-preview nRouter Dart SDK.
-#
-# Support scope does not authorize a pub.dev release. This workflow validates
-# the package without accepting credentials or attempting publication.
-name: SDK Verify — Dart
+# Test and publish nRouter Dart SDK (`nrouter`) to pub.dev, on merge to main.
+name: SDK Publish — Dart (pub.dev)
 
 on:
   push:
@@ -13,7 +10,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/dart-sdk-verify.yml'
+      - '.github/workflows/dart-sdk-publish.yml'
   pull_request:
     paths:
       - 'sdks/dart/**'
@@ -21,7 +18,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/dart-sdk-verify.yml'
+      - '.github/workflows/dart-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:
@@ -75,7 +72,7 @@ jobs:
 
       - name: Already on pub.dev?
         id: check
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
           VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -1)"
           case "$VERSION" in

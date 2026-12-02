@@ -1,9 +1,5 @@
-# Verify the source-only nRouter Kotlin SDK.
-#
-# Kotlin is not a registry-released supported package. This workflow builds the
-# exact local Maven artifact consumers can inspect without accepting release
-# credentials or claiming that a staging upload is a published Central release.
-name: SDK Verify — Kotlin
+# Test and publish nRouter Kotlin SDK (`ai.nrouter:nrouter-sdk-kotlin`) to Maven Central, on merge to main.
+name: SDK Publish — Kotlin (Maven)
 
 on:
   push:
@@ -14,7 +10,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/kotlin-sdk-verify.yml'
+      - '.github/workflows/kotlin-sdk-publish.yml'
   pull_request:
     paths:
       - 'sdks/kotlin/**'
@@ -22,7 +18,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/kotlin-sdk-verify.yml'
+      - '.github/workflows/kotlin-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:
@@ -68,7 +64,7 @@ jobs:
 
       - name: Already on Central?
         id: check
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
           VERSION="$(sed -n 's/^version=//p' gradle.properties)"
           # An empty VERSION builds a URL that 404s, which reads as "not yet

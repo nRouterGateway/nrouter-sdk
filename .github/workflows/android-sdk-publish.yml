@@ -1,9 +1,5 @@
-# Verify the source-only nRouter Android SDK.
-#
-# Android is not a registry-released supported package. This workflow builds,
-# lints, tests, and locally publishes both linked JVM artifacts without release
-# credentials or a dependency on an unpublished Maven Central staging upload.
-name: SDK Verify — Android
+# Test and publish nRouter Android SDK (`ai.nrouter:nrouter-sdk-android`) to Maven Central, on merge to main.
+name: SDK Publish — Android (Maven)
 
 on:
   push:
@@ -15,7 +11,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/android-sdk-verify.yml'
+      - '.github/workflows/android-sdk-publish.yml'
   pull_request:
     paths:
       - 'sdks/android/**'
@@ -24,7 +20,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/android-sdk-verify.yml'
+      - '.github/workflows/android-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:
