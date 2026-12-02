@@ -1,15 +1,23 @@
 # CLAUDE.md — nrouter-sdk
 
-Public repo (`github.com/nRouterGateway/nrouter-sdk`). Never commit secrets or internal endpoints.
-Skills: `nrouter-sdk`, `deploy` (`references/sdk.md`; `/deploy <plane> sdk`).
+Public repository (`github.com/nRouterGateway/nrouter-sdk`). Never commit secrets, personal paths, or internal endpoints.
+Skills: `nrouter-sdk`, `deploy` (`references/sdk.md`; `/deploy <plane> sdk`), `sdk-upkeep`, `release-deploy`, `feature-tests`, `commit-tests`.
 
-## Architecture & Contract (Rule #14)
-- **Ten client SDKs (`sdks/`):** speak one wire contract (`api.nrouter.ai/v1/*`).
-- **Dev testing:** `https://api.dev.nrouter.ai/v1/*` with `Authorization: Bearer sk-nrouter-...` (`auth_basic` off).
-- **Canonical spec:** `spec/nrouter-sdk-spec.json` is authoritative for routes, `x-nr-*` headers, and errors.
-- **Invariants:** `x-nr-request-cost` absent when unpriced (Rule #28) or when funded by customer key (`x-nr-funding-source: byok`); keys redacted in logs; coordinated version releases (truth: `spec/nrouter-sdk-spec.json`).
-- **Branching (Rule #20):** develop on `development`; `main` only via PR.
-- **Commands:** `python3 conformance/check_conformance.py` · `python3 scripts/check_sdk_parity.py` · `scripts/test-all.sh`
+## Architecture & Wire Contract (Rule #14)
+- **Ten official SDKs (`sdks/`):** `android`, `dart`, `go`, `java`, `js`, `kotlin`, `python`, `r`, `rust`, `swift` — all aligned to one wire contract (`https://api.nrouter.ai/v1`).
+- **Customer example agents (`agents/`):** `image-prompt-generator`, `video-prompt-generator`, and `social-media-content-generator` pin published `@nrouter_ai/sdk` releases (plus opt-in `smoke-live.mjs`), speaking the same gateway contract.
+- **Canonical spec (`spec/nrouter-sdk-spec.json`):** Authoritative source for supported `/v1/*` inference/model/video routes, `x-nr-*` request and response headers, `extra_body_fields`, and the `error` envelope (`type`, `message`, optional `code` mapped to typed errors — never classify on `message`).
+- **Cost, BYOK & safety invariants:**
+  - `x-nr-request-cost` is omitted when a model is unpriced (Rule #28; `x-nr-cost-status: unpriced`) or funded by a customer's saved provider key (`x-nr-funding-source: byok` / `x-nr-cost-status: byok`); credit fallback reports `x-nr-byok-fallback`.
+  - Redact `sk-nrouter-*` API keys across logs, debug output, and error messages; use explicit connect/header timeouts without severing active SSE streams, and perform zero automatic client retries on billed `POST` requests.
+- **Coordinated versioning & branching (Rule #20):** `spec/nrouter-sdk-spec.json` pins the single synchronized release version across all ten SDK manifests and lockfiles; develop on `development` and merge to `main` via PR.
+- **Dev endpoint & local checks:** Test against `https://api.dev.nrouter.ai/v1/*` with `Authorization: Bearer sk-nrouter-...`; run `python3 conformance/check_conformance.py`, `python3 scripts/check_sdk_parity.py`, `python3 -m pytest -q tests`, and `scripts/test-all.sh`.
+
+## Maintainer Workspace & Hub Integration
+External contributors can ignore this section; maintainers working inside a `nrouter-brain` checkout coordinate SDK verification and releases through the workspace harness:
+- **Subsystem spec & context:** `../nrouter-agents-hub/shared/subsystems/sdk.md` and `python3 ../nrouter-agents-hub/shared/lib/platform_context.py --repo sdk --release sdk`.
+- **Release preflight & workflows:** `python3 ../nrouter-agents-hub/release/deploy/bin/release_harness.py --preflight --plane prod --scope sdk`, paired with hub skills `sdk-upkeep` (registry and example-agent drift), `release-deploy` (`/deploy <plane> sdk`), `feature-tests`, and `commit-tests`.
+- **Affected-test routing:** `../sdlc/tools/affected-tests.sh` routes `nrouter-sdk` changes through the `sdk` and `sdkrepo` suites (including public-repo privacy, conformance, contract tests, and shell guards).
 
 <!-- BEGIN GENERATED: permanent-rules-pointer (bootstrap.sh) -->
 ## Maintainer rules
