@@ -1165,6 +1165,135 @@ final class ContractTests: XCTestCase {
         XCTAssertThrowsError(try withTraceContext(headers: orig, traceId: "tr\nbad"))
         XCTAssertThrowsError(try withTraceContext(headers: orig, sessionId: "ses\rbad"))
     }
+
+    // AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+    func testNRouterAutoWireRoundTripAndErrors() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = try NRouter(
+            apiKey: "sk-nrouter-test",
+            session: URLSession(configuration: config)
+        )
+
+        StubProtocol.captured = nil
+        StubProtocol.capturedBody = nil
+        StubProtocol.response = (
+            200,
+            [
+                "content-type": "application/json",
+                "x-nr-request-id": "req-auto-swift-1",
+                "x-nr-model": "gpt-4o-mini",
+                "x-nr-routing": "fallback:1",
+                "x-nr-attempts": "2",
+                "x-nr-funding-source": "credits",
+            ],
+            Data(#"{"id":"chatcmpl-auto-swift","model":"gpt-4o-mini","choices":[{"message":{"role":"assistant","content":"ok"}}]}"#.utf8)
+        )
+
+        let response = try await client.chatCompletions([
+            "model": "nrouter/auto",
+            "nrouter_optimize": "cost",
+            "nrouter_cost_band": "low",
+            "nrouter_fallbacks": ["gpt-4o-mini", "claude-haiku-4-5"],
+            "messages": [["role": "user", "content": "hello"]],
+        ])
+
+        let capturedReq = try XCTUnwrap(StubProtocol.captured)
+        XCTAssertEqual(capturedReq.url?.path, "/v1/chat/completions")
+        let sent = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(StubProtocol.capturedBody)) as? [String: Any]
+        )
+        XCTAssertEqual(sent["model"] as? String, "nrouter/auto")
+        XCTAssertEqual(sent["nrouter_optimize"] as? String, "cost")
+        XCTAssertEqual(sent["nrouter_cost_band"] as? String, "low")
+        XCTAssertEqual(sent["nrouter_fallbacks"] as? [String], ["gpt-4o-mini", "claude-haiku-4-5"])
+
+        XCTAssertEqual(response.meta.requestID, "req-auto-swift-1")
+        XCTAssertEqual(response.meta.model, "gpt-4o-mini")
+        XCTAssertEqual(response.meta.routing, "fallback:1")
+        XCTAssertEqual(response.meta.attempts, 2)
+        XCTAssertEqual(response.meta.fundingSource, "credits")
+
+        // 400 cost_band_unsatisfiable
+        StubProtocol.response = (
+            400,
+            [
+                "content-type": "application/json",
+                "x-nr-request-id": "req-auto-swift-err-1",
+            ],
+            Data(#"{"error":{"code":"cost_band_unsatisfiable","type":"invalid_request_error","message":"no eligible model fits cost band low"}}"#.utf8)
+        )
+        do {
+            _ = try await client.chatCompletions([
+                "model": "nrouter/auto",
+                "nrouter_optimize": "cost",
+                "nrouter_cost_band": "low",
+                "messages": [["role": "user", "content": "hello"]],
+            ])
+            XCTFail("Expected .request error for cost_band_unsatisfiable")
+        } catch let err as NRouterError {
+            if case let .request(body) = err {
+                XCTAssertEqual(body.code, "cost_band_unsatisfiable")
+                XCTAssertEqual(body.status, 400)
+                XCTAssertEqual(body.requestID, "req-auto-swift-err-1")
+                XCTAssertFalse(err.isRetryable)
+            } else {
+                XCTFail("Expected .request, got \(err)")
+            }
+        }
+
+        // 400 image_input_unsupported
+        StubProtocol.response = (
+            400,
+            [
+                "content-type": "application/json",
+                "x-nr-request-id": "req-auto-swift-err-2",
+            ],
+            Data(#"{"error":{"code":"image_input_unsupported","type":"invalid_request_error","message":"selected model does not support image input"}}"#.utf8)
+        )
+        do {
+            _ = try await client.chatCompletions([
+                "model": "nrouter/auto",
+                "messages": [["role": "user", "content": "describe image"]],
+            ])
+            XCTFail("Expected .request error for image_input_unsupported")
+        } catch let err as NRouterError {
+            if case let .request(body) = err {
+                XCTAssertEqual(body.code, "image_input_unsupported")
+                XCTAssertEqual(body.status, 400)
+                XCTAssertEqual(body.requestID, "req-auto-swift-err-2")
+                XCTAssertFalse(err.isRetryable)
+            } else {
+                XCTFail("Expected .request, got \(err)")
+            }
+        }
+
+        // 409 byok_credential_unavailable
+        StubProtocol.response = (
+            409,
+            [
+                "content-type": "application/json",
+                "x-nr-request-id": "req-auto-swift-err-3",
+            ],
+            Data(#"{"error":{"code":"byok_credential_unavailable","type":"conflict_error","message":"byok credential unavailable for provider"}}"#.utf8)
+        )
+        do {
+            _ = try await client.chatCompletions([
+                "model": "nrouter/auto",
+                "messages": [["role": "user", "content": "hello"]],
+            ])
+            XCTFail("Expected .other error for byok_credential_unavailable")
+        } catch let err as NRouterError {
+            if case let .other(body) = err {
+                XCTAssertEqual(body.code, "byok_credential_unavailable")
+                XCTAssertEqual(body.status, 409)
+                XCTAssertEqual(body.requestID, "req-auto-swift-err-3")
+                XCTAssertFalse(err.isRetryable)
+            } else {
+                XCTFail("Expected .other, got \(err)")
+            }
+        }
+    }
 }
 
 /// Captures the request the SDK actually builds, so assertions are about the

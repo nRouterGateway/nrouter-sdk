@@ -347,4 +347,106 @@ class NRouterAndroidTest {
             }
         }
     }
+
+    // AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+    @Test
+    fun `Android wrapper exposes nrouter auto headers and error codes via core delegation`() = runBlocking {
+        val server = MockWebServer().also { it.start() }
+        try {
+            val client = NRouterAndroid.create(
+                context,
+                apiKey = "sk-nrouter-test",
+                baseURL = server.url("/v1").toString(),
+            )
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("content-type", "application/json")
+                    .setHeader("x-nr-request-id", "req_android_auto_1")
+                    .setHeader("x-nr-model", "gpt-4o-mini")
+                    .setHeader("x-nr-routing", "fallback:1")
+                    .setHeader("x-nr-attempts", "2")
+                    .setHeader("x-nr-funding-source", "credits")
+                    .setBody("""{"id":"chatcmpl-android-auto","model":"gpt-4o-mini","choices":[]}"""),
+            )
+
+            val resp = client.chatCompletions(
+                JSONObject()
+                    .put("model", "nrouter/auto")
+                    .put("nrouter_optimize", "cost")
+                    .put("nrouter_cost_band", "low")
+                    .put("nrouter_fallbacks", listOf("gpt-4o-mini", "claude-haiku-4-5"))
+                    .put("messages", listOf(mapOf("role" to "user", "content" to "hello"))),
+            )
+
+            val recorded = server.takeRequest()
+            assertEquals("/v1/chat/completions", recorded.path)
+            assertEquals("android", recorded.getHeader("x-nr-client-platform"))
+            val sent = JSONObject(recorded.body.readUtf8())
+            assertEquals("nrouter/auto", sent.getString("model"))
+            assertEquals("cost", sent.getString("nrouter_optimize"))
+            assertEquals("low", sent.getString("nrouter_cost_band"))
+            assertEquals("gpt-4o-mini", sent.getJSONArray("nrouter_fallbacks").getString(0))
+
+            assertEquals("req_android_auto_1", resp.meta.requestId)
+            assertEquals("gpt-4o-mini", resp.meta.model)
+            assertEquals("fallback:1", resp.meta.routing)
+            assertEquals(2L, resp.meta.attempts)
+            assertEquals("credits", resp.meta.fundingSource)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(400)
+                    .setHeader("content-type", "application/json")
+                    .setHeader("x-nr-request-id", "req_android_auto_err_1")
+                    .setBody("""{"error":{"code":"cost_band_unsatisfiable","type":"invalid_request_error","message":"no eligible model fits cost band low"}}"""),
+            )
+            val costBandErr = assertFailsWith<NRouterError.Request> {
+                client.chatCompletions(
+                    JSONObject()
+                        .put("model", "nrouter/auto")
+                        .put("nrouter_optimize", "cost")
+                        .put("nrouter_cost_band", "low"),
+                )
+            }
+            assertEquals("cost_band_unsatisfiable", costBandErr.body?.code)
+            assertEquals(400, costBandErr.body?.status)
+            assertEquals("req_android_auto_err_1", costBandErr.requestId)
+            assertFalse(costBandErr.isRetryable)
+            assertEquals("Request failed. Please try again.", NRouterAndroid.formatUserMessage(costBandErr))
+            assertTrue(NRouterAndroid.formatDiagnosticMessage(costBandErr).contains("cost_band_unsatisfiable"))
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(400)
+                    .setHeader("content-type", "application/json")
+                    .setHeader("x-nr-request-id", "req_android_auto_err_2")
+                    .setBody("""{"error":{"code":"image_input_unsupported","type":"invalid_request_error","message":"selected model does not support image input"}}"""),
+            )
+            val imageErr = assertFailsWith<NRouterError.Request> {
+                client.chatCompletions(JSONObject().put("model", "nrouter/auto"))
+            }
+            assertEquals("image_input_unsupported", imageErr.body?.code)
+            assertEquals(400, imageErr.body?.status)
+            assertFalse(imageErr.isRetryable)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(409)
+                    .setHeader("content-type", "application/json")
+                    .setHeader("x-nr-request-id", "req_android_auto_err_3")
+                    .setBody("""{"error":{"code":"byok_credential_unavailable","type":"conflict_error","message":"byok credential unavailable for provider"}}"""),
+            )
+            val byokErr = assertFailsWith<NRouterError.Other> {
+                client.chatCompletions(JSONObject().put("model", "nrouter/auto"))
+            }
+            assertEquals("byok_credential_unavailable", byokErr.body?.code)
+            assertEquals(409, byokErr.body?.status)
+            assertFalse(byokErr.isRetryable)
+            assertTrue(NRouterAndroid.formatDiagnosticMessage(byokErr).contains("byok_credential_unavailable"))
+        } finally {
+            server.shutdown()
+        }
+    }
 }

@@ -90,6 +90,8 @@ void main() {
     test('each gateway code maps to its type', () {
       expect(build('invalid_request'), isA<NRouterRequestError>());
       expect(build('cost_band_unsatisfiable'), isA<NRouterRequestError>());
+      expect(build('image_input_unsupported'), isA<NRouterRequestError>());
+      expect(build('fallback_not_allowed'), isA<NRouterRequestError>());
       expect(build('waf_method_not_allowed'), isA<NRouterRequestError>());
       expect(build('waf_uri_too_long'), isA<NRouterRequestError>());
       expect(build('waf_malformed_path'), isA<NRouterRequestError>());
@@ -1352,6 +1354,153 @@ void main() {
         throwsA(
           isA<NRouterRequestError>()
               .having((e) => e.body?.code, 'code', 'cost_band_unsatisfiable')
+              .having((e) => e.isRetryable, 'isRetryable', isFalse),
+        ),
+      );
+    });
+
+    // AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+    test('nrouter/auto wire round-trip forwards routing fields, extracts meta, and classifies wire errors', () async {
+      final seenRequests = <Map<String, dynamic>>[];
+      var callIndex = 0;
+      final mock = MockClient((request) async {
+        final decoded = jsonDecode(request.body) as Map<String, dynamic>;
+        seenRequests.add(decoded);
+        callIndex++;
+        if (callIndex == 1) {
+          return http.Response(
+            jsonEncode({'id': 'chatcmpl-auto', 'choices': []}),
+            200,
+            headers: {
+              'content-type': 'application/json',
+              'x-nr-request-id': 'req_auto_wire_200',
+              'x-nr-model': 'openai/gpt-4o-mini',
+              'x-nr-routing': 'auto:cost',
+              'x-nr-attempts': '2',
+              'x-nr-funding-source': 'credits',
+            },
+          );
+        }
+        if (callIndex == 2) {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'type': 'invalid_request_error',
+                'code': 'image_input_unsupported',
+                'message': 'selected route does not support image input',
+              }
+            }),
+            400,
+            headers: {
+              'content-type': 'application/json',
+              'x-nr-request-id': 'req_auto_img_400',
+            },
+          );
+        }
+        if (callIndex == 3) {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'type': 'invalid_request_error',
+                'code': 'fallback_not_allowed',
+                'message': 'nrouter_fallbacks is not allowed with nrouter/auto',
+              }
+            }),
+            400,
+            headers: {
+              'content-type': 'application/json',
+              'x-nr-request-id': 'req_auto_fb_400',
+            },
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'error': {
+              'type': 'conflict_error',
+              'code': 'byok_credential_unavailable',
+              'message': 'BYOK credential unavailable for provider',
+            }
+          }),
+          409,
+          headers: {
+            'content-type': 'application/json',
+            'x-nr-request-id': 'req_auto_byok_409',
+          },
+        );
+      });
+
+      final client = NRouter(apiKey: 'sk-nrouter-test', httpClient: mock);
+
+      // 1. Successful 200 round-trip with nrouter_optimize, nrouter_cost_band, nrouter_fallbacks
+      final ok = await client.chatCompletions({
+        'model': 'nrouter/auto',
+        'messages': [
+          {'role': 'user', 'content': 'hello'}
+        ],
+        'nrouter_optimize': 'cost',
+        'nrouter_cost_band': 'low',
+        'nrouter_fallbacks': ['openai/gpt-4o-mini', 'anthropic/claude-3-5-haiku'],
+      });
+      expect(seenRequests[0]['model'], 'nrouter/auto');
+      expect(seenRequests[0]['nrouter_optimize'], 'cost');
+      expect(seenRequests[0]['nrouter_cost_band'], 'low');
+      expect(seenRequests[0]['nrouter_fallbacks'],
+          ['openai/gpt-4o-mini', 'anthropic/claude-3-5-haiku']);
+      expect(ok.meta.requestId, 'req_auto_wire_200');
+      expect(ok.meta.model, 'openai/gpt-4o-mini');
+      expect(ok.meta.routing, 'auto:cost');
+      expect(ok.meta.attempts, 2);
+      expect(ok.meta.fundingSource, 'credits');
+
+      // 2. 400 image_input_unsupported
+      await expectLater(
+        client.chatCompletions({
+          'model': 'nrouter/auto',
+          'messages': [
+            {'role': 'user', 'content': 'describe image'}
+          ],
+          'nrouter_optimize': 'quality',
+        }),
+        throwsA(
+          isA<NRouterRequestError>()
+              .having((e) => e.body?.code, 'code', 'image_input_unsupported')
+              .having((e) => e.body?.status, 'status', 400)
+              .having((e) => e.isRetryable, 'isRetryable', isFalse),
+        ),
+      );
+
+      // 3. 400 fallback_not_allowed
+      await expectLater(
+        client.chatCompletions({
+          'model': 'nrouter/auto',
+          'messages': [
+            {'role': 'user', 'content': 'hello'}
+          ],
+          'nrouter_optimize': 'balanced',
+          'nrouter_fallbacks': ['openai/gpt-4o-mini'],
+        }),
+        throwsA(
+          isA<NRouterRequestError>()
+              .having((e) => e.body?.code, 'code', 'fallback_not_allowed')
+              .having((e) => e.body?.status, 'status', 400)
+              .having((e) => e.isRetryable, 'isRetryable', isFalse),
+        ),
+      );
+
+      // 4. 409 byok_credential_unavailable
+      await expectLater(
+        client.chatCompletions({
+          'model': 'nrouter/auto',
+          'messages': [
+            {'role': 'user', 'content': 'hello'}
+          ],
+          'nrouter_optimize': 'cost',
+          'nrouter_cost_band': 'mid',
+        }),
+        throwsA(
+          isA<NRouterOtherError>()
+              .having((e) => e.body?.code, 'code', 'byok_credential_unavailable')
+              .having((e) => e.body?.status, 'status', 409)
               .having((e) => e.isRetryable, 'isRetryable', isFalse),
         ),
       );

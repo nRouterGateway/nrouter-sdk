@@ -89,16 +89,43 @@ test_that("request sends client-language and trace routing headers", {
   expect_equal(result$meta$request_id, "req_trace_test")
 })
 
+# AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
 test_that("chat_completions forwards nrouter_optimize strategies on the wire", {
   skip_if_not_installed("webfakes")
   skip_if_not(webfakes_available(), "webfakes background process not available")
   app <- webfakes::new_app()
   app$use(webfakes::mw_json())
   app$post("/v1/chat/completions", function(req, res) {
+    mode <- req$json$nrouter_cost_band
+    if (!is.null(mode) && identical(mode, "unsatisfiable")) {
+      res$set_status(400L)
+      res$set_header("x-nr-request-id", "req_cost_band_400")
+      res$send_json(list(error = list(
+        type = "invalid_request_error",
+        code = "cost_band_unsatisfiable",
+        message = "zero eligible models in low band"
+      )), auto_unbox = TRUE)
+      return()
+    }
+    if (!is.null(req$json$trigger_image_err) && isTRUE(req$json$trigger_image_err)) {
+      res$set_status(400L)
+      res$set_header("x-nr-request-id", "req_image_400")
+      res$send_json(list(error = list(
+        type = "invalid_request_error",
+        code = "image_input_unsupported",
+        message = "selected route does not support image input"
+      )), auto_unbox = TRUE)
+      return()
+    }
     res$set_header("x-nr-request-id", "req_optimize_test")
+    res$set_header("x-nr-model", "openai/gpt-4o-mini")
+    res$set_header("x-nr-routing", paste0("auto:", req$json$nrouter_optimize))
+    res$set_header("x-nr-funding-source", "credits")
     res$send_json(list(
       model = req$json$model,
-      nrouter_optimize = req$json$nrouter_optimize
+      nrouter_optimize = req$json$nrouter_optimize,
+      nrouter_cost_band = req$json$nrouter_cost_band,
+      nrouter_fallbacks = req$json$nrouter_fallbacks
     ))
   })
   process <- webfakes::new_app_process(app)
@@ -112,9 +139,53 @@ test_that("chat_completions forwards nrouter_optimize strategies on the wire", {
     result <- nrouter_chat_completions(client, list(
       model = "nrouter/auto",
       messages = list(list(role = "user", content = "hello")),
-      nrouter_optimize = strategy
+      nrouter_optimize = strategy,
+      nrouter_cost_band = "low",
+      nrouter_fallbacks = list("openai/gpt-4o-mini", "anthropic/claude-3-5-haiku")
     ))
     expect_equal(unname(unlist(result$body$model)), "nrouter/auto")
     expect_equal(unname(unlist(result$body$nrouter_optimize)), strategy)
+    expect_equal(unname(unlist(result$body$nrouter_cost_band)), "low")
+    expect_equal(
+      unname(unlist(result$body$nrouter_fallbacks)),
+      c("openai/gpt-4o-mini", "anthropic/claude-3-5-haiku")
+    )
+    expect_equal(result$meta$model, "openai/gpt-4o-mini")
+    expect_equal(result$meta$routing, paste0("auto:", strategy))
+    expect_equal(result$meta$funding_source, "credits")
   }
+
+  err_band <- tryCatch(
+    {
+      nrouter_chat_completions(client, list(
+        model = "nrouter/auto",
+        messages = list(list(role = "user", content = "hello")),
+        nrouter_optimize = "cost",
+        nrouter_cost_band = "unsatisfiable"
+      ))
+      NULL
+    },
+    error = function(e) e
+  )
+  expect_s3_class(err_band, "nrouter_request_error")
+  expect_equal(err_band$code, "cost_band_unsatisfiable")
+  expect_equal(err_band$status, 400L)
+  expect_false(nrouter_is_retryable(err_band))
+
+  err_img <- tryCatch(
+    {
+      nrouter_chat_completions(client, list(
+        model = "nrouter/auto",
+        messages = list(list(role = "user", content = "describe image")),
+        nrouter_optimize = "quality",
+        trigger_image_err = TRUE
+      ))
+      NULL
+    },
+    error = function(e) e
+  )
+  expect_s3_class(err_img, "nrouter_request_error")
+  expect_equal(err_img$code, "image_input_unsupported")
+  expect_equal(err_img$status, 400L)
+  expect_false(nrouter_is_retryable(err_img))
 })

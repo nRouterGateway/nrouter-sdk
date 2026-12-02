@@ -396,6 +396,7 @@ class SpecContractTests(unittest.TestCase):
             "assigned guardrail",
         )
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_spec_publishes_nrouter_cost_band_and_cost_v2_contract_and_x_nr_model(
         self,
     ) -> None:
@@ -768,14 +769,25 @@ class SpecContractTests(unittest.TestCase):
             self.assertNotIn("x-nr-guardrail-*", text, rel)
             self.assertIn("x-nr-guardrails", text, rel)
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_spec_pins_nrouter_auto_options_funding_sources_and_errors(self) -> None:
         spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
         self.assertIn("nrouter/auto", spec["selection_routes"])
+        auto_route = spec["selection_routes"]["nrouter/auto"]
+        self.assertTrue(auto_route.get("funded_by", "").strip())
+        self.assertIn('"balanced" by default', auto_route["description"])
+        self.assertIn("nrouter_cost_band", auto_route["description"])
+        self.assertIn("x-nr-model", auto_route["description"])
+        self.assertIn("x-nr-funding-source", auto_route["description"])
 
         extra_fields = spec["extra_body_fields"]
         self.assertEqual(
             set(extra_fields["nrouter_optimize"]["enum"]),
             {"quality", "balanced", "cost"},
+        )
+        self.assertIn(
+            '"balanced" (the organization default',
+            extra_fields["nrouter_optimize"]["description"],
         )
         self.assertEqual(extra_fields["nrouter_cost_band"]["default"], "mid")
         self.assertEqual(
@@ -786,6 +798,8 @@ class SpecContractTests(unittest.TestCase):
 
         headers = spec["response_headers"]
         self.assertIn("x-nr-model", headers)
+        self.assertIn("x-nr-routing", headers)
+        self.assertIn("x-nr-attempts", headers)
         self.assertIn("x-nr-funding-source", headers)
         self.assertEqual(
             set(headers["x-nr-funding-source"]["values"]),
@@ -810,6 +824,61 @@ class SpecContractTests(unittest.TestCase):
             self.assertIn(acl_code, errors)
             self.assertEqual(errors[acl_code]["http"], 403)
             self.assertEqual(errors[acl_code]["class"], "nRouterError")
+
+        self.assertIn("byok_credential_unavailable", errors)
+        self.assertEqual(errors["byok_credential_unavailable"]["http"], 409)
+        self.assertEqual(errors["byok_credential_unavailable"]["class"], "nRouterError")
+
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
+    def test_nrouter_auto_contract_parity_across_spec_and_sdks(self) -> None:
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        self.assertEqual(set(spec["selection_routes"]), {"nrouter/auto"})
+        self.assertIn('"balanced" by default', spec["selection_routes"]["nrouter/auto"]["description"])
+
+        options_sources = {
+            "python": SDK_ROOT / "sdks" / "python" / "nroutersdk" / "_options.py",
+            "js": SDK_ROOT / "sdks" / "js" / "src" / "options.ts",
+            "go": SDK_ROOT / "sdks" / "go" / "options.go",
+            "rust": SDK_ROOT / "sdks" / "rust" / "src" / "options.rs",
+        }
+        for name, path in options_sources.items():
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("nrouter_optimize", text, f"{name} options missing nrouter_optimize")
+            self.assertIn("nrouter_cost_band", text, f"{name} options missing nrouter_cost_band")
+            self.assertIn("balanced", text, f"{name} options missing balanced strategy")
+
+        error_sources = {
+            "python": SDK_ROOT / "sdks" / "python" / "nroutersdk" / "client.py",
+            "js": SDK_ROOT / "sdks" / "js" / "src" / "errors.ts",
+            "go": SDK_ROOT / "sdks" / "go" / "errors.go",
+            "rust": SDK_ROOT / "sdks" / "rust" / "src" / "errors.rs",
+            "kotlin": SDK_ROOT / "sdks" / "kotlin" / "src" / "main" / "kotlin" / "ai" / "nrouter" / "sdk" / "NRouterError.kt",
+            "swift": SDK_ROOT / "sdks" / "swift" / "Sources" / "NRouter" / "NRouterError.swift",
+            "dart": SDK_ROOT / "sdks" / "dart" / "lib" / "src" / "errors.dart",
+            "java": SDK_ROOT / "sdks" / "java" / "src" / "main" / "java" / "ai" / "nrouter" / "sdk" / "NRouterException.java",
+            "r": SDK_ROOT / "sdks" / "r" / "R" / "errors.R",
+        }
+        for name, path in error_sources.items():
+            text = path.read_text(encoding="utf-8")
+            for code in (
+                "cost_band_unsatisfiable",
+                "image_input_unsupported",
+                "byok_credential_unavailable",
+            ):
+                self.assertIn(code, text, f"{name} error layer missing {code}")
+
+        for readme in sorted(SDK_ROOT.glob("sdks/*/README.md")):
+            text = readme.read_text(encoding="utf-8")
+            rel = readme.relative_to(SDK_ROOT)
+            for token in (
+                "nrouter/auto",
+                "nrouter_optimize",
+                "nrouter_cost_band",
+                "cost_band_unsatisfiable",
+                "image_input_unsupported",
+                "byok_credential_unavailable",
+            ):
+                self.assertIn(token, text, f"{rel} missing {token}")
 
 
 class ClientContractTests(unittest.TestCase):
@@ -923,7 +992,7 @@ class ClientContractTests(unittest.TestCase):
         transport = httpx.MockTransport(handler)
         http_client = httpx.Client(transport=transport)
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=http_client,
         )
@@ -936,7 +1005,7 @@ class ClientContractTests(unittest.TestCase):
         )
 
         self.assertEqual(seen["url"], "https://gateway.example/v1/messages")
-        self.assertEqual(seen["authorization"], "Bearer sk-nrouter-contract-test")
+        self.assertEqual(seen["authorization"], "Bearer sk-nrouter-test")
         self.assertEqual(
             seen["body"],
             {
@@ -970,7 +1039,7 @@ class ClientContractTests(unittest.TestCase):
             return httpx.Response(200, json={"input_tokens": 123})
 
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.Client(transport=httpx.MockTransport(handler)),
         )
@@ -995,7 +1064,7 @@ class ClientContractTests(unittest.TestCase):
             return httpx.Response(200, json={"id": "msg_large", "content": []})
 
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.Client(transport=httpx.MockTransport(handler)),
         )
@@ -1026,7 +1095,7 @@ class ClientContractTests(unittest.TestCase):
             )
 
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.Client(transport=httpx.MockTransport(handler)),
         )
@@ -1051,7 +1120,7 @@ class ClientContractTests(unittest.TestCase):
             return httpx.Response(200, json={"id": "video_1", "status": "queued"})
 
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.Client(transport=httpx.MockTransport(handler)),
         )
@@ -1078,7 +1147,7 @@ class ClientContractTests(unittest.TestCase):
             return httpx.Response(200, json={"id": "safe"})
 
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.Client(transport=httpx.MockTransport(handler)),
         )
@@ -1125,7 +1194,7 @@ class ClientContractTests(unittest.TestCase):
             return httpx.Response(200, json={"text": "transcript"})
 
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.Client(transport=httpx.MockTransport(handler)),
         )
@@ -1161,6 +1230,7 @@ class ClientContractTests(unittest.TestCase):
         self.assertTrue(seen[3][2].startswith("multipart/form-data; boundary="))
         self.assertTrue(seen[4][2].startswith("multipart/form-data; boundary="))
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_nrouter_auto_options_and_response_headers_on_completions(self) -> None:
         seen = {}
 
@@ -1190,7 +1260,7 @@ class ClientContractTests(unittest.TestCase):
             )
 
         client = nRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.Client(transport=httpx.MockTransport(handler)),
         )
@@ -1218,6 +1288,7 @@ class ClientContractTests(unittest.TestCase):
         self.assertEqual(client.last_response.model, "deepseek/deepseek-chat")
         self.assertEqual(client.last_response.funding_source, "credits")
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_nrouter_auto_routing_errors_raise_non_retryable_request_error(
         self,
     ) -> None:
@@ -1240,7 +1311,7 @@ class ClientContractTests(unittest.TestCase):
                 )
 
             client = nRouter(
-                api_key="sk-nrouter-contract-test",
+                api_key="sk-nrouter-test",
                 base_url="https://gateway.example/v1",
                 http_client=httpx.Client(transport=httpx.MockTransport(handler)),
             )
@@ -1255,6 +1326,7 @@ class ClientContractTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertFalse(is_retryable(ctx.exception))
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_model_acl_403_denials_on_nrouter_auto_preserve_code(self) -> None:
         for acl_code in (
             "model_denied_by_org",
@@ -1275,7 +1347,7 @@ class ClientContractTests(unittest.TestCase):
                 )
 
             client = nRouter(
-                api_key="sk-nrouter-contract-test",
+                api_key="sk-nrouter-test",
                 base_url="https://gateway.example/v1",
                 http_client=httpx.Client(transport=httpx.MockTransport(handler)),
             )
@@ -1288,6 +1360,38 @@ class ClientContractTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, acl_code)
             self.assertEqual(ctx.exception.status_code, 403)
             self.assertFalse(is_retryable(ctx.exception))
+
+    # AUTO-55, AUTO-114, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70, INV-RETRY-TIMEOUT-FAILOVER
+    def test_byok_credential_unavailable_409_on_nrouter_auto_preserves_code(self) -> None:
+        def handler(_request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                409,
+                headers={"x-nr-request-id": "req_byok_409"},
+                json={
+                    "error": {
+                        "type": "gateway_error",
+                        "code": "byok_credential_unavailable",
+                        "message": "saved provider key is unavailable",
+                    }
+                },
+            )
+
+        client = nRouter(
+            api_key="sk-nrouter-test",
+            base_url="https://gateway.example/v1",
+            http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        )
+        self.addCleanup(client.close)
+        with self.assertRaises(nRouterError) as ctx:
+            client.chat.completions.create(
+                model="nrouter/auto",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+        self.assertIs(type(ctx.exception), nRouterError)
+        self.assertEqual(ctx.exception.code, "byok_credential_unavailable")
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.request_id, "req_byok_409")
+        self.assertFalse(is_retryable(ctx.exception))
 
 
 class AsyncClientContractTests(unittest.IsolatedAsyncioTestCase):
@@ -1305,7 +1409,7 @@ class AsyncClientContractTests(unittest.IsolatedAsyncioTestCase):
 
         http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
         client = AsyncnRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=http_client,
         )
@@ -1350,7 +1454,7 @@ class AsyncClientContractTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, json={"id": "video_async", "status": "queued"})
 
         client = AsyncnRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
         )
@@ -1367,6 +1471,7 @@ class AsyncClientContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(content, b"video")
         self.assertEqual(len(seen), 5)
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     async def test_async_nrouter_auto_options_headers_and_cost_band_error(
         self,
     ) -> None:
@@ -1411,7 +1516,7 @@ class AsyncClientContractTests(unittest.IsolatedAsyncioTestCase):
             )
 
         client = AsyncnRouter(
-            api_key="sk-nrouter-contract-test",
+            api_key="sk-nrouter-test",
             base_url="https://gateway.example/v1",
             http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
         )
@@ -2023,6 +2128,7 @@ class TwoModeRoutingDocsTests(unittest.TestCase):
                     f"{rel} mentions nrouter_optimize without documenting {strategy!r}",
                 )
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_every_surface_documents_balanced_not_quality_as_default_strategy(
         self,
     ) -> None:
@@ -2074,6 +2180,7 @@ class TwoModeRoutingDocsTests(unittest.TestCase):
                 f'{rel} does not document "balanced" as the organization default strategy',
             )
 
+    # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_all_sdks_and_docs_document_cost_band_and_unsatisfiable_error(
         self,
     ) -> None:

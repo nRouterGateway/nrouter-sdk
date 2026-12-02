@@ -26,6 +26,7 @@ pub const EXTRA_BODY_FIELDS: [&str; 8] = [
 pub const MAX_FALLBACKS: usize = 4;
 pub const MAX_GUARDRAILS: usize = 8;
 pub const OPTIMIZE_VALUES: [&str; 3] = ["quality", "balanced", "cost"];
+pub const COST_BAND_VALUES: &[&str] = &["low", "mid", "high"];
 pub const HOST_VALUES: [&str; 13] = [
     "openai",
     "anthropic",
@@ -157,7 +158,7 @@ pub fn build_extra_body(opts: &FeatureOptions) -> Result<Map<String, Value>, NRo
         out.insert(OPTIMIZE_FIELD.into(), Value::String(optimize.into()));
     }
     if let Some(cost_band) = opts.cost_band.as_deref() {
-        if cost_band != "low" && cost_band != "mid" && cost_band != "high" {
+        if !COST_BAND_VALUES.contains(&cost_band) {
             return Err(NRouterError::Configuration(
                 "cost_band must be \"low\", \"mid\", or \"high\"; it maps onto the gateway field \
                  nrouter_cost_band and applies to cost-mode nrouter/auto requests only."

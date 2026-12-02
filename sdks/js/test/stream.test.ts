@@ -1686,3 +1686,82 @@ test('an input_json_delta for a block that never STARTED is still dropped', asyn
 
   assert.deepEqual(await result.toolCalls(), []);
 });
+
+// AUTO-55, COST-16, COST-50, ARS-41..44, AUTO-14, AUTO-70
+test('nrouter/auto stream forwards auto options and extracts x-nr-model, x-nr-routing, and x-nr-funding-source', async () => {
+  const runner = chunkRunner([frame('hello '), frame('auto'), DONE], {
+    headers: {
+      'x-nr-request-id': 'req-auto-stream-js',
+      'x-nr-model': 'deepseek/deepseek-chat',
+      'x-nr-routing': 'direct',
+      'x-nr-attempts': '1',
+      'x-nr-funding-source': 'allowance',
+    },
+  });
+  const res = await streamChat(runner, {
+    model: 'nrouter/auto',
+    prompt: 'route stream',
+    optimize: 'cost',
+    costBand: 'low',
+    fallbacks: ['gpt-4o-mini'],
+  });
+
+  assert.equal(runner.seen.path, '/chat/completions');
+  assert.equal(runner.seen.body?.stream, true);
+  assert.equal(runner.seen.body?.model, 'nrouter/auto');
+  assert.equal(runner.seen.body?.nrouter_optimize, 'cost');
+  assert.equal(runner.seen.body?.nrouter_cost_band, 'low');
+  assert.deepEqual(runner.seen.body?.nrouter_fallbacks, ['gpt-4o-mini']);
+  assert.equal(res.meta.requestId, 'req-auto-stream-js');
+  assert.equal(res.meta.model, 'deepseek/deepseek-chat');
+  assert.equal(res.meta.routing, 'direct');
+  assert.equal(res.meta.attempts, 1);
+  assert.equal(res.meta.fundingSource, 'allowance');
+  assert.equal(await res.text(), 'hello auto');
+});
+
+test('nrouter/auto stream maps 400 image_input_unsupported and 409 byok_credential_unavailable to non-retryable errors', async () => {
+  const imgErr = await rejection(
+    streamChat(
+      chunkRunner([], {
+        status: 400,
+        headers: { 'x-nr-request-id': 'req-stream-img-400' },
+        text: JSON.stringify({
+          error: {
+            code: 'image_input_unsupported',
+            message: 'no model available for automatic routing accepts image input',
+          },
+        }),
+      }),
+      { model: 'nrouter/auto', prompt: 'describe' },
+    ),
+  );
+  assert.ok(imgErr instanceof nRouterError);
+  assert.equal(imgErr.name, 'nRouterRequestError');
+  assert.equal(imgErr.code, 'image_input_unsupported');
+  assert.equal(imgErr.status, 400);
+  assert.equal(isRetryable(imgErr), false);
+
+  const byokErr = await rejection(
+    streamChat(
+      chunkRunner([], {
+        status: 409,
+        headers: { 'x-nr-request-id': 'req-stream-byok-409' },
+        text: JSON.stringify({
+          error: {
+            code: 'byok_credential_unavailable',
+            message: 'saved provider key is unavailable',
+          },
+        }),
+      }),
+      { model: 'nrouter/auto', prompt: 'hi' },
+    ),
+  );
+  assert.ok(byokErr instanceof nRouterError);
+  assert.equal(byokErr.name, 'nRouterError');
+  assert.equal(byokErr.kind, 'other');
+  assert.equal(byokErr.code, 'byok_credential_unavailable');
+  assert.equal(byokErr.status, 409);
+  assert.equal(byokErr.requestId, 'req-stream-byok-409');
+  assert.equal(isRetryable(byokErr), false);
+});
