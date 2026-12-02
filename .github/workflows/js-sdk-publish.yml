@@ -335,6 +335,8 @@ jobs:
       # would execute inside the one job that holds the OIDC permission.
       # Nothing in this package needs one.
       - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --access public --provenance --ignore-scripts
 
       - name: Verify the registry serves it
