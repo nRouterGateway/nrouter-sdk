@@ -266,3 +266,241 @@ def test_nrouter_auto_wire_forwards_options_parses_headers_and_raises_cost_band_
     assert caught.value.code == "cost_band_unsatisfiable"
     assert caught.value.status_code == 400
     assert is_retryable(caught.value) is False
+
+
+def test_nrouter_auto_streaming_preserves_routing_and_funding_headers():
+    # AUTO-55, COST-16, COST-50, ARS-41..44
+    import json
+
+    seen = {}
+    sse_payload = (
+        'data: {"id":"chatcmpl-auto-stream","object":"chat.completion.chunk",'
+        '"choices":[{"index":0,"delta":{"content":"hello "}}]}\n\n'
+        'data: {"id":"chatcmpl-auto-stream","object":"chat.completion.chunk",'
+        '"choices":[{"index":0,"delta":{"content":"auto"},"finish_reason":"stop"}]}\n\n'
+        "data: [DONE]\n\n"
+    ).encode("utf-8")
+
+    def stream_handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["body"] = json.loads(request.content.decode("utf-8"))
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req-auto-stream-py",
+                "x-nr-model": "deepseek/deepseek-chat",
+                "x-nr-routing": "direct",
+                "x-nr-attempts": "1",
+                "x-nr-funding-source": "allowance",
+            },
+            content=sse_payload,
+        )
+
+    c = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(stream_handler)),
+        max_retries=0,
+    )
+    with c:
+        stream = c.chat.completions.create(
+            model="nrouter/auto",
+            messages=[{"role": "user", "content": "stream me"}],
+            stream=True,
+            extra_body={
+                "nrouter_optimize": "cost",
+                "nrouter_cost_band": "low",
+                "nrouter_fallbacks": ["gpt-4o-mini"],
+            },
+        )
+        text = "".join(
+            chunk.choices[0].delta.content or ""
+            for chunk in stream
+            if chunk.choices
+        )
+        assert text == "hello auto"
+        assert seen["path"] == "/v1/chat/completions"
+        assert seen["body"]["stream"] is True
+        assert seen["body"]["model"] == "nrouter/auto"
+        assert seen["body"]["nrouter_optimize"] == "cost"
+        assert seen["body"]["nrouter_cost_band"] == "low"
+        assert seen["body"]["nrouter_fallbacks"] == ["gpt-4o-mini"]
+        assert c.last_response is not None
+        assert c.last_response.request_id == "req-auto-stream-py"
+        assert c.last_response.model == "deepseek/deepseek-chat"
+        assert c.last_response.routing == "direct"
+        assert c.last_response.attempts == 1
+        assert c.last_response.funding_source == "allowance"
+
+
+def test_nrouter_auto_messages_and_responses_forward_options_and_headers():
+    # AUTO-55, COST-16, COST-50, ARS-41..44
+    import json
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen.append((request.url.path, body))
+        if request.url.path == "/v1/messages":
+            return httpx.Response(
+                200,
+                headers={
+                    "x-nr-request-id": "req-auto-msg-py",
+                    "x-nr-model": "claude-haiku-4-5",
+                    "x-nr-routing": "direct",
+                    "x-nr-attempts": "1",
+                    "x-nr-funding-source": "credits",
+                },
+                json={
+                    "id": "msg_auto_py",
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [{"type": "text", "text": "routed message"}],
+                    "usage": {"input_tokens": 3, "output_tokens": 2},
+                },
+            )
+        return httpx.Response(
+            200,
+            headers={
+                "x-nr-request-id": "req-auto-resp-py",
+                "x-nr-model": "gpt-5.4-mini",
+                "x-nr-routing": "fallback:1",
+                "x-nr-attempts": "2",
+                "x-nr-funding-source": "byok",
+            },
+            json={
+                "id": "resp_auto_py",
+                "object": "response",
+                "created_at": 1,
+                "status": "completed",
+                "model": "gpt-5.4-mini",
+                "output": [],
+            },
+        )
+
+    c = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        max_retries=0,
+    )
+    with c:
+        msg_res = c.messages.create(
+            model="nrouter/auto",
+            messages=[{"role": "user", "content": "route me"}],
+            max_tokens=64,
+            nrouter_optimize="cost",
+            nrouter_cost_band="low",
+        )
+        assert msg_res["id"] == "msg_auto_py"
+        assert c.last_response is not None
+        assert c.last_response.request_id == "req-auto-msg-py"
+        assert c.last_response.model == "claude-haiku-4-5"
+        assert c.last_response.routing == "direct"
+        assert c.last_response.attempts == 1
+        assert c.last_response.funding_source == "credits"
+
+        resp_res = c.responses.create(
+            model="nrouter/auto",
+            input="route me",
+            extra_body={
+                "nrouter_optimize": "cost",
+                "nrouter_cost_band": "low",
+            },
+        )
+        assert resp_res.id == "resp_auto_py"
+        assert c.last_response is not None
+        assert c.last_response.request_id == "req-auto-resp-py"
+        assert c.last_response.model == "gpt-5.4-mini"
+        assert c.last_response.routing == "fallback:1"
+        assert c.last_response.attempts == 2
+        assert c.last_response.funding_source == "byok"
+
+    assert len(seen) == 2
+    assert seen[0][0] == "/v1/messages"
+    assert seen[0][1]["model"] == "nrouter/auto"
+    assert seen[0][1]["nrouter_optimize"] == "cost"
+    assert seen[0][1]["nrouter_cost_band"] == "low"
+    assert seen[1][0] == "/v1/responses"
+    assert seen[1][1]["model"] == "nrouter/auto"
+    assert seen[1][1]["nrouter_optimize"] == "cost"
+    assert seen[1][1]["nrouter_cost_band"] == "low"
+
+
+def test_nrouter_auto_image_input_unsupported_and_byok_credential_unavailable_wire_errors():
+    # AUTO-14 (400 image_input_unsupported), AUTO-70 (409 byok_credential_unavailable)
+    from nroutersdk import is_retryable, nRouterRequestError
+
+    def img_err_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            headers={"x-nr-request-id": "req-img-400"},
+            json={
+                "error": {
+                    "type": "invalid_request_error",
+                    "code": "image_input_unsupported",
+                    "message": "no model available for automatic routing accepts image input",
+                }
+            },
+        )
+
+    c_img = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(img_err_handler)),
+        max_retries=0,
+    )
+    with c_img:
+        with pytest.raises(nRouterRequestError) as img_caught:
+            c_img.chat.completions.create(
+                model="nrouter/auto",
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "describe this image"},
+                            {
+                                "type": "image_url",
+                                "image_url": {"url": "data:image/png;base64,AAAA"},
+                            },
+                        ],
+                    }
+                ],
+            )
+    assert img_caught.value.code == "image_input_unsupported"
+    assert img_caught.value.status_code == 400
+    assert img_caught.value.request_id == "req-img-400"
+    assert is_retryable(img_caught.value) is False
+
+    def byok_err_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            409,
+            headers={"x-nr-request-id": "req-byok-409"},
+            json={
+                "error": {
+                    "type": "gateway_error",
+                    "code": "byok_credential_unavailable",
+                    "message": "saved provider key is unavailable and credit fallback is disabled",
+                }
+            },
+        )
+
+    c_byok = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(byok_err_handler)),
+        max_retries=0,
+    )
+    with c_byok:
+        with pytest.raises(nRouterError) as byok_caught:
+            c_byok.chat.completions.create(
+                model="nrouter/auto",
+                messages=[{"role": "user", "content": "hello"}],
+            )
+    assert type(byok_caught.value) is nRouterError
+    assert byok_caught.value.code == "byok_credential_unavailable"
+    assert byok_caught.value.status_code == 409
+    assert byok_caught.value.request_id == "req-byok-409"
+    assert is_retryable(byok_caught.value) is False

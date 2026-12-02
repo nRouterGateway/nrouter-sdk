@@ -655,3 +655,151 @@ async fn nrouter_auto_forwards_options_parses_headers_and_maps_cost_band_unsatis
     }
     assert!(!err.is_retryable());
 }
+
+// AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+#[tokio::test]
+async fn nrouter_auto_wire_errors_and_streaming_sse_headers() {
+    use nrouter::options::{build_extra_body, FeatureOptions};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    tokio::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        for idx in 0..4 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let n = socket.read(&mut buf).await.unwrap();
+            tx.send(String::from_utf8_lossy(&buf[..n]).into_owned())
+                .unwrap();
+            let resp = match idx {
+                0 => {
+                    let body = r#"{"error":{"message":"image input not supported for auto","type":"invalid_request_error","code":"image_input_unsupported"}}"#;
+                    format!(
+                        "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\nx-nr-request-id: req-img-rs\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                }
+                1 => {
+                    let body = r#"{"error":{"message":"fallback model not allowed","type":"invalid_request_error","code":"fallback_not_allowed"}}"#;
+                    format!(
+                        "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\nx-nr-request-id: req-fb-rs\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                }
+                2 => {
+                    let body = r#"{"error":{"message":"byok credential unavailable","type":"conflict_error","code":"byok_credential_unavailable"}}"#;
+                    format!(
+                        "HTTP/1.1 409 Conflict\r\ncontent-type: application/json\r\nx-nr-request-id: req-byok-rs\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                }
+                _ => {
+                    let body = concat!(
+                        "data: {\"choices\":[{\"delta\":{\"content\":\"auto \"}}]}\n\n",
+                        "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n",
+                        "data: [DONE]\n\n"
+                    );
+                    format!(
+                        "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nx-nr-request-id: req-auto-stream-rs\r\nx-nr-model: deepseek/deepseek-chat\r\nx-nr-routing: auto\r\nx-nr-funding-source: byok\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                }
+            };
+            socket.write_all(resp.as_bytes()).await.unwrap();
+        }
+    });
+
+    let client = nrouter::http::Client::new("sk-nrouter-test")
+        .unwrap()
+        .with_base_url(format!("http://{addr}/v1"));
+    let extra = build_extra_body(&FeatureOptions {
+        optimize: Some("cost".into()),
+        cost_band: Some("low".into()),
+        ..FeatureOptions::default()
+    })
+    .unwrap();
+    let mut payload = json!({
+        "model": "nrouter/auto",
+        "messages": [{"role": "user", "content": "route me"}],
+    });
+    for (k, v) in extra {
+        payload[k] = v;
+    }
+
+    let err_img = client.chat_completions(&payload).await.unwrap_err();
+    match &err_img {
+        nrouter::NRouterError::Request(b) => {
+            assert_eq!(b.code.as_deref(), Some("image_input_unsupported"));
+            assert_eq!(b.status, Some(400));
+            assert_eq!(b.request_id.as_deref(), Some("req-img-rs"));
+        }
+        other => panic!("expected Request for image_input_unsupported, got {other:?}"),
+    }
+    assert!(!err_img.is_retryable());
+
+    let err_fb = client.chat_completions(&payload).await.unwrap_err();
+    match &err_fb {
+        nrouter::NRouterError::Request(b) => {
+            assert_eq!(b.code.as_deref(), Some("fallback_not_allowed"));
+            assert_eq!(b.status, Some(400));
+            assert_eq!(b.request_id.as_deref(), Some("req-fb-rs"));
+        }
+        other => panic!("expected Request for fallback_not_allowed, got {other:?}"),
+    }
+    assert!(!err_fb.is_retryable());
+
+    let err_byok = client.chat_completions(&payload).await.unwrap_err();
+    match &err_byok {
+        nrouter::NRouterError::Other(b) => {
+            assert_eq!(b.code.as_deref(), Some("byok_credential_unavailable"));
+            assert_eq!(b.status, Some(409));
+            assert_eq!(b.request_id.as_deref(), Some("req-byok-rs"));
+        }
+        other => panic!("expected Other for byok_credential_unavailable, got {other:?}"),
+    }
+    assert!(!err_byok.is_retryable());
+
+    let mut stream = client.chat_completions_stream(&payload).await.unwrap();
+    assert_eq!(
+        stream.meta.request_id.as_deref(),
+        Some("req-auto-stream-rs")
+    );
+    assert_eq!(stream.meta.model.as_deref(), Some("deepseek/deepseek-chat"));
+    assert_eq!(stream.meta.routing.as_deref(), Some("auto"));
+    assert_eq!(stream.meta.funding_source.as_deref(), Some("byok"));
+
+    let mut streamed = String::new();
+    while let Some(chunk) = stream.next().await.unwrap() {
+        streamed.push_str(&chunk.delta);
+    }
+    assert_eq!(streamed, "auto ok");
+
+    for _ in 0..3 {
+        let sent = rx.recv().unwrap();
+        assert!(sent.contains("POST /v1/chat/completions"), "{sent}");
+        assert!(sent.contains(r#""model":"nrouter/auto""#), "{sent}");
+    }
+    let stream_sent = rx.recv().unwrap();
+    assert!(
+        stream_sent.contains("POST /v1/chat/completions"),
+        "{stream_sent}"
+    );
+    assert!(
+        stream_sent.contains(r#""model":"nrouter/auto""#),
+        "{stream_sent}"
+    );
+    assert!(stream_sent.contains(r#""stream":true"#), "{stream_sent}");
+    assert!(
+        stream_sent.contains(r#""nrouter_optimize":"cost""#),
+        "{stream_sent}"
+    );
+    assert!(
+        stream_sent.contains(r#""nrouter_cost_band":"low""#),
+        "{stream_sent}"
+    );
+}

@@ -1904,3 +1904,139 @@ func TestNRouterAutoWireHeadersAndCostBandErrors(t *testing.T) {
 		}
 	}
 }
+
+// AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+func TestNRouterAutoStreamingSSEPreservesRoutingAndFundingHeaders(t *testing.T) {
+	extra, err := BuildExtraBody(FeatureOptions{
+		Optimize: "cost",
+		CostBand: "low",
+	})
+	if err != nil {
+		t.Fatalf("BuildExtraBody: %v", err)
+	}
+	payload := map[string]any{
+		"model":    "nrouter/auto",
+		"messages": []map[string]string{{"role": "user", "content": "stream auto"}},
+	}
+	for k, v := range extra {
+		payload[k] = v
+	}
+
+	var gotPath string
+	var gotBody map[string]any
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &gotBody)
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("x-nr-request-id", "req-auto-stream-go")
+		w.Header().Set("x-nr-model", "deepseek/deepseek-chat")
+		w.Header().Set("x-nr-routing", "auto")
+		w.Header().Set("x-nr-funding-source", "byok")
+		w.WriteHeader(http.StatusOK)
+		_, _ = fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"auto \"}}]}\n\n")
+		_, _ = fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"stream\"}}]}\n\n")
+		_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
+	})
+
+	stream, err := c.ChatCompletionsStream(context.Background(), payload)
+	if err != nil {
+		t.Fatalf("ChatCompletionsStream: %v", err)
+	}
+	defer stream.Close()
+
+	if gotPath != "/chat/completions" {
+		t.Errorf("got path %q; want /chat/completions", gotPath)
+	}
+	if gotBody["model"] != "nrouter/auto" || gotBody["stream"] != true || gotBody["nrouter_optimize"] != "cost" || gotBody["nrouter_cost_band"] != "low" {
+		t.Errorf("unexpected streaming wire body: %#v", gotBody)
+	}
+	if stream.Meta.RequestID != "req-auto-stream-go" || stream.Meta.Model != "deepseek/deepseek-chat" || stream.Meta.Routing != "auto" || stream.Meta.FundingSource != "byok" {
+		t.Errorf("unexpected streaming auto response meta: %#v", stream.Meta)
+	}
+
+	var text strings.Builder
+	for stream.Next() {
+		text.WriteString(stream.Chunk().Delta)
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatalf("stream.Err(): %v", err)
+	}
+	if text.String() != "auto stream" {
+		t.Errorf("streamed text = %q; want %q", text.String(), "auto stream")
+	}
+}
+
+// AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+func TestNRouterAutoMessagesAndResponsesWireRoundTrip(t *testing.T) {
+	extra, err := BuildExtraBody(FeatureOptions{
+		Optimize: "cost",
+		CostBand: "low",
+	})
+	if err != nil {
+		t.Fatalf("BuildExtraBody: %v", err)
+	}
+
+	var paths []string
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		raw, _ := io.ReadAll(r.Body)
+		var decoded map[string]any
+		_ = json.Unmarshal(raw, &decoded)
+		bodies = append(bodies, decoded)
+
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("x-nr-request-id", "req-auto-wire-"+r.URL.Path)
+		w.Header().Set("x-nr-model", "claude-haiku-4-5")
+		w.Header().Set("x-nr-routing", "auto")
+		w.Header().Set("x-nr-funding-source", "credits")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"msg-auto","content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srv.Close()
+
+	c, err := New(testKey, WithBaseURL(srv.URL+"/v1"), WithHTTPClient(srv.Client()))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	msgBody := map[string]any{
+		"model":    "nrouter/auto",
+		"messages": []any{map[string]any{"role": "user", "content": "hello"}},
+	}
+	for k, v := range extra {
+		msgBody[k] = v
+	}
+	msgRes, err := c.Messages(context.Background(), msgBody)
+	if err != nil {
+		t.Fatalf("Messages: %v", err)
+	}
+	if msgRes.Meta.Model != "claude-haiku-4-5" || msgRes.Meta.Routing != "auto" || msgRes.Meta.FundingSource != "credits" {
+		t.Errorf("Messages unexpected meta: %#v", msgRes.Meta)
+	}
+
+	respBody := map[string]any{
+		"model": "nrouter/auto",
+		"input": "hello",
+	}
+	for k, v := range extra {
+		respBody[k] = v
+	}
+	respRes, err := c.Responses(context.Background(), respBody)
+	if err != nil {
+		t.Fatalf("Responses: %v", err)
+	}
+	if respRes.Meta.Model != "claude-haiku-4-5" || respRes.Meta.Routing != "auto" || respRes.Meta.FundingSource != "credits" {
+		t.Errorf("Responses unexpected meta: %#v", respRes.Meta)
+	}
+
+	if len(paths) != 2 || paths[0] != "/v1/messages" || paths[1] != "/v1/responses" {
+		t.Fatalf("unexpected paths: %#v", paths)
+	}
+	for i, b := range bodies {
+		if b["model"] != "nrouter/auto" || b["nrouter_optimize"] != "cost" || b["nrouter_cost_band"] != "low" {
+			t.Errorf("request %d unexpected auto wire fields: %#v", i, b)
+		}
+	}
+}

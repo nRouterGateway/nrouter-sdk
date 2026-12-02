@@ -1,5 +1,7 @@
 use nrouter::memory::Memory;
-use nrouter::options::{build_extra_body, vet_extra, FeatureOptions, HOST_VALUES, OPTIMIZE_VALUES};
+use nrouter::options::{
+    build_extra_body, vet_extra, FeatureOptions, COST_BAND_VALUES, HOST_VALUES, OPTIMIZE_VALUES,
+};
 use nrouter::prompts::{
     prompt_extra_body, prompt_template, prompt_variables, system_variable_conflicts, with_variables,
 };
@@ -136,7 +138,8 @@ fn optimize_maps_onto_the_gateway_field_and_refuses_other_values() {
 
 #[test]
 fn cost_band_maps_onto_the_gateway_field_and_refuses_other_values() {
-    for band in ["low", "mid", "high"] {
+    assert_eq!(COST_BAND_VALUES, ["low", "mid", "high"]);
+    for &band in COST_BAND_VALUES {
         let body = build_extra_body(&FeatureOptions {
             cost_band: Some(band.into()),
             ..FeatureOptions::default()

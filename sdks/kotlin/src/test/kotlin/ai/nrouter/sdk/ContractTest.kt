@@ -1462,4 +1462,111 @@ class ContractTest {
         assertEquals("req-gr-test", err.requestId)
         assertEquals("blocked", err.meta?.guardrails)
     }
+
+    // AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+    @Test
+    fun `nrouter auto forwards options, extracts routing headers, and maps wire errors`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("content-type", "application/json")
+                .setHeader("x-nr-request-id", "req-auto-kt-1")
+                .setHeader("x-nr-model", "gpt-4o-mini")
+                .setHeader("x-nr-routing", "fallback:1")
+                .setHeader("x-nr-attempts", "2")
+                .setHeader("x-nr-funding-source", "credits")
+                .setHeader("x-nr-request-cost", "0.00042")
+                .setHeader("x-nr-cost-status", "exact")
+                .setBody("""{"id":"chatcmpl-auto-kt","model":"gpt-4o-mini","choices":[{"message":{"role":"assistant","content":"ok"}}]}"""),
+        )
+
+        val client = clientFor(server)
+        val resp = client.chatCompletions(
+            JSONObject()
+                .put("model", "nrouter/auto")
+                .put("nrouter_optimize", "cost")
+                .put("nrouter_cost_band", "low")
+                .put("nrouter_fallbacks", listOf("gpt-4o-mini", "claude-haiku-4-5"))
+                .put("messages", listOf(mapOf("role" to "user", "content" to "hello"))),
+        )
+
+        val recorded = server.takeRequest()
+        assertEquals("/v1/chat/completions", recorded.path)
+        val sent = JSONObject(recorded.body.readUtf8())
+        assertEquals("nrouter/auto", sent.getString("model"))
+        assertEquals("cost", sent.getString("nrouter_optimize"))
+        assertEquals("low", sent.getString("nrouter_cost_band"))
+        val fallbacks = sent.getJSONArray("nrouter_fallbacks")
+        assertEquals(2, fallbacks.length())
+        assertEquals("gpt-4o-mini", fallbacks.getString(0))
+        assertEquals("claude-haiku-4-5", fallbacks.getString(1))
+
+        assertEquals("req-auto-kt-1", resp.meta.requestId)
+        assertEquals("gpt-4o-mini", resp.meta.model)
+        assertEquals("fallback:1", resp.meta.routing)
+        assertEquals(2L, resp.meta.attempts)
+        assertEquals("credits", resp.meta.fundingSource)
+        assertEquals(0.00042, resp.meta.cost)
+        assertEquals("exact", resp.meta.costStatus)
+        assertTrue(resp.meta.isPriced)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(400)
+                .setHeader("content-type", "application/json")
+                .setHeader("x-nr-request-id", "req-auto-kt-err-1")
+                .setBody("""{"error":{"code":"cost_band_unsatisfiable","type":"invalid_request_error","message":"no eligible model fits cost band low"}}"""),
+        )
+        val costBandErr = assertFailsWith<NRouterError.Request> {
+            client.chatCompletions(
+                JSONObject()
+                    .put("model", "nrouter/auto")
+                    .put("nrouter_optimize", "cost")
+                    .put("nrouter_cost_band", "low")
+                    .put("messages", listOf(mapOf("role" to "user", "content" to "hello"))),
+            )
+        }
+        assertEquals("cost_band_unsatisfiable", costBandErr.body?.code)
+        assertEquals(400, costBandErr.body?.status)
+        assertEquals("req-auto-kt-err-1", costBandErr.requestId)
+        assertFalse(costBandErr.isRetryable)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(400)
+                .setHeader("content-type", "application/json")
+                .setHeader("x-nr-request-id", "req-auto-kt-err-2")
+                .setBody("""{"error":{"code":"image_input_unsupported","type":"invalid_request_error","message":"selected model does not support image input"}}"""),
+        )
+        val imageErr = assertFailsWith<NRouterError.Request> {
+            client.chatCompletions(
+                JSONObject()
+                    .put("model", "nrouter/auto")
+                    .put("messages", listOf(mapOf("role" to "user", "content" to "describe image"))),
+            )
+        }
+        assertEquals("image_input_unsupported", imageErr.body?.code)
+        assertEquals(400, imageErr.body?.status)
+        assertEquals("req-auto-kt-err-2", imageErr.requestId)
+        assertFalse(imageErr.isRetryable)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(409)
+                .setHeader("content-type", "application/json")
+                .setHeader("x-nr-request-id", "req-auto-kt-err-3")
+                .setBody("""{"error":{"code":"byok_credential_unavailable","type":"conflict_error","message":"byok credential unavailable for provider"}}"""),
+        )
+        val byokErr = assertFailsWith<NRouterError.Other> {
+            client.chatCompletions(
+                JSONObject()
+                    .put("model", "nrouter/auto")
+                    .put("messages", listOf(mapOf("role" to "user", "content" to "hello"))),
+            )
+        }
+        assertEquals("byok_credential_unavailable", byokErr.body?.code)
+        assertEquals(409, byokErr.body?.status)
+        assertEquals("req-auto-kt-err-3", byokErr.requestId)
+        assertFalse(byokErr.isRetryable)
+    }
 }

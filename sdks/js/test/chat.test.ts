@@ -31,6 +31,7 @@ const {
   toOpenAIChatCompletion,
 } = require('../dist/chat');
 const { nRouterError, isRetryable } = require('../dist/errors');
+const { nRouter } = require('../dist/index');
 
 type RunnerResponse = {
   status: number;
@@ -638,6 +639,7 @@ test('nrouter/auto routing and model-ACL refusals map to non-retryable nRouterEr
     [403, 'model_denied_by_org', 'other'],
     [403, 'model_denied_by_team', 'other'],
     [403, 'model_denied_by_key', 'other'],
+    [409, 'byok_credential_unavailable', 'other'],
   ];
   for (const [status, code, expectedKind] of cases) {
     const runner = fakeRunner({
@@ -653,6 +655,119 @@ test('nrouter/auto routing and model-ACL refusals map to non-retryable nRouterEr
     assert.equal(err.code, code);
     assert.equal(err.status, status);
     assert.equal(err.kind, expectedKind);
+    assert.equal(isRetryable(err), false);
+  }
+});
+
+// AUTO-55, COST-16, COST-50, ARS-41..44, AUTO-70
+test('nrouter/auto /v1/responses and /v1/messages forward nrouter_optimize and nrouter_cost_band and extract metadata', async () => {
+  const seen: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const client = new nRouter({
+    apiKey: 'sk-nrouter-test',
+    fetch: async (url: unknown, init: any) => {
+      const body = JSON.parse(new TextDecoder().decode(init.body));
+      const targetUrl = String(url);
+      seen.push({ url: targetUrl, body });
+      if (targetUrl.endsWith('/responses')) {
+        return new Response(JSON.stringify({ id: 'resp_auto_js', object: 'response', output: [] }), {
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+            'x-nr-request-id': 'req-auto-resp-js',
+            'x-nr-model': 'gpt-5.4-mini',
+            'x-nr-routing': 'direct',
+            'x-nr-attempts': '1',
+            'x-nr-funding-source': 'credits',
+          },
+        });
+      }
+      return new Response(
+        JSON.stringify({ id: 'msg_auto_js', type: 'message', content: [{ type: 'text', text: 'ok' }] }),
+        {
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+            'x-nr-request-id': 'req-auto-msg-js',
+            'x-nr-model': 'claude-haiku-4-5',
+            'x-nr-routing': 'fallback:1',
+            'x-nr-attempts': '2',
+            'x-nr-funding-source': 'allowance',
+          },
+        },
+      );
+    },
+  });
+
+  const respRes = await client.nr.responses(
+    { model: 'nrouter/auto', input: 'route me' },
+    { optimize: 'cost', costBand: 'low' },
+  );
+  assert.equal(respRes.body.id, 'resp_auto_js');
+  assert.equal(respRes.meta.requestId, 'req-auto-resp-js');
+  assert.equal(respRes.meta.model, 'gpt-5.4-mini');
+  assert.equal(respRes.meta.routing, 'direct');
+  assert.equal(respRes.meta.attempts, 1);
+  assert.equal(respRes.meta.fundingSource, 'credits');
+
+  const msgRes = await client.nr.messages(
+    { model: 'nrouter/auto', messages: [{ role: 'user', content: 'route me' }], max_tokens: 64 },
+    { optimize: 'cost', costBand: 'low' },
+  );
+  assert.equal(msgRes.body.id, 'msg_auto_js');
+  assert.equal(msgRes.meta.requestId, 'req-auto-msg-js');
+  assert.equal(msgRes.meta.model, 'claude-haiku-4-5');
+  assert.equal(msgRes.meta.routing, 'fallback:1');
+  assert.equal(msgRes.meta.attempts, 2);
+  assert.equal(msgRes.meta.fundingSource, 'allowance');
+
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].url, 'https://api.nrouter.ai/v1/responses');
+  assert.equal(seen[0].body.model, 'nrouter/auto');
+  assert.equal(seen[0].body.nrouter_optimize, 'cost');
+  assert.equal(seen[0].body.nrouter_cost_band, 'low');
+  assert.equal(seen[1].url, 'https://api.nrouter.ai/v1/messages');
+  assert.equal(seen[1].body.model, 'nrouter/auto');
+  assert.equal(seen[1].body.nrouter_optimize, 'cost');
+  assert.equal(seen[1].body.nrouter_cost_band, 'low');
+});
+
+test('nrouter/auto 409 byok_credential_unavailable on /v1/responses and /v1/messages maps to non-retryable nRouterError', async () => {
+  const client = new nRouter({
+    apiKey: 'sk-nrouter-test',
+    fetch: async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            type: 'gateway_error',
+            code: 'byok_credential_unavailable',
+            message: 'saved provider key is unavailable',
+          },
+        }),
+        {
+          status: 409,
+          headers: {
+            'content-type': 'application/json',
+            'x-nr-request-id': 'req-byok-409-wire',
+          },
+        },
+      ),
+  });
+
+  for (const call of [
+    () => client.nr.responses({ model: 'nrouter/auto', input: 'hi' }, { optimize: 'cost', costBand: 'low' }),
+    () =>
+      client.nr.messages(
+        { model: 'nrouter/auto', messages: [{ role: 'user', content: 'hi' }], max_tokens: 64 },
+        { optimize: 'cost', costBand: 'low' },
+      ),
+  ]) {
+    const err = await rejection(call());
+    assert.ok(err instanceof nRouterError);
+    assert.equal(err.name, 'nRouterError');
+    assert.equal(err.kind, 'other');
+    assert.equal(err.code, 'byok_credential_unavailable');
+    assert.equal(err.status, 409);
+    assert.equal(err.requestId, 'req-byok-409-wire');
     assert.equal(isRetryable(err), false);
   }
 });
