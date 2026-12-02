@@ -31,7 +31,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-go.yml'
+      - '.github/workflows/go-sdk-publish.yml'
   pull_request:
     paths:
       - 'sdks/go/**'
@@ -39,7 +39,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-go.yml'
+      - '.github/workflows/go-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:

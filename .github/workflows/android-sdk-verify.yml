@@ -15,7 +15,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-android.yml'
+      - '.github/workflows/android-sdk-verify.yml'
   pull_request:
     paths:
       - 'sdks/android/**'
@@ -24,7 +24,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-android.yml'
+      - '.github/workflows/android-sdk-verify.yml'
   workflow_dispatch:
 
 permissions:

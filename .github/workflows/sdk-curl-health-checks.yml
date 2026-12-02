@@ -40,11 +40,11 @@ on:
     branches: [main]
     paths:
       - 'scripts/curl_health_checks/**'
-      - '.github/workflows/curl-health-checks.yml'
+      - '.github/workflows/sdk-curl-health-checks.yml'
   pull_request:
     paths:
       - 'scripts/curl_health_checks/**'
-      - '.github/workflows/curl-health-checks.yml'
+      - '.github/workflows/sdk-curl-health-checks.yml'
 
 permissions:
   contents: read

@@ -13,7 +13,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-rust.yml'
+      - '.github/workflows/rust-sdk-verify.yml'
   pull_request:
     paths:
       - 'sdks/rust/**'
@@ -21,7 +21,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-rust.yml'
+      - '.github/workflows/rust-sdk-verify.yml'
   workflow_dispatch:
 
 permissions:

@@ -14,7 +14,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-kotlin.yml'
+      - '.github/workflows/kotlin-sdk-verify.yml'
   pull_request:
     paths:
       - 'sdks/kotlin/**'
@@ -22,7 +22,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-kotlin.yml'
+      - '.github/workflows/kotlin-sdk-verify.yml'
   workflow_dispatch:
 
 permissions:
