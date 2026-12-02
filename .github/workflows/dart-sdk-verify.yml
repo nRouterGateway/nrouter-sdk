@@ -13,7 +13,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-dart.yml'
+      - '.github/workflows/dart-sdk-verify.yml'
   pull_request:
     paths:
       - 'sdks/dart/**'
@@ -21,7 +21,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-dart.yml'
+      - '.github/workflows/dart-sdk-verify.yml'
   workflow_dispatch:
 
 permissions:

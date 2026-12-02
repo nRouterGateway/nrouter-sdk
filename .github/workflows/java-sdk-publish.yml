@@ -18,7 +18,7 @@ on:
       - 'sdks/java/**'
       - 'spec/**'
       - 'conformance/**'
-      - '.github/workflows/publish-maven.yml'
+      - '.github/workflows/java-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:

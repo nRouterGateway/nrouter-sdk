@@ -1,6 +1,6 @@
 # Publish nrouter-sdk to PyPI, on merge to main.
 #
-# ONE workflow for this language, same shape as publish-npm.yml: it tests and
+# ONE workflow for this language, same shape as js-sdk-publish.yml: it tests and
 # it publishes.
 #
 # WHY MERGE-TRIGGERED IS SAFE HERE. PyPI versions are immutable, so a merge
@@ -27,7 +27,7 @@ on:
       # change to the gate itself must re-run the gate.
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-pypi.yml'
+      - '.github/workflows/python-sdk-publish.yml'
   # A pull request runs the tests and the conformance gate and PUBLISHES
   # NOTHING — see IS_RELEASE below. Without this, a PR touching only the Python
   # SDK ran zero checks and its first execution was the run that published it.
@@ -41,7 +41,7 @@ on:
       # change to the gate itself must re-run the gate.
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-pypi.yml'
+      - '.github/workflows/python-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:

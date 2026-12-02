@@ -32,7 +32,7 @@ on:
       - 'spec/**'
       - 'conformance/**'
       - 'tests/**'
-      - '.github/workflows/publish-npm.yml'
+      - '.github/workflows/js-sdk-publish.yml'
   # ⚠️ DELIBERATE EXCEPTION to the workspace's local-first CI policy
   # (`gh-workflow` skill: "Never add per-commit or per-PR hosted CI ... without
   # explicit operator direction"). Recorded here so the next reader does not
@@ -57,7 +57,7 @@ on:
       - 'spec/**'
       - 'conformance/**'
       - 'tests/**'
-      - '.github/workflows/publish-npm.yml'
+      - '.github/workflows/js-sdk-publish.yml'
   workflow_dispatch:
 
 # Default for the whole file. `id-token: write` is granted to the publish job

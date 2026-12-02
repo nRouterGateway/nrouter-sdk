@@ -34,7 +34,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-swift.yml'
+      - '.github/workflows/swift-sdk-publish.yml'
   pull_request:
     paths:
       - 'sdks/swift/**'
@@ -43,7 +43,7 @@ on:
       - 'conformance/**'
       - 'tests/**'
       - 'examples/**'
-      - '.github/workflows/publish-swift.yml'
+      - '.github/workflows/swift-sdk-publish.yml'
   workflow_dispatch:
 
 permissions:
