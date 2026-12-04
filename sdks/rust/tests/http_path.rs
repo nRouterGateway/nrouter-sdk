@@ -169,7 +169,10 @@ async fn chat_stream_cut_after_a_delta_raises_the_typed_guardrail_error() {
         .expect("the relayed delta")
         .expect("a chunk before the cut");
     assert_eq!(first.delta, "hi");
-    let err = stream.next().await.expect_err("the cut must not read as a clean end");
+    let err = stream
+        .next()
+        .await
+        .expect_err("the cut must not read as a clean end");
     assert!(matches!(err, NRouterError::GuardrailBlocked(_)), "{err:?}");
     assert!(!err.is_retryable());
 }

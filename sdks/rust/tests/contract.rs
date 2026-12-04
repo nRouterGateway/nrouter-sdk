@@ -669,8 +669,7 @@ fn guardrail_not_found_with_a_guardrail_message_is_still_a_request_error() {
     // The code must beat the message: this one names a guardrail but is a
     // request-shape refusal, permanent for the same body.
     let err = NRouterError::from_code(ErrorBody {
-        message: "guardrail \"gr_unknown\" is not a pre-call guardrail of this organization"
-            .into(),
+        message: "guardrail \"gr_unknown\" is not a pre-call guardrail of this organization".into(),
         code: Some("guardrail_not_found".into()),
         status: Some(400),
         ..Default::default()
