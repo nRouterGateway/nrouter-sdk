@@ -64,6 +64,7 @@ async function rejection(promise: Promise<unknown>): Promise<any> {
 // POST-CALL: the withheld response, as the gateway actually sends it today.
 // ---------------------------------------------------------------------------
 
+// covers: SDK-10
 test('a post-call guardrail block (400 + type guardrail_blocked) is typed, not generic', async () => {
   const runner = fakeRunner({
     status: 400,
@@ -98,6 +99,7 @@ test('a post-call guardrail block (400 + type guardrail_blocked) is typed, not g
 // PRE-CALL: the SAME customer-visible event, a DIFFERENT document.
 // ---------------------------------------------------------------------------
 
+// covers: SDK-10
 test('a pre-call guardrail block (400 + type gateway_error) is still typed as a guardrail block', async () => {
   const runner = fakeRunner({
     status: 400,
@@ -177,4 +179,79 @@ test('a real completion that merely mentions an error is NOT refused', async () 
     'the error was a typo',
     'the 2xx envelope guard must not swallow a completion-shaped reply'
   );
+});
+
+// ---------------------------------------------------------------------------
+// The other two guardrail refusals: an unknown per-request guardrail, and an
+// enforcing guardrail that could not run. Neither is a content block.
+// ---------------------------------------------------------------------------
+
+// covers: SDK-10
+test('guardrail_not_found is a request error, never a guardrail block, even though the message names a guardrail', async () => {
+  const runner = fakeRunner({
+    status: 400,
+    contentType: 'application/json',
+    headers: { 'x-nr-request-id': 'req_gw_gnf' },
+    text: JSON.stringify({
+      error: {
+        type: 'gateway_error',
+        code: 'guardrail_not_found',
+        message: 'guardrail "gr_unknown" is not a pre-call guardrail of this organization',
+      },
+    }),
+  });
+  const err = await rejection(chat(runner, { model: 'm', prompt: 'hi', guardrails: ['gr_unknown'] }));
+  assert.equal(err.name, 'nRouterRequestError', 'the code must beat the message');
+  assert.equal(err.code, 'guardrail_not_found');
+  assert.equal(err.status, 400);
+  assert.equal(err.requestId, 'req_gw_gnf');
+  assert.equal(err.retryable, false, 'the same unknown id is refused the same way forever');
+});
+
+// covers: SDK-10, SDK-8
+test('a guardrail-capacity 503 (x-nr-guardrails: unavailable) is a retryable service error, not a block', async () => {
+  const runner = fakeRunner({
+    status: 503,
+    contentType: 'application/json',
+    headers: {
+      'x-nr-request-id': 'req_gw_gu',
+      'x-nr-guardrails': 'unavailable',
+      'retry-after': '1',
+    },
+    text: JSON.stringify({
+      error: {
+        type: 'service_unavailable',
+        code: 'service_unavailable',
+        message: 'a guardrail check is temporarily unavailable; please retry',
+      },
+    }),
+  });
+  const err = await rejection(chat(runner, { model: 'm', prompt: 'hi' }));
+  assert.equal(err.name, 'nRouterServiceError', 'the content was never judged, so it is not a block');
+  assert.equal(err.code, 'service_unavailable');
+  assert.equal(err.status, 503);
+  assert.equal(err.guardrails, 'unavailable');
+  assert.equal(err.retryAfter, 1);
+  assert.equal(err.retryable, true, 'the spec tells the caller to retry, not to rewrite the prompt');
+});
+
+// covers: SDK-10
+test('a pre-call guardrail block in the current envelope (type + code guardrail_blocked) is typed and not retryable', async () => {
+  const runner = fakeRunner({
+    status: 400,
+    contentType: 'application/json',
+    headers: { 'x-nr-request-id': 'req_gw_gb', 'x-nr-guardrails': 'blocked' },
+    text: JSON.stringify({
+      error: {
+        type: 'guardrail_blocked',
+        code: 'guardrail_blocked',
+        message: 'request blocked by a guardrail: policy',
+      },
+    }),
+  });
+  const err = await rejection(chat(runner, { model: 'm', prompt: 'hi' }));
+  assert.equal(err.name, 'nRouterGuardrailBlockedError');
+  assert.equal(err.code, 'guardrail_blocked');
+  assert.equal(err.guardrails, 'blocked');
+  assert.equal(err.retryable, false, 'an identical body is refused identically');
 });

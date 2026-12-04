@@ -346,6 +346,7 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(sent?["stream"] as? Bool, true)
     }
 
+    // covers: SDK-10, SDK-12
     func testStreamGuardrailEventThrowsTypedFailure() async throws {
         StubProtocol.response = (
             200,

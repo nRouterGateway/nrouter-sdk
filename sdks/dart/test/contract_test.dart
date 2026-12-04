@@ -588,6 +588,7 @@ void main() {
       expect(chunks.single.meta.requestId, 'req_stream');
     });
 
+    // covers: SDK-10, SDK-12
     test('stream surfaces an in-band guardrail error as typed', () async {
       final mock = MockClient.streaming((request, bodyStream) async {
         await bodyStream.drain<void>();

@@ -161,6 +161,7 @@ func TestMessagesStreamUnderstandsAnthropicFramesAndTerminator(t *testing.T) {
 	}
 }
 
+// covers: SDK-10, SDK-12
 func TestStreamTurnsGuardrailErrorEventIntoTypedFailure(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -1806,6 +1807,7 @@ func TestTagsAndCompressHeaders(t *testing.T) {
 	}
 }
 
+// covers: SDK-10, SDK-8
 func TestGuardrailBlockedClassificationAndMetadata(t *testing.T) {
 	meta1 := ResponseMeta{RequestID: "req-gr-1", Guardrails: "blocked"}
 	err1 := gatewayError(&http.Response{StatusCode: 400}, meta1, []byte(`{"error":{"message":"Prompt blocked by moderation"}}`))

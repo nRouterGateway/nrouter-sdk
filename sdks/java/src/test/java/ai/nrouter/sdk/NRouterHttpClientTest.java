@@ -388,6 +388,7 @@ class NRouterHttpClientTest {
         }
     }
 
+    // covers: SDK-10, SDK-12
     @Test
     void guardrailErrorInsideSuccessfulStreamIsTypedLazily() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -1211,6 +1212,7 @@ class NRouterHttpClientTest {
         }
     }
 
+    // covers: SDK-10, SDK-8
     @Test
     void exceptionConvenienceGettersAndGuardrailClassification() {
         NRouterResponseMeta meta = NRouterResponseMeta.fromHeaders(HttpHeaders.of(

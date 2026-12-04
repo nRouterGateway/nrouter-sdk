@@ -216,6 +216,7 @@ test('a NON-JSON data: line does not kill the stream', async () => {
   assert.deepEqual(await collect(res.chunks), ['a', 'b']);
 });
 
+// covers: SDK-10, SDK-12
 test('an in-band `event: error` frame DOES stop the stream, typed', async () => {
   // Streaming takes the status line away from an output guardrail, so this
   // frame is the ONLY signal that the answer was withheld. Ending quietly

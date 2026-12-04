@@ -382,3 +382,20 @@ test('compression, routing, and attempts are parsed into typed fields when prese
   assert.equal(parsed.attempts, 3);
 });
 
+// covers: SDK-8
+test('every x-nr-guardrails posture token in the spec reaches meta.guardrails verbatim; absent stays null', () => {
+  const header = (SPEC.response_headers as Record<string, { values?: string[] }>)['x-nr-guardrails'];
+  assert.deepEqual(
+    [...(header.values ?? [])].sort(),
+    ['blocked', 'monitor', 'none', 'partial', 'pass', 'redacted', 'unavailable'],
+    'the spec publishes exactly seven posture tokens',
+  );
+  for (const token of header.values ?? []) {
+    assert.equal(metaFromHeaders({ 'x-nr-guardrails': token }).guardrails, token, token);
+  }
+  // Absence is "no claim", never the explicit token `none`.
+  assert.equal(metaFromHeaders({ 'x-nr-request-id': 'r' }).guardrails, null);
+  // Case-sensitive by contract: the SDK must not fold an unknown token onto a known one.
+  assert.equal(metaFromHeaders({ 'x-nr-guardrails': 'Blocked' }).guardrails, 'Blocked');
+});
+

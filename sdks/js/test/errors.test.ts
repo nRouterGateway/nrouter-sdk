@@ -78,6 +78,7 @@ test('rate_limit_unavailable maps to retryable nRouterServiceError without fabri
   assert.strictEqual(isRetryable(err), true);
 });
 
+// covers: SDK-10
 test('every spec code maps to the class the spec names, at the status it names', () => {
   for (const [code, declared] of Object.entries(SPEC.errors)) {
     const Cls = classifyErrorClass(code, declared.description, declared.http);
