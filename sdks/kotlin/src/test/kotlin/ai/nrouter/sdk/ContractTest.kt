@@ -429,6 +429,7 @@ class ContractTest {
         assertEquals("hello", message.getString("content"))
     }
 
+    // covers: SDK-10, SDK-12
     @Test
     fun `stream error frame raises the typed guardrail failure`() = runBlocking {
         server.enqueue(

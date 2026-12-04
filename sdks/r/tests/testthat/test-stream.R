@@ -19,6 +19,7 @@ test_that("SSE parser handles fragmented native Anthropic deltas", {
   expect_equal(chunks[[1]]$delta, "hello")
 })
 
+# covers: SDK-10, SDK-12
 test_that("SSE parser surfaces an in-band guardrail refusal", {
   parser <- nrouter_sse_parser(function(chunk) NULL)
 

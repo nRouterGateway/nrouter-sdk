@@ -16,10 +16,10 @@ Skills: `nrouter-sdk`, `deploy` (`/deploy <plane> sdk`), `sdk-upkeep`, `release-
 ## Maintainer Workspace & Hub Integration
 External contributors can ignore this section; maintainers working inside a `nrouter-brain` checkout coordinate SDK verification and releases through the workspace harness:
 - **Subsystem spec & context:** `../nrouter-agents-hub/shared/subsystems/sdk.md` and `python3 ../nrouter-agents-hub/shared/lib/platform_context.py --repo sdk --release sdk`.
-- **Release preflight & workflows:** `python3 ../nrouter-agents-hub/release/deploy/bin/release_harness.py --preflight --plane prod --scope sdk`, paired with hub skills `sdk-upkeep` (registry and example-agent drift), `release-deploy` (`/deploy <plane> sdk`), `feature-tests`, and `commit-tests`.
-- **Affected-test routing:** `../sdlc/tools/affected-tests.sh` routes `nrouter-sdk` changes through the `sdk` and `sdkrepo` suites (including public-repo privacy, conformance, contract tests, and shell guards).
+- **Release preflight & workflows:** `python3 ../nrouter-agents-hub/sdlc-deploy/release-deploy/bin/release_harness.py --preflight --plane prod --scope sdk`, paired with hub skills `sdk-upkeep` (registry and example-agent drift), `release-deploy` (`/deploy <plane> sdk`), `feature-tests`, and `commit-tests`.
+- **Affected-test routing:** `../nrouter-agents-hub/core/tools/affected-tests.sh` routes `nrouter-sdk` changes through the `sdk` and `sdkrepo` suites (including public-repo privacy, conformance, contract tests, and shell guards).
 
 <!-- BEGIN GENERATED: permanent-rules-pointer (bootstrap.sh) -->
 ## Maintainer rules
-nRouter maintainers: read `~/nr/nrouter-brain/sdlc/rules/00-permanent-rules.md` (private workspace) before editing; external contributors can ignore this section.
+nRouter maintainers: read `~/nr/nrouter-brain/nrouter-agents-hub/core/rules/00-permanent-rules.md` (private workspace) before editing; external contributors can ignore this section.
 <!-- END GENERATED: permanent-rules-pointer -->

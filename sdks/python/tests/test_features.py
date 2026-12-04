@@ -476,6 +476,7 @@ def test_cleartext_is_limited_to_loopback_and_rejects_credentials():
             _resolve_base_url(refused)
 
 
+# covers: SDK-10, SDK-12
 def test_parse_stream_frame_in_band_guardrail_blocked():
     from nroutersdk import nRouterGuardrailBlockedError, parse_stream_frame, nRouterResponseMeta
 

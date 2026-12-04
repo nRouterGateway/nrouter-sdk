@@ -124,6 +124,7 @@ async fn messages_stream_yields_anthropic_delta_and_forces_stream_true() {
     assert!(sent.contains("\"stream\":true"), "{sent}");
 }
 
+// covers: SDK-10, SDK-12
 #[tokio::test]
 async fn stream_guardrail_event_is_a_typed_failure() {
     let body = concat!(
@@ -141,6 +142,39 @@ async fn stream_guardrail_event_is_a_typed_failure() {
         err.body().and_then(|b| b.request_id.as_deref()),
         Some("req_42")
     );
+}
+
+// covers: SDK-10, SDK-12
+#[tokio::test]
+async fn chat_stream_cut_after_a_delta_raises_the_typed_guardrail_error() {
+    // spec errors.guardrail_blocked.detection.streaming, in the exact terminal
+    // frame shape: a delta was already relayed, then a blank-line-led
+    // `event: error` whose data carries a top-level `"type":"error"` beside the
+    // OpenAI-shaped `error` object (with `code`). No `[DONE]` follows.
+    let body = concat!(
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"}}]}\n\n",
+        "\n\nevent: error\n",
+        "data: {\"type\":\"error\",\"error\":{\"type\":\"guardrail_blocked\",",
+        "\"message\":\"the response was withheld by an output guardrail\",",
+        "\"code\":\"guardrail_blocked\"}}\n\n"
+    );
+    let (base, _rx) = serve_once(200, "text/event-stream", body);
+    let mut stream = client(&base)
+        .chat_completions_stream(&json!({"model": "m", "messages": []}))
+        .await
+        .expect("open stream");
+    let first = stream
+        .next()
+        .await
+        .expect("the relayed delta")
+        .expect("a chunk before the cut");
+    assert_eq!(first.delta, "hi");
+    let err = stream
+        .next()
+        .await
+        .expect_err("the cut must not read as a clean end");
+    assert!(matches!(err, NRouterError::GuardrailBlocked(_)), "{err:?}");
+    assert!(!err.is_retryable());
 }
 
 #[tokio::test]
@@ -276,6 +310,7 @@ async fn named_helpers_cover_every_remaining_gateway_operation() {
         .contains("GET /v1/videos/video%2Fone/content"));
 }
 
+// covers: SDK-10
 #[tokio::test]
 async fn a_codeless_guardrail_400_raises_the_guardrail_variant() {
     // Byte-for-byte the gateway's real envelope: type + message, NO code.

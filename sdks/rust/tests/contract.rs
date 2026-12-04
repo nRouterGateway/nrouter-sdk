@@ -86,6 +86,7 @@ fn latency_and_trace_reach_the_metadata() {
     }
 }
 
+// covers: SDK-10
 #[test]
 fn each_gateway_code_maps_to_its_variant() {
     for (code, want) in [
@@ -101,6 +102,8 @@ fn each_gateway_code_maps_to_its_variant() {
         ("service_unavailable", "Service"),
         ("cost_band_unsatisfiable", "Request"),
         ("fallback_not_allowed", "Request"),
+        // An unknown id in `nrouter_guardrails` is a request error, never a block.
+        ("guardrail_not_found", "Request"),
         ("image_input_unsupported", "Request"),
         ("model_denied_by_org", "Other"),
         ("model_denied_by_team", "Other"),
@@ -639,4 +642,61 @@ fn test_cache_age_seconds_and_guardrail_metadata() {
     assert!(matches!(err, NRouterError::GuardrailBlocked(_)));
     assert_eq!(err.guardrails(), Some("blocked"));
     assert_eq!(err.meta().unwrap().response_cache_age, Some(120));
+}
+
+// covers: SDK-10, SDK-8
+#[test]
+fn a_guardrail_capacity_503_is_a_retryable_service_error_not_a_block() {
+    // spec response_headers.x-nr-guardrails.value_semantics.unavailable: the
+    // content was never judged, so the caller retries rather than rewriting.
+    let err = NRouterError::from_code(ErrorBody {
+        message: "a guardrail check is temporarily unavailable; please retry".into(),
+        code: Some("service_unavailable".into()),
+        error_type: Some("service_unavailable".into()),
+        status: Some(503),
+        retry_after: Some(1),
+        guardrails: Some("unavailable".into()),
+        ..Default::default()
+    });
+    assert!(matches!(err, NRouterError::Service(_)), "{err:?}");
+    assert_eq!(err.guardrails(), Some("unavailable"));
+    assert!(err.is_retryable());
+}
+
+// covers: SDK-10
+#[test]
+fn guardrail_not_found_with_a_guardrail_message_is_still_a_request_error() {
+    // The code must beat the message: this one names a guardrail but is a
+    // request-shape refusal, permanent for the same body.
+    let err = NRouterError::from_code(ErrorBody {
+        message: "guardrail \"gr_unknown\" is not a pre-call guardrail of this organization".into(),
+        code: Some("guardrail_not_found".into()),
+        status: Some(400),
+        ..Default::default()
+    });
+    assert!(matches!(err, NRouterError::Request(_)), "{err:?}");
+    assert!(!err.is_retryable());
+}
+
+// covers: SDK-8
+#[test]
+fn every_guardrail_posture_token_reaches_the_metadata_verbatim() {
+    // spec response_headers.x-nr-guardrails.values; case-sensitive, and an
+    // absent header is "no claim" (None), never the explicit token `none`.
+    for token in [
+        "none",
+        "monitor",
+        "redacted",
+        "pass",
+        "partial",
+        "blocked",
+        "unavailable",
+    ] {
+        let meta = ResponseMeta::from_lookup(|n| match n {
+            "x-nr-guardrails" => Some(token.into()),
+            _ => None,
+        });
+        assert_eq!(meta.guardrails.as_deref(), Some(token));
+    }
+    assert_eq!(ResponseMeta::from_lookup(|_| None).guardrails, None);
 }

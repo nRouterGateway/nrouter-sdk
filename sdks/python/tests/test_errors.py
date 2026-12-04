@@ -290,6 +290,7 @@ def test_a_429_without_a_code_falls_back_to_the_class_default():
     assert caught.value.code == "rate_limit_exceeded"
 
 
+# covers: SDK-10
 def test_a_code_when_present_beats_the_status():
     """The gateway's WAF and upstream passthrough DO send a code.
 
@@ -613,6 +614,7 @@ def test_is_priced_and_cache_age_seconds_properties():
     assert meta_unpriced.cache_age_seconds == 0
 
 
+# covers: SDK-10, SDK-8
 def test_400_with_guardrail_blocked_header_maps_to_guardrail_error():
     err = status_error(400, "Refused by rule", {"x-nr-guardrails": "blocked", "x-nr-request-id": "req-123"})
     with pytest.raises(nRouterGuardrailBlockedError) as caught:
@@ -811,3 +813,130 @@ def test_nrouter_auto_400_codes_raise_non_retryable_request_error(code):
     assert caught.value.code == code
     assert caught.value.status_code == 400
     assert is_retryable(caught.value) is False
+
+
+# covers: SDK-10
+def test_guardrail_not_found_is_a_request_error_never_a_guardrail_block():
+    """spec errors.guardrail_not_found: 400, class nRouterRequestError.
+
+    The message names a guardrail, so a classifier that let the message beat
+    the code would report a content refusal for a request whose only fault is
+    an unknown id in `nrouter_guardrails`. The code must win.
+    """
+    from nroutersdk import is_retryable
+
+    err = status_error(
+        400,
+        'guardrail "gr_unknown" is not a pre-call guardrail of this organization',
+        {"x-nr-request-id": "req-gnf"},
+        code="guardrail_not_found",
+        error_type="gateway_error",
+    )
+    with pytest.raises(nRouterRequestError) as caught:
+        _maybe_raise_nrouter_error(err)
+    assert not isinstance(caught.value, nRouterGuardrailBlockedError)
+    assert caught.value.code == "guardrail_not_found"
+    assert caught.value.status_code == 400
+    assert caught.value.request_id == "req-gnf"
+    assert is_retryable(caught.value) is False
+
+
+# covers: SDK-10, SDK-8
+def test_guardrail_unavailable_503_is_a_retryable_service_error_not_a_block():
+    """spec response_headers.x-nr-guardrails.value_semantics.unavailable.
+
+    An enforcing guardrail that could not run answers 503 with
+    `error.type`/`error.code` `service_unavailable` and `x-nr-guardrails:
+    unavailable`: the content was never judged, so the right client move is to
+    retry, not to rewrite the prompt. It must never surface as a block.
+    """
+    from nroutersdk import is_retryable
+
+    err = status_error(
+        503,
+        "a guardrail check is temporarily unavailable; please retry",
+        {"x-nr-guardrails": "unavailable", "retry-after": "1", "x-nr-request-id": "req-gu"},
+        code="service_unavailable",
+        error_type="service_unavailable",
+    )
+    with pytest.raises(nRouterServiceError) as caught:
+        _maybe_raise_nrouter_error(err)
+    assert not isinstance(caught.value, nRouterGuardrailBlockedError)
+    assert caught.value.code == "service_unavailable"
+    assert caught.value.guardrails == "unavailable"
+    assert caught.value.meta.guardrails == "unavailable"
+    assert caught.value.retry_after == 1
+    assert is_retryable(caught.value) is True
+
+
+# covers: SDK-10
+def test_precall_guardrail_block_with_current_envelope_is_typed_and_not_retryable():
+    """spec errors.guardrail_blocked.detection.buffered — the contract arms.
+
+    Current gateways send `guardrail_blocked` as both `type` and `code`, with
+    `x-nr-guardrails: blocked`. Retrying an identical body is refused
+    identically, so the error must not be retryable.
+    """
+    from nroutersdk import is_retryable
+
+    err = status_error(
+        400,
+        "request blocked by a guardrail: policy",
+        {"x-nr-guardrails": "blocked", "x-nr-request-id": "req-gb"},
+        code="guardrail_blocked",
+        error_type="guardrail_blocked",
+    )
+    with pytest.raises(nRouterGuardrailBlockedError) as caught:
+        _maybe_raise_nrouter_error(err)
+    assert caught.value.code == "guardrail_blocked"
+    assert caught.value.guardrails == "blocked"
+    assert is_retryable(caught.value) is False
+
+
+# covers: SDK-8
+@pytest.mark.parametrize(
+    "token", ["none", "monitor", "redacted", "pass", "partial", "blocked", "unavailable"]
+)
+def test_every_guardrail_posture_token_reaches_the_metadata_verbatim(token):
+    """spec response_headers.x-nr-guardrails.values — all seven, case-sensitive.
+
+    The SDK surfaces the token exactly as sent; it never normalises or maps it
+    to a neighbour, and an absent header stays None (no claim), never "none".
+    """
+    import json
+    from pathlib import Path
+
+    from nroutersdk import nRouterResponseMeta
+
+    spec = json.loads(
+        (Path(__file__).resolve().parents[3] / "spec" / "nrouter-sdk-spec.json").read_text()
+    )
+    assert token in spec["response_headers"]["x-nr-guardrails"]["values"]
+    assert nRouterResponseMeta.from_headers({"x-nr-guardrails": token}).guardrails == token
+    assert nRouterResponseMeta.from_headers({}).guardrails is None
+    assert nRouterResponseMeta.from_headers({"x-nr-guardrails": "Blocked"}).guardrails == "Blocked"
+
+
+# covers: SDK-10, SDK-12
+def test_the_gateway_stream_cut_frame_raises_the_typed_guardrail_error():
+    """spec errors.guardrail_blocked.detection.streaming — the exact cut frame.
+
+    The terminal frame inside a 200 carries a top-level `"type":"error"` beside
+    the OpenAI-shaped `error` object, and the status line already said 200 with
+    a pre-call posture of `pass`. The typed error must still be raised.
+    """
+    from nroutersdk import nRouterResponseMeta
+    from nroutersdk.client import parse_stream_frame
+
+    meta = nRouterResponseMeta.from_headers(
+        {"x-nr-guardrails": "pass", "x-nr-request-id": "req-cut"}
+    )
+    frame = (
+        '{"type":"error","error":{"type":"guardrail_blocked",'
+        '"message":"the response was withheld by an output guardrail",'
+        '"code":"guardrail_blocked"}}'
+    )
+    with pytest.raises(nRouterGuardrailBlockedError) as caught:
+        parse_stream_frame("error", frame, meta=meta)
+    assert caught.value.request_id == "req-cut"
+    assert caught.value.guardrails == "pass"
