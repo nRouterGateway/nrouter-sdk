@@ -512,6 +512,7 @@ func TestByokCodesMapToTheirKinds(t *testing.T) {
 		kind   Kind
 	}{
 		"byok_plan_required":          {402, KindCredit},
+		"card_required":               {402, KindCredit},
 		"byok_fair_use_exceeded":      {429, KindRateLimit},
 		"byok_credential_rejected":    {401, KindAuthentication},
 		"byok_credential_unavailable": {409, KindOther},

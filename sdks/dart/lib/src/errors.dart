@@ -81,6 +81,7 @@ sealed class NRouterError implements Exception {
       case 'insufficient_promo_credit':
       case 'insufficient_hack_credit':
       case 'byok_plan_required':
+      case 'card_required':
         return NRouterCreditError(body);
       case 'budget_exceeded':
         return NRouterBudgetExceededError(body);

@@ -161,6 +161,7 @@ class ContractTest {
             "model_denied_by_team" to NRouterError.Other::class,
             "model_denied_by_key" to NRouterError.Other::class,
             "byok_plan_required" to NRouterError.Credit::class,
+            "card_required" to NRouterError.Credit::class,
             "budget_exceeded" to NRouterError.BudgetExceeded::class,
             "byok_fair_use_exceeded" to NRouterError.RateLimit::class,
             "byok_credential_rejected" to NRouterError.Authentication::class,
@@ -180,6 +181,20 @@ class ContractTest {
             val error = NRouterError.fromCode(NRouterErrorBody("boom", code = code))
             assertEquals(type, error::class, "code $code mapped to ${error::class.simpleName}")
         }
+    }
+
+    @Test
+    fun `a 402 card_required is a credit error`() {
+        val error = NRouterError.fromCode(
+            NRouterErrorBody(
+                "add a card to this organization's billing to use the API",
+                code = "card_required",
+                status = 402,
+            ),
+        )
+        assertEquals(NRouterError.Credit::class, error::class)
+        assertEquals("card_required", error.body?.code)
+        assertEquals(402, error.body?.status)
     }
 
     @Test

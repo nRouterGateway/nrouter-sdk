@@ -180,6 +180,12 @@ class NRouterHttpClientTest {
         assertEquals(
                 NRouterException.Kind.CREDIT,
                 NRouterException.gateway("refused", "byok_plan_required", 402, null).kind());
+        NRouterException cardRequired = NRouterException.gateway(
+                "add a card to this organization's billing to use the API", "card_required", 402, null);
+        assertEquals(NRouterException.Kind.CREDIT, cardRequired.kind());
+        assertEquals("card_required", cardRequired.code());
+        assertEquals(402, cardRequired.status());
+        assertFalse(cardRequired.isRetryable());
         assertEquals(
                 NRouterException.Kind.RATE_LIMIT,
                 NRouterException.gateway("refused", "byok_fair_use_exceeded", 429, null).kind());

@@ -985,6 +985,7 @@ private fun isKnownStreamErrorCode(code: String): Boolean = code in setOf(
     "model_denied_by_team",
     "model_denied_by_key",
     "byok_plan_required",
+    "card_required",
     "byok_fair_use_exceeded",
     "byok_credential_rejected",
     "byok_credential_unavailable",

@@ -432,6 +432,7 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
         "insufficient_promo_credit": nRouterCreditError,
         "insufficient_hack_credit": nRouterCreditError,
         "byok_plan_required": nRouterCreditError,
+        "card_required": nRouterCreditError,
         "budget_exceeded": nRouterBudgetExceededError,
         "model_not_found": nRouterNotFoundError,
         "credit_check_failed": nRouterServiceError,
@@ -1726,6 +1727,7 @@ def parse_stream_frame(
             "insufficient_promo_credit",
             "insufficient_hack_credit",
             "byok_plan_required",
+            "card_required",
         ):
             raise nRouterCreditError(
                 str(message),

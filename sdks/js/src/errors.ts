@@ -372,6 +372,8 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   pot_route_feature_unsupported: nRouterRequestError,
   // BYOK plan, fair-use, and saved credential refusals.
   byok_plan_required: nRouterCreditError,
+  // No card on file for the organization (every plan, BYOK included).
+  card_required: nRouterCreditError,
   byok_fair_use_exceeded: nRouterRateLimitError,
   byok_credential_rejected: nRouterAuthenticationError,
   byok_credential_unavailable: nRouterError,
@@ -419,6 +421,7 @@ export const ERROR_STATUS_BY_CODE: Readonly<Record<string, number>> = Object.fre
   pot_spend_limit_exceeded: 429,
   pot_route_feature_unsupported: 400,
   byok_plan_required: 402,
+  card_required: 402,
   byok_fair_use_exceeded: 429,
   byok_credential_rejected: 401,
   byok_credential_unavailable: 409,

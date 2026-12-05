@@ -736,6 +736,7 @@ def test_byok_funding_and_fallback_headers_are_parsed():
     ("status", "code", "headers", "expected"),
     [
         (402, "byok_plan_required", {"x-nr-request-id": "req-byok-402"}, nRouterCreditError),
+        (402, "card_required", {"x-nr-request-id": "req-card-402"}, nRouterCreditError),
         (
             429,
             "byok_fair_use_exceeded",

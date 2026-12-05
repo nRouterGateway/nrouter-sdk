@@ -119,6 +119,20 @@ void main() {
       expect(build('byok_fair_use_exceeded'), isA<NRouterRateLimitError>());
       expect(build('byok_credential_rejected'), isA<NRouterAuthenticationError>());
       expect(build('byok_credential_unavailable'), isA<NRouterOtherError>());
+      expect(build('card_required'), isA<NRouterCreditError>());
+    });
+
+    test('a 402 card_required is a credit error', () {
+      final error = NRouterError.fromCode(
+        NRouterErrorBody(
+          message: "add a card to this organization's billing to use the API",
+          code: 'card_required',
+          status: 402,
+        ),
+      );
+      expect(error, isA<NRouterCreditError>());
+      expect(error.body?.code, 'card_required');
+      expect(error.body?.status, 402);
     });
 
     test('a codeless 400 is split on the message', () {

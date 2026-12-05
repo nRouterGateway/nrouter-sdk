@@ -122,7 +122,8 @@ impl NRouterError {
             | Some("plan_required")
             | Some("insufficient_promo_credit")
             | Some("insufficient_hack_credit")
-            | Some("byok_plan_required") => Self::Credit(body),
+            | Some("byok_plan_required")
+            | Some("card_required") => Self::Credit(body),
             Some("budget_exceeded") => Self::BudgetExceeded(body),
             Some("model_not_found") => Self::NotFound(body),
             Some("rate_limit_exceeded")

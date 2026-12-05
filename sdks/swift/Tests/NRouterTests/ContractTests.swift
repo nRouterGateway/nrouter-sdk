@@ -97,6 +97,7 @@ final class ContractTests: XCTestCase {
             ("model_denied_by_team", "other"),
             ("model_denied_by_key", "other"),
             ("byok_plan_required", "credit"),
+            ("card_required", "credit"),
             ("byok_fair_use_exceeded", "rateLimit"),
             ("byok_credential_rejected", "authentication"),
             ("byok_credential_unavailable", "other"),
@@ -115,6 +116,17 @@ final class ContractTests: XCTestCase {
             let error = NRouterError.fromCode(NRouterErrorBody(message: "boom", code: code))
             XCTAssertEqual(caseName(error), want, "code \(code) mapped wrong")
         }
+    }
+
+    func testAFourZeroTwoCardRequiredIsACreditError() {
+        let error = NRouterError.fromCode(
+            NRouterErrorBody(
+                message: "add a card to this organization's billing to use the API",
+                code: "card_required",
+                status: 402
+            )
+        )
+        XCTAssertEqual(caseName(error), "credit")
     }
 
     func testACodelessFourZeroTwoSeparatesBudgetFromShortfall() {

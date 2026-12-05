@@ -303,7 +303,8 @@ func classify(code, message string, status int) Kind {
 	case "invalid_api_key", "byok_credential_rejected":
 		return KindAuthentication
 	case "insufficient_credits", "plan_allowance_exhausted", "plan_required",
-		"insufficient_promo_credit", "insufficient_hack_credit", "byok_plan_required":
+		"insufficient_promo_credit", "insufficient_hack_credit", "byok_plan_required",
+		"card_required":
 		return KindCredit
 	case "budget_exceeded":
 		return KindBudgetExceeded
