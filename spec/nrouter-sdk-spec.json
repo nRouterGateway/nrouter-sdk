@@ -143,6 +143,7 @@
         "key_ip_not_allowed",
         "key_network_policy_invalid",
         "platform_maintenance",
+        "card_required",
         "auth_backend_unavailable"
       ]
     },
