@@ -1,9 +1,13 @@
-# Sub-skill: Cross-SDK Parity & Open-Source Standards
+# nrouter-sdk sub-skill: parity
 
-Skill `nrouter-sdk`, sub-skill `parity` (merged from the former standalone `nrouter-sdk-parity` skill, v1.1.0).
+Cross-SDK parity and open-source standards: propagating one contract change to all ten SDKs under one version.
+
+Parent skill: nrouter-sdk
+
+(Merged from the former standalone `nrouter-sdk-parity` skill, v1.1.0.)
 Open it when ANY SDK wire, endpoint, demo, example, validation playbook, error code, header, or
-README is modified or added. The SDK list, the spec-is-canonical rule and the conformance gate are
-stated once in the router (`../SKILL.md`, "Shared facts").
+README is modified or added. The SDK list and the spec-is-canonical rule are stated once in the
+router (`../SKILL.md`, "Invariants"); the conformance gate in sub-skill `conformance`.
 
 This sub-skill enforces that all ten nRouter SDKs adhere to one synchronized contract, unified versioning, and open-source documentation excellence.
 
@@ -13,9 +17,9 @@ This sub-skill enforces that all ten nRouter SDKs adhere to one synchronized con
 
 ## ⛔ The Invariants
 
-1. **Rule #14 — The Spec is Canonical**:
+1. **The Spec is Canonical**:
    `spec/nrouter-sdk-spec.json` is the sole source of truth derived from the gateway. When an SDK and the spec disagree, the SDK is wrong. A new endpoint, header, error mapping **or request-body option** is never single-language.
-   ⚠️ **`spec.extra_body_fields` is a propagation surface too**, and the one that was missed: it is the CLOSED set of `nrouter_*` keys the gateway lifts off a body, and an unknown `nrouter_*` key is refused 400 rather than forwarded. A field an SDK does not model is unreachable for its callers, not merely unsugared. Shape and refusal codes are in the router (`../SKILL.md`, "Three wire surfaces").
+   ⚠️ **`spec.extra_body_fields` is a propagation surface too**, and the one that was missed: it is the CLOSED set of `nrouter_*` keys the gateway lifts off a body, and an unknown `nrouter_*` key is refused 400 rather than forwarded. A field an SDK does not model is unreachable for its callers, not merely unsugared. Shape and refusal codes are in sub-skill `request-options`.
 2. **One Coordinated Release Version**:
    All ten SDKs share a single coordinated version. It lives in `spec.version` — read it, never retype it (`python3 -c "import json;print(json.load(open('spec/nrouter-sdk-spec.json'))['version'])"`). A breaking change in any SDK advances the coordinated version for all ten. Manifests (`package.json`, `pyproject.toml`, `pom.xml`, `Cargo.toml`, `VERSION`, `pubspec.yaml`, `DESCRIPTION`, etc.) must never drift.
 3. **Demo & Example Parity (`sdks/<tech>/demo/`)**:
@@ -40,7 +44,7 @@ This sub-skill enforces that all ten nRouter SDKs adhere to one synchronized con
 | Area | Master Source of Truth | Target Locations | Verification Command |
 |---|---|---|---|
 | **Wire & Contract** | `spec/nrouter-sdk-spec.json` | `sdks/*/` source implementations | `python3 conformance/check_conformance.py` |
-| **Model Constants (`MCAT-39`)** | `spec/model-catalog-snapshot.json` | All 10 `sdks/*/` generated model constants (`scripts/generate-model-constants.mjs`) | `node scripts/generate-model-constants.mjs --check && node --test scripts/generate-model-constants.test.mjs` |
+| **Model Constants** (sub-skill `model-constants`) | `spec/model-catalog-snapshot.json` | All 10 `sdks/*/` generated model constants (`scripts/generate-model-constants.mjs`) | `node scripts/generate-model-constants.mjs --check && node --test scripts/generate-model-constants.test.mjs` |
 | **Request-body options** | `spec.extra_body_fields` | every SDK's typed option builder, or its recorded `NO_OPTION_BUILDER` reason | `python3 conformance/check_conformance.py` (`check_option_builders`) |
 | **The live wire itself** | the running gateway | nothing in this repo — it is the oracle | `python3 scripts/curl_health_checks/run_all.py --route <route> --model <model>` |
 | **Feature Surface** | `conformance/feature_manifest.json` | Public client methods across all SDKs | `python3 conformance/check_features.py` |
@@ -96,4 +100,4 @@ The `parity` sub-skill strictly refuses:
 - Bumping the version of one SDK manifest independently of the other nine.
 - Leaving any SDK README without links to its `demo/` and `validation-playbook.md`.
 - Stating obsolete publishing states (e.g., claiming `publish = false` or `publish_to: none` for published crates/packages).
-- Committing API keys, credentials, or `.env` files into any demo or playbook (Rule #18).
+- Committing API keys, credentials, or `.env` files into any demo or playbook.
