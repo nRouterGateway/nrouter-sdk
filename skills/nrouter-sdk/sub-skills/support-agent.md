@@ -1,6 +1,10 @@
-# Sub-skill: Customer Support Agent (@nrouter_ai/support-agent)
+# nrouter-sdk sub-skill: support-agent
 
-Skill `nrouter-sdk`, sub-skill `support-agent`. Open it when developing, configuring, or testing the public `@nrouter_ai/support-agent` package. It lives in its own public repository, `nRouterGateway/customer-support-agent`; every path below is relative to that repository's root.
+The public `@nrouter_ai/support-agent` package: zero-DB retrieval, knowledge-base build, SSE streaming.
+
+Parent skill: nrouter-sdk
+
+Open it when developing, configuring, or testing the public `@nrouter_ai/support-agent` package. It lives in its own public repository, `nRouterGateway/customer-support-agent`; every path below is relative to that repository's root.
 
 The customer support agent is a streaming, in-process assistant library built directly on `@nrouter_ai/sdk`. It provides document-grounded retrieval over static markdown docs or index files, cosine similarity search, tools, confidence scoring, citation generation, PII masking, and SSE streaming.
 
@@ -8,7 +12,7 @@ The customer support agent is a streaming, in-process assistant library built di
 
 1. **Zero Database Dependency**: All retrieval happens in-memory over pre-computed chunk embeddings (typically loaded from a static `kb.json` index), eliminating database, vector extension, and microservice dependencies.
 2. **SDK Dogfooding**: The only runtime dependency is `@nrouter_ai/sdk` (`nRouter` universal client).
-3. **SSE Streaming Contract**: `chatSSE(req, context)` returns an asynchronous `ReadableStream` of Server-Sent Event lines, each carrying an `nrouter_event` discriminator (`confidence`, `citations`, `token`, `cost`, `done` — derive from `src/sse.ts`). A `cost` frame carries `status: 'exact'` with a `costUsd`, or `status: 'unpriced'` with **no** amount — never a `0`, which would report a free request (Rule #28).
+3. **SSE Streaming Contract**: `chatSSE(req, context)` returns an asynchronous `ReadableStream` of Server-Sent Event lines, one per `AgentEvent` (derive from `encodeEvent` in `src/sse.ts`): `tool_call`, `confidence`, `citations`, `suggestions`, `action`, `cost` and `error` frames carry an `nrouter_event` discriminator; a `token` frame is an OpenAI-style `choices[0].delta.content` chunk with no discriminator; `done` is the terminal `data: [DONE]`. A `cost` frame carries `status: 'exact'` with a `costUsd`, or `status: 'unpriced'` with **no** amount — never a `0`, which would report a free request.
 4. **Offline by Default**: Like the rest of `nrouter-sdk`, all default unit and contract tests run completely offline with zero network, zero gateway, and zero credentials.
 
 ## Package Structure
@@ -18,7 +22,7 @@ that matter: `src/agent.ts` (the `createSupportAgent` factory), `src/client.ts` 
 `src/retrieval.ts` (cosine ranking), `src/pii.ts` (masking), `src/sse.ts` (the SSE formatter),
 `src/node.ts` (file-system helpers: `readDocsDir`, `saveKnowledgeIndex`, `loadKnowledgeIndex`),
 `src/knowledge/` (the index build pipeline: fetch, chunk, build, validate, store) and
-`bin/support-agent.mjs` (the `build-kb` CLI). Every `src/*.ts` has a matching `test/*.test.ts`.
+`bin/support-agent.mjs` (the `build-kb` CLI). Every behavioural `src/*.ts` has a matching `test/*.test.ts` (`index.ts` and `types.ts` carry no logic and have none).
 
 ## CLI Usage: Building Knowledge Base Index
 

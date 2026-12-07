@@ -133,7 +133,7 @@ public sealed class NRouterError(
             "invalid_api_key", "byok_credential_rejected" -> Authentication(body)
             "insufficient_credits", "plan_allowance_exhausted", "plan_required",
             "insufficient_promo_credit", "insufficient_hack_credit",
-            "byok_plan_required",
+            "byok_plan_required", "card_required",
             -> Credit(body)
             "budget_exceeded" -> BudgetExceeded(body)
             "model_not_found" -> NotFound(body)

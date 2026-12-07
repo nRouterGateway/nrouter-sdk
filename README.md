@@ -420,6 +420,7 @@ The gateway classifies refusals into typed error codes:
 | `guardrail_not_found` | 400 | `nRouterRequestError` | A guardrail in `nrouter_guardrails` is not owned by this organization; refused rather than ignored |
 | `image_input_unsupported` | 400 | `nRouterRequestError` | The request to `nrouter/auto` includes an image, and no model available for automatic routing on this endpoint accepts image input. Remove the image or name a model that accepts images; nothing was spent |
 | `byok_plan_required` | 402 | `nRouterCreditError` | An active BYOK subscription is required to use saved provider keys; models paid from prepaid credits are unaffected |
+| `card_required` | 402 | `nRouterCreditError` | No card is on file for the organization (BYOK included); add a card in Billing, then retry |
 | `byok_fair_use_exceeded` | 429 | `nRouterRateLimitError` | The monthly BYOK token fair-use allowance is reached (`x-nr-limit-source: byok_fair_use`); models paid from prepaid credits keep working |
 | `byok_credential_rejected` | 401 | `nRouterAuthenticationError` | The saved provider API key was rejected by the upstream provider and credit fallback is disabled |
 | `byok_credential_unavailable` | 409 | `nRouterError` | The saved provider API key is unavailable and credit fallback is disabled or cannot cover the request |

@@ -82,6 +82,7 @@ test_that("each gateway code maps to its condition class", {
     model_denied_by_team     = "nrouter_other_error",
     model_denied_by_key      = "nrouter_other_error",
     byok_plan_required       = "nrouter_credit_error",
+    card_required            = "nrouter_credit_error",
     byok_fair_use_exceeded   = "nrouter_rate_limit_error",
     byok_credential_rejected = "nrouter_authentication_error",
     byok_credential_unavailable = "nrouter_other_error",
@@ -104,6 +105,17 @@ test_that("each gateway code maps to its condition class", {
     )
     expect_true("nrouter_error" %in% class(cond))
   }
+})
+
+test_that("a 402 card_required is a credit error", {
+  cond <- nrouter_condition(
+    "add a card to this organization's billing to use the API",
+    code = "card_required", status = 402
+  )
+  caught <- tryCatch(stop(cond), nrouter_credit_error = function(e) e)
+  expect_true("nrouter_credit_error" %in% class(caught))
+  expect_equal(caught$code, "card_required")
+  expect_equal(caught$status, 402)
 })
 
 test_that("an unknown code is never reclassified", {

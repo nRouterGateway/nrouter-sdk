@@ -1,7 +1,10 @@
-# Sub-skill: Hardening the nRouter SDKs
+# nrouter-sdk sub-skill: hardening
 
-Skill `nrouter-sdk`, sub-skill `hardening` (merged from the former standalone `nrouter-sdk-hardening` skill,
-v1.0.0). Open it when changing error classification, streaming and abort/cancellation, secret
+Error classification, streaming and cancellation, secret redaction, retries and timeouts across all ten SDKs.
+
+Parent skill: nrouter-sdk
+
+(Merged from the former standalone `nrouter-sdk-hardening` skill, v1.0.0.) Open it when changing error classification, streaming and abort/cancellation, secret
 redaction, retry policy, or timeouts in any nRouter SDK — the five cross-language invariants, the
 blind spots the conformance gate structurally cannot see, and the drift classes that hide in them.
 
@@ -13,8 +16,8 @@ mistake costs a customer money, leaks a credential, or hangs a caller — and wh
 
 The blind spots — it cannot bind an error code to its status, it cannot prove a header is used
 correctly, any status outside the spec'd errors is invisible to it, and it never touches the
-gateway — are stated once in the router (`../SKILL.md`, "Shared facts → What the conformance gate
-cannot see"). **Every drift class below lives inside them**, and the third is where the worst
+gateway — are stated once in sub-skill `conformance` ("Conformance gate — the only cross-SDK
+check"). **Every drift class below lives inside them**, and the third is where the worst
 divergence lives (§1).
 
 **So: a green conformance run is necessary and never sufficient.** Behaviour needs a behavioural
@@ -130,7 +133,7 @@ which printer is chosen, pick the one that cannot fall back to reflection.
 The invariant itself — every SDK pins automatic client-side retries to zero on billed calls, and the
 two vendor-client-wrapping SDKs override a non-zero vendor default that must be re-asserted and
 test-proven on any vendor swap, upgrade or reconfiguration — is stated once in the router
-(`../SKILL.md`, "Shared facts → The client retries nothing on a billed path").
+(`../SKILL.md`, "Zero client retries on billed calls").
 
 Retry helpers may be exposed as **advisory** for a caller's own loop. Advisory means the SDK never
 runs the loop itself.

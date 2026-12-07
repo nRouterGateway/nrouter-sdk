@@ -143,6 +143,7 @@
         "key_ip_not_allowed",
         "key_network_policy_invalid",
         "platform_maintenance",
+        "card_required",
         "auth_backend_unavailable"
       ]
     },
@@ -481,6 +482,11 @@
       "http": 402,
       "class": "nRouterCreditError",
       "description": "An active BYOK subscription is required to use saved provider keys. Subscribe or renew the BYOK plan in Billing; models paid from prepaid credits are unaffected. Refused before any provider egress; nothing was reserved and nothing was spent."
+    },
+    "card_required": {
+      "http": 402,
+      "class": "nRouterCreditError",
+      "description": "No card is on file for the organization (x-nr-auth-reason: card_required). Every organization, including BYOK organizations, needs a card on file to use the API. Refused before any provider call; nothing was reserved and nothing was spent. Add a card in Billing, then retry."
     },
     "byok_fair_use_exceeded": {
       "http": 429,

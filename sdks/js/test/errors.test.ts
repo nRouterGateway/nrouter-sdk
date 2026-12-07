@@ -43,12 +43,12 @@ const SPEC = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8')) as {
 // Case 3 — the nine spec codes, asserted against the spec file.
 // ---------------------------------------------------------------------------
 
-test('the spec declares forty error codes including budget_exceeded, edge WAF, BYOK, rate_limit_unavailable, and cost_band_unsatisfiable', () => {
-  // Thirty through budget_exceeded and cost_band_unsatisfiable, plus the ten
-  // pre-authentication edge WAF request-shape refusal codes (waf_*).
+test('the spec declares forty-one error codes including budget_exceeded, card_required, edge WAF, BYOK, rate_limit_unavailable, and cost_band_unsatisfiable', () => {
+  // Thirty-one through budget_exceeded, card_required and cost_band_unsatisfiable,
+  // plus the ten pre-authentication edge WAF request-shape refusal codes (waf_*).
   assert.strictEqual(
     Object.keys(SPEC.errors).length,
-    40,
+    41,
     'The gateway shipped a new code. Map it in ERROR_CLASS_BY_CODE and add it here.',
   );
   assert.strictEqual(ERROR_STATUS_BY_CODE.budget_exceeded, 402);
@@ -60,6 +60,20 @@ test('the spec declares forty error codes including budget_exceeded, edge WAF, B
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_unsupported_media_type, 415);
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_body_too_large, 413);
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_body_read_timeout, 408);
+});
+
+test('a 402 card_required (no card on file) classifies as non-retryable nRouterCreditError', () => {
+  const { code, message } = parseErrorBody({
+    error: { code: 'card_required', message: "add a card to this organization's billing to use the API" },
+  });
+  const err = createError(message, { code, status: 402, requestId: 'req-card-402' });
+  assert.strictEqual(err.name, 'nRouterCreditError');
+  assert.ok(err instanceof errors.nRouterCreditError);
+  assert.strictEqual(err.kind, 'credit');
+  assert.strictEqual(err.code, 'card_required');
+  assert.strictEqual(err.status, 402);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.card_required, 402);
+  assert.strictEqual(isRetryable(err), false);
 });
 
 test('rate_limit_unavailable maps to retryable nRouterServiceError without fabricating limitSource', () => {

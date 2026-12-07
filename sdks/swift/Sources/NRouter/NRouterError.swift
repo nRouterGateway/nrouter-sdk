@@ -80,7 +80,7 @@ public enum NRouterError: Error, Equatable {
         case "invalid_api_key", "byok_credential_rejected": return .authentication(body)
         case "insufficient_credits", "plan_allowance_exhausted", "plan_required",
              "insufficient_promo_credit", "insufficient_hack_credit",
-             "byok_plan_required":
+             "byok_plan_required", "card_required":
             return .credit(body)
         case "budget_exceeded": return .budgetExceeded(body)
         case "model_not_found": return .notFound(body)

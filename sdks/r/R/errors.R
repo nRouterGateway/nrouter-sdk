@@ -40,6 +40,7 @@ NROUTER_ERROR_CLASSES <- c(
   pot_route_feature_unsupported = "nrouter_request_error",
   cost_band_unsatisfiable  = "nrouter_request_error",
   byok_plan_required       = "nrouter_credit_error",
+  card_required            = "nrouter_credit_error",
   byok_fair_use_exceeded   = "nrouter_rate_limit_error",
   byok_credential_rejected = "nrouter_authentication_error",
   byok_credential_unavailable = "nrouter_other_error",

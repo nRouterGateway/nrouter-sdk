@@ -115,6 +115,8 @@ fn each_gateway_code_maps_to_its_variant() {
         ("pot_route_feature_unsupported", "Request"),
         // BYOK refusals.
         ("byok_plan_required", "Credit"),
+        // No card on file for the organization (402, every plan).
+        ("card_required", "Credit"),
         ("byok_fair_use_exceeded", "RateLimit"),
         ("byok_credential_rejected", "Authentication"),
         ("byok_credential_unavailable", "Other"),
@@ -307,6 +309,23 @@ fn a_codeless_status_the_sdk_does_not_know_stays_other() {
         NRouterError::from_code(body),
         NRouterError::Other(_)
     ));
+}
+
+#[test]
+fn a_402_card_required_is_a_credit_error() {
+    let card = ErrorBody {
+        message: "add a card to this organization's billing to use the API".into(),
+        code: Some("card_required".into()),
+        status: Some(402),
+        ..Default::default()
+    };
+    match NRouterError::from_code(card) {
+        NRouterError::Credit(b) => {
+            assert_eq!(b.code.as_deref(), Some("card_required"));
+            assert_eq!(b.status, Some(402));
+        }
+        other => panic!("card_required must classify as Credit, got {other:?}"),
+    }
 }
 
 #[test]

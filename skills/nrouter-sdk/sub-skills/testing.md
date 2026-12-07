@@ -1,7 +1,10 @@
-# Sub-skill: Testing the nRouter SDKs
+# nrouter-sdk sub-skill: testing
 
-Skill `nrouter-sdk`, sub-skill `testing` (merged from the former standalone `nrouter-sdk-testing` skill,
-v1.0.0). Open it when adding, changing, running, or auditing tests in any of the ten nRouter SDKs —
+Running and covering the ten SDK suites: runners, the offline default, the billed live probe, fakes, required coverage.
+
+Parent skill: nrouter-sdk
+
+(Merged from the former standalone `nrouter-sdk-testing` skill, v1.0.0.) Open it when adding, changing, running, or auditing tests in any of the ten nRouter SDKs —
 the per-language runner commands, the offline-by-default contract, the billed live-probe gate, the
 in-process fake transport per ecosystem, and what a new wire must be covered by before it ships.
 
@@ -66,15 +69,13 @@ CI" — never run the test entrypoints directly and call it green.
 ## The conformance gate — the only cross-SDK check, and it needs nothing
 
 What the gate enforces, how to run it (`--self-test` first), why it needs only Python 3, and what
-it deliberately does NOT catch are stated once in the router (`../SKILL.md`, "Shared facts → The
-conformance gate"). The short version for a test author: it proves a spec constant is *referenced*,
+it deliberately does NOT catch are stated once in sub-skill `conformance`. The short version for a test author: it proves a spec constant is *referenced*,
 never that it is used *correctly*, so it never stands in for a test in the SDK's own suite.
 
 ## The curl proof harness — the live oracle, and it is not part of the suite
 
 `scripts/curl_health_checks/` asks the gateway in raw `curl`. How to run it, its flags, where the
-key comes from and why `--route` matters are in the router (`../SKILL.md`, "Shared facts → The curl
-proof harness"). Two things a test author must hold:
+key comes from and why `--route` matters are in sub-skill `conformance` ("Curl proof harness"). Two things a test author must hold:
 
 1. **It is NEVER wired into a default test command.** It needs a key and a network, so it lives
    under the same discipline as the `NROUTER_LIVE` probe: run it deliberately, never in CI's default
@@ -118,11 +119,11 @@ than being rounded to the nearest one.
 its spec name (an option that builds nothing is unreachable, and conformance only proves the name
 appears in the builder), and assert the refusal it can earn maps to the right class —
 `nrouter_fallbacks` and `nrouter_guardrails` are the two most recently added, each with its own 400
-(router, "Three wire surfaces").
+(sub-skill `request-options`).
 
 **A timeout, retry or cancellation change** — a behavioural test with a fake that actually delays,
-aborts or fails. **A client-side retry double-bills a customer** (router, "Shared facts → The client
-retries nothing on a billed path"), so any change there — above all in the two vendor-client-based
+aborts or fails. **A client-side retry double-bills a customer** (router, "Zero client retries on
+billed calls"), so any change there — above all in the two vendor-client-based
 SDKs — needs a test proving the zero-retry pin holds.
 
 **Never** test generated code, a vendor client's internals, or formatting.

@@ -96,7 +96,8 @@ public final class NRouterException extends RuntimeException {
                 case "plan_required":
                 case "insufficient_promo_credit":
                 case "insufficient_hack_credit":
-                case "byok_plan_required": return Kind.CREDIT;
+                case "byok_plan_required":
+                case "card_required": return Kind.CREDIT;
                 case "budget_exceeded": return Kind.BUDGET_EXCEEDED;
                 case "model_not_found": return Kind.NOT_FOUND;
                 case "rate_limit_exceeded":
