@@ -100,6 +100,7 @@ impl NRouterError {
             | Some("max_output_tokens_too_large")
             | Some("fallback_not_allowed")
             | Some("guardrail_not_found")
+            | Some("guardrail_misconfigured")
             | Some("image_input_unsupported")
             | Some("pot_route_feature_unsupported")
             | Some("cost_band_unsatisfiable")
@@ -151,7 +152,9 @@ impl NRouterError {
                         Self::Request(body)
                     }
                 }
-                Some(405) | Some(413) | Some(414) | Some(415) | Some(431) => Self::Request(body),
+                Some(405) | Some(413) | Some(414) | Some(415) | Some(422) | Some(431) => {
+                    Self::Request(body)
+                }
                 Some(401) => Self::Authentication(body),
                 // A permission or credential-state refusal with no code: no
                 // dedicated variant, so the base `Other` keeps the status.

@@ -330,7 +330,7 @@ with nRouter() as client:
 
 | Exception | Code(s) | HTTP |
 |---|---|---|
-| `nRouterRequestError` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 431 |
+| `nRouterRequestError` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
 | `nRouterGuardrailBlockedError` | `guardrail_blocked` | 400 |
 | `nRouterAuthenticationError` | `invalid_api_key`, `byok_credential_rejected` | 401 |
 | `nRouterCreditError` | `insufficient_credits`, `plan_allowance_exhausted`, `plan_required`, `insufficient_promo_credit`, `insufficient_hack_credit`, `byok_plan_required`, `card_required` | 402 |
@@ -339,6 +339,8 @@ with nRouter() as client:
 | `nRouterRateLimitError` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
 | `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
 | `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+
+Streams are typed too. A guardrail that withholds a streamed answer cannot change the `200` status line already sent, so the stream ends with a terminal `event: error` frame instead; iterating a `chat.completions.create(stream=True)` or `responses.create(stream=True)` stream (sync or async) then raises `nRouterGuardrailBlockedError`, with `request_id` read from `x-nr-request-id`. Any other in-band error frame raises the class its code maps to, or `nRouterError` for a code newer than this SDK.
 
 `is_retryable(e)` is true only for `nRouterRateLimitError`, `nRouterServiceError`, and transport/connection failures. Every other case names something permanent, where a retry burns quota and cannot change the answer.
 
@@ -401,7 +403,7 @@ All endpoints route through `https://api.nrouter.ai/v1`:
 
 ## Per-request routing and guardrail overrides
 
-Four options on `client.nr.chat()` reach the gateway's per-request overrides.
+Four options on `client.nrouter.chat()` reach the gateway's per-request overrides.
 All are text wires only (chat completions, completions, messages, responses);
 `optimize` and `cost_band` apply to `nrouter/auto`, which is served on chat
 completions, messages and responses only (legacy completions answers `404`).
@@ -414,9 +416,9 @@ completions, messages and responses only (legacy completions answers `404`).
 | `cost_band` | `nrouter_cost_band` | Cost-mode `nrouter/auto` only: `"low"` (blended list rate under $1 / 1M), `"mid"` (under $7, the default) or `"high"` (every band). Any other value raises `nRouterConfigurationError` locally; sent on a Direct model or under `"quality"` or `"balanced"` returns `400 invalid_request`, and a band with no eligible model is refused with `cost_band_unsatisfiable` before any spend. |
 
 ```python
-result = client.nr.chat(
+result = client.nrouter.chat(
     messages=[{"role": "user", "content": "Summarize this ticket."}],
-    model="claude-sonnet-4-6",
+    model="gpt-5.4-mini",
     fallbacks=["gpt-4o-mini"],
     guardrails=["pii-strict"],
 )

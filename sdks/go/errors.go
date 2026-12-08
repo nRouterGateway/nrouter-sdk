@@ -284,6 +284,7 @@ func classify(code, message string, status int) Kind {
 		"max_output_tokens_too_large",
 		"fallback_not_allowed",
 		"guardrail_not_found",
+		"guardrail_misconfigured",
 		"image_input_unsupported",
 		"pot_route_feature_unsupported",
 		"cost_band_unsatisfiable",
@@ -333,7 +334,7 @@ func classify(code, message string, status int) Kind {
 			return KindGuardrailBlocked
 		}
 		return KindRequest
-	case 405, 413, 414, 415, 431:
+	case 405, 413, 414, 415, 422, 431:
 		return KindRequest
 	case 401:
 		return KindAuthentication

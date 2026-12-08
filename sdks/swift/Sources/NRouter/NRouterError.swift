@@ -62,6 +62,7 @@ public enum NRouterError: Error, Equatable {
              "max_output_tokens_too_large",
              "fallback_not_allowed",
              "guardrail_not_found",
+             "guardrail_misconfigured",
              "image_input_unsupported",
              "pot_route_feature_unsupported",
              "cost_band_unsatisfiable",
@@ -101,7 +102,7 @@ public enum NRouterError: Error, Equatable {
                 return (body.guardrails == "blocked" || body.type == "guardrail_blocked" || body.message.lowercased().contains("guardrail"))
                     ? .guardrailBlocked(body)
                     : .request(body)
-            case 405, 413, 414, 415, 431: return .request(body)
+            case 405, 413, 414, 415, 422, 431: return .request(body)
             case 401: return .authentication(body)
             // A permission or credential-state refusal with no code: `.other` keeps the status.
             case 403, 409: return .other(body)

@@ -977,6 +977,47 @@ class NRouterHttpClientTest {
     }
 
     @Test
+    void guardrailMisconfigured422IsANonRetryableRequestSentOnce() throws IOException {
+        for (String code : new String[] {"guardrail_misconfigured"}) {
+            List<String> bodies = new CopyOnWriteArrayList<>();
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/v1/chat/completions", exchange -> {
+                bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                byte[] out = ("{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"" + code
+                        + "\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}")
+                        .getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(422, out.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(out);
+                }
+            });
+            server.start();
+            try {
+                String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+                NRouterHttpClient client = NRouter.httpClient("sk-nrouter-test", base);
+                NRouterException error = assertThrows(NRouterException.class, () -> client.chatCompletions(Map.of(
+                        "model", "nrouter/auto",
+                        "messages", List.of(Map.of("role", "user", "content", "hi")))));
+                assertEquals(1, bodies.size(), "a guardrail_misconfigured refusal is never retried");
+                assertEquals(code, error.code());
+                assertEquals(422, error.status());
+                assertFalse(error.isRetryable());
+                assertEquals(NRouterException.Kind.REQUEST, error.kind(), code);
+            } finally {
+                server.stop(0);
+            }
+        }
+    }
+
+    @Test
+    void codeless422MapsToRequestKind() {
+        NRouterException error = NRouterException.gateway("x", null, null, null, 422, null, null);
+        assertEquals(NRouterException.Kind.REQUEST, error.kind());
+        assertFalse(error.isRetryable());
+    }
+
+    @Test
     void nrouterAutoForwardsOptionsReadsRoutingHeadersAndSurfacesCostBandRefusal() throws IOException {
         List<String> bodies = new CopyOnWriteArrayList<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

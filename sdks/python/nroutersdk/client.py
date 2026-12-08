@@ -8,7 +8,7 @@ import os
 import re
 import time
 import ipaddress
-from typing import TYPE_CHECKING, Any, Literal, Mapping, Sequence, cast
+from typing import TYPE_CHECKING, Any, AsyncIterator, Iterator, Literal, Mapping, Sequence, cast
 from urllib.parse import quote, urlparse
 
 if TYPE_CHECKING:
@@ -30,9 +30,11 @@ else:
             import httpx as _httpx  # type: ignore[no-redef]
 
     httpx = _httpx
-from openai import APIStatusError
+from openai import APIError, APIStatusError
 from openai import AsyncOpenAI as _AsyncOpenAI
+from openai import AsyncStream as _AsyncStream
 from openai import OpenAI as _OpenAI
+from openai import Stream as _Stream
 
 from nroutersdk._errors import (
     nRouterAuthenticationError,
@@ -410,6 +412,7 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
         "max_output_tokens_too_large": nRouterRequestError,
         "fallback_not_allowed": nRouterRequestError,
         "guardrail_not_found": nRouterRequestError,
+        "guardrail_misconfigured": nRouterRequestError,
         "image_input_unsupported": nRouterRequestError,
         "pot_route_feature_unsupported": nRouterRequestError,
         "cost_band_unsatisfiable": nRouterRequestError,
@@ -559,7 +562,7 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
             meta=meta,
         ) from err
 
-    if status in (405, 408, 413, 414, 415, 431):
+    if status in (405, 408, 413, 414, 415, 422, 431):
         raise nRouterRequestError(
             message,
             request_id=request_id,
@@ -1351,6 +1354,20 @@ class nRouter(_OpenAI):
             return typed
         return super()._make_status_error(err_msg, body=body, response=response)
 
+    def _process_response(self, *args: Any, **kwargs: Any) -> Any:
+        """Type an in-band error frame on every stream this client returns.
+
+        The vendor resources pass their own stream class explicitly, so a
+        client-level default stream class is never consulted for
+        ``chat.completions.create(stream=True)`` or
+        ``responses.create(stream=True)``. Every one of those streams is built
+        here, so wrapping its iterator once covers each inherited stream route.
+        """
+        result = super()._process_response(*args, **kwargs)
+        if isinstance(result, _Stream):
+            result._iterator = _typed_stream(result._iterator, result.response)
+        return result
+
     # -- internal helpers --------------------------------------------------
 
     def _raise_for_status(self, r: httpx.Response) -> None:
@@ -1556,6 +1573,13 @@ class AsyncnRouter(_AsyncOpenAI):
             return typed
         return super()._make_status_error(err_msg, body=body, response=response)
 
+    async def _process_response(self, *args: Any, **kwargs: Any) -> Any:
+        """See `nRouter._process_response`."""
+        result = await super()._process_response(*args, **kwargs)
+        if isinstance(result, _AsyncStream):
+            result._iterator = _typed_async_stream(result._iterator, result.response)
+        return result
+
     def _raise_for_status(self, r: httpx.Response) -> None:
         """See `nRouter._raise_for_status`."""
         if r.is_success:
@@ -1599,6 +1623,49 @@ class AsyncnRouter(_AsyncOpenAI):
     async def providers(self) -> list[str]:
         """List the distinct upstream providers available through this gateway."""
         return cast("list[str]", await self.nrouter_models.providers())
+
+
+def _typed_stream_error(err: APIError, response: httpx.Response) -> nRouterError | None:
+    """Map an error frame raised while iterating a stream to its typed error.
+
+    A guardrail cut arrives inside a 200 as a terminal ``event: error`` frame;
+    the vendor stream raises a bare ``openai.APIError`` carrying the frame's
+    ``error`` object as ``body``. The frame goes through ``parse_stream_frame``,
+    the one stream-frame mapping, so a buffered refusal and a streamed one land
+    on the same class. Connection and timeout errors carry no body and are
+    returned unchanged.
+    """
+    if isinstance(err, APIStatusError) or not isinstance(err.body, Mapping):
+        return None
+    meta = nRouterResponseMeta.from_headers(response.headers)
+    try:
+        parse_stream_frame("error", json.dumps({"error": dict(err.body)}), meta)
+    except nRouterError as typed:
+        return typed
+    return None
+
+
+def _typed_stream(iterator: Iterator[Any], response: httpx.Response) -> Iterator[Any]:
+    try:
+        yield from iterator
+    except APIError as err:
+        typed = _typed_stream_error(err, response)
+        if typed is None:
+            raise
+        raise typed from err
+
+
+async def _typed_async_stream(
+    iterator: AsyncIterator[Any], response: httpx.Response
+) -> AsyncIterator[Any]:
+    try:
+        async for item in iterator:
+            yield item
+    except APIError as err:
+        typed = _typed_stream_error(err, response)
+        if typed is None:
+            raise
+        raise typed from err
 
 
 def parse_sse(raw: str) -> list[dict[str, str]]:
@@ -1690,11 +1757,16 @@ def parse_stream_frame(
         if not code and guardrails == "blocked":
             code = "guardrail_blocked"
 
+        # A named code wins: `guardrail_not_found` and `guardrail_misconfigured`
+        # messages mention a guardrail, and neither is a content refusal. The
+        # header and message arms apply only to a frame that names no code.
         if (
             code == "guardrail_blocked"
             or error_type == "guardrail_blocked"
-            or guardrails == "blocked"
-            or "guardrail" in str(message).lower()
+            or (
+                not explicit_code
+                and (guardrails == "blocked" or "guardrail" in str(message).lower())
+            )
         ):
             raise nRouterGuardrailBlockedError(
                 str(message),
@@ -1764,6 +1836,7 @@ def parse_stream_frame(
             "max_output_tokens_too_large",
             "fallback_not_allowed",
             "guardrail_not_found",
+            "guardrail_misconfigured",
             "image_input_unsupported",
             "pot_route_feature_unsupported",
             "cost_band_unsatisfiable",

@@ -70,6 +70,11 @@ sealed class NRouterError implements Exception {
         return (body.guardrails == 'blocked' || body.type == 'guardrail_blocked')
             ? NRouterGuardrailBlockedError(body)
             : NRouterRequestError(body);
+      case 'guardrail_misconfigured':
+        // A tenant guardrail rule that applies to the request cannot be
+        // enforced (422): permanent until the rule is fixed, never retryable,
+        // and never a content refusal.
+        return NRouterRequestError(body);
       case 'guardrail_blocked':
         return NRouterGuardrailBlockedError(body);
       case 'invalid_api_key':
@@ -115,6 +120,7 @@ sealed class NRouterError implements Exception {
           case 413:
           case 414:
           case 415:
+          case 422:
           case 431:
             return NRouterRequestError(body);
           case 401:

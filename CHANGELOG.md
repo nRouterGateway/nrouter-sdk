@@ -11,6 +11,12 @@ to correct a release, only appended to.
 
 ## [Unreleased]
 
+- New error code `guardrail_misconfigured` (HTTP 422, request error class in every SDK, never retried): a blocking or redacting guardrail rule that applies to the request is misconfigured, so the request is refused before any provider call rather than sent uninspected. The message names the rule by its id. A codeless 422 also classifies as a request error in every SDK.
+- Python: a stream ended by an in-band `event: error` frame now raises the typed error on `chat.completions.create(stream=True)` and `responses.create(stream=True)`, sync and async — `nRouterGuardrailBlockedError` for a guardrail cut, with `request_id` from `x-nr-request-id` — instead of a bare `openai.APIError`. An explicit error code in a stream frame now wins over a message that merely mentions a guardrail.
+- Python: the README's per-request options example calls `client.nrouter.chat()` (the attribute the client has) on a chat-completions model; a test now resolves every client call in the README's code blocks.
+- Java: `NRouter.buildExtraBody` accepts per-request guardrails and sends them as `nrouter_guardrails` (up to 8 distinct, non-blank ids or names; refused locally otherwise). It previously threw for any guardrail list.
+- Android: `formatUserMessage` names `guardrail_not_found` and `guardrail_misconfigured` instead of suggesting a retry.
+
 ## [3.1.5] - pending registry upload
 
 - Coordinated release 3.1.5 across all ten SDKs.

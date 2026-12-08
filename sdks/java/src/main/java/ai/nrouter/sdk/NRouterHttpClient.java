@@ -50,7 +50,7 @@ public final class NRouterHttpClient {
             "model_not_found", "rate_limit_exceeded", "tpm_limit_exceeded",
             "credit_check_failed", "service_unavailable", "rate_limit_unavailable", "plan_allowance_exhausted", "plan_required",
             "input_too_large", "max_output_tokens_too_large", "fallback_not_allowed", "guardrail_not_found",
-            "image_input_unsupported", "pot_route_feature_unsupported", "cost_band_unsatisfiable",
+            "guardrail_misconfigured", "image_input_unsupported", "pot_route_feature_unsupported", "cost_band_unsatisfiable",
             "insufficient_promo_credit", "insufficient_hack_credit", "pot_spend_limit_exceeded",
             "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
             "byok_plan_required", "card_required", "byok_fair_use_exceeded", "byok_credential_rejected", "byok_credential_unavailable",

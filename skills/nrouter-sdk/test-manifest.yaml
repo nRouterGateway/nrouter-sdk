@@ -1,0 +1,115 @@
+skill: nrouter-sdk
+version: 1
+assertions:
+  - id: SDK_STREAM_GUARDRAIL_TYPED_01
+    requirements: [SDK-10, SDK-12]
+    description: >-
+      A stream cut by an output guardrail arrives inside a 200 as a terminal
+      `event: error` frame. Iterating the Python SDK's inherited
+      `chat.completions.create(stream=True)` stream, sync and async, raises
+      nRouterGuardrailBlockedError with request_id read from x-nr-request-id,
+      never a bare openai.APIError. The vendor resources pass their own stream
+      class, so the seam is the client's `_process_response`, which wraps every
+      returned stream's iterator; removing that wrapping turns the tests red.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      code: sdks/python/nroutersdk/client.py
+      test: sdks/python/tests/test_error_wiring.py
+  - id: SDK_STREAM_GUARDRAIL_TYPED_02
+    requirements: [SDK-10, SDK-12]
+    description: >-
+      The same terminal guardrail frame on `responses.create(stream=True)`,
+      sync and async, raises nRouterGuardrailBlockedError; an in-band frame
+      with a code newer than the SDK raises the base nRouterError carrying
+      that code.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      code: sdks/python/nroutersdk/client.py
+      test: sdks/python/tests/test_error_wiring.py
+  - id: SDK_README_ATTRS_01
+    requirements: [SDK-18]
+    description: >-
+      Every `client.<attr>...(` call in the Python README's python code blocks,
+      at any depth, resolves on a constructed nRouter client; the README names
+      `client.nrouter.chat`, never an attribute the client does not have.
+    severity: medium
+    tier: contract
+    invariant: true
+    links:
+      code: sdks/python/README.md
+      test: sdks/python/tests/test_client_surface.py
+  - id: SDK_JAVA_REQUEST_GUARDRAILS_01
+    requirements: [SDK-10]
+    description: >-
+      Java `NRouter.buildExtraBody` maps guardrailIds onto
+      `nrouter_guardrails` (trimmed, order kept) and refuses a blank entry, a
+      repeated entry, or more than 8 entries locally with
+      IllegalArgumentException, matching the gateway's per-request limit.
+    severity: medium
+    tier: unit
+    invariant: true
+    links:
+      code: sdks/java/src/main/java/ai/nrouter/sdk/NRouter.java
+      test: sdks/java/src/test/java/ai/nrouter/sdk/NRouterTest.java
+  - id: SDK_ANDROID_GUARDRAIL_NOT_FOUND_MSG_01
+    requirements: [SDK-10]
+    description: >-
+      Android `formatUserMessage` names an unknown per-request guardrail for a
+      `guardrail_not_found` request error instead of suggesting a retry; other
+      request errors keep the generic text.
+    severity: low
+    tier: unit
+    invariant: false
+    links:
+      code: sdks/android/src/main/kotlin/ai/nrouter/sdk/android/NRouterAndroid.kt
+      test: sdks/android/src/test/kotlin/ai/nrouter/sdk/android/NRouterAndroidTest.kt
+  - id: SDK_GUARDRAIL_MISCONFIGURED_SPEC_01
+    requirements: [SDK-1, SDK-10]
+    description: >-
+      The spec names `guardrail_misconfigured` at HTTP 422 with class
+      nRouterRequestError, described as not retryable and naming the rule by
+      id; the cross-SDK conformance gate fails any SDK that does not map the
+      code or dispatch a codeless 422.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      code: spec/nrouter-sdk-spec.json
+      test: tests/test_sdk_contract.py
+  - id: SDK_GUARDRAIL_MISCONFIGURED_MAP_01
+    requirements: [SDK-10, SDK-14]
+    description: >-
+      Every SDK classifies `guardrail_misconfigured` (and a codeless 422) as
+      its request-error class, never retryable; Go and Java send the refused
+      request exactly once. Per-SDK tests - python test_errors.py
+      (test_guardrail_misconfigured_is_a_non_retryable_request_error,
+      test_codeless_422_is_a_request_error,
+      test_guardrail_misconfigured_stream_frame_raises_request_error), js
+      errors.test.ts, go client_test.go
+      (TestGuardrailMisconfigured422IsNotRetried, TestCodeless422IsARequestError),
+      java NRouterHttpClientTest (guardrailMisconfigured422IsANonRetryableRequestSentOnce,
+      codeless422MapsToRequestKind), kotlin ContractTest, swift ContractTests,
+      dart contract_test.dart, rust tests/contract.rs, r test-contract.R.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      code: sdks/python/nroutersdk/client.py
+      test: sdks/python/tests/test_errors.py
+  - id: SDK_GUARDRAIL_MISCONFIGURED_ANDROID_MSG_01
+    requirements: [SDK-10]
+    description: >-
+      Android `formatUserMessage` reads the stable code, so a
+      `guardrail_misconfigured` refusal tells the user an administrator must
+      fix a guardrail rule, never "try again", even when the core SDK predates
+      the code.
+    severity: low
+    tier: unit
+    invariant: false
+    links:
+      code: sdks/android/src/main/kotlin/ai/nrouter/sdk/android/NRouterAndroid.kt
+      test: sdks/android/src/test/kotlin/ai/nrouter/sdk/android/NRouterAndroidTest.kt

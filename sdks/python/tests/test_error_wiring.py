@@ -504,3 +504,196 @@ def test_nrouter_auto_image_input_unsupported_and_byok_credential_unavailable_wi
     assert byok_caught.value.status_code == 409
     assert byok_caught.value.request_id == "req-byok-409"
     assert is_retryable(byok_caught.value) is False
+
+
+def test_stream_guardrail_cut_raises_typed_error_chat_sync():
+    payload = (
+        'data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"m",'
+        '"choices":[{"index":0,"delta":{"content":"hel"},"finish_reason":null}]}\n\n'
+        'event: error\ndata: {"error":{"code":"guardrail_blocked",'
+        '"message":"response withheld by a guardrail","type":"guardrail_blocked"}}\n\n'
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req_stream_cut_1",
+                "x-nr-guardrails": "pass",
+            },
+            content=payload.encode("utf-8"),
+        )
+
+    with nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    ) as c:
+        stream = c.chat.completions.create(
+            model="m", messages=[{"role": "user", "content": "hi"}], stream=True
+        )
+        iterator = iter(stream)
+        assert next(iterator).choices[0].delta.content == "hel"
+        with pytest.raises(nRouterGuardrailBlockedError) as caught:
+            for _chunk in iterator:
+                pass
+        assert caught.value.request_id == "req_stream_cut_1"
+
+
+def test_stream_guardrail_cut_raises_typed_error_chat_async():
+    import asyncio
+
+    payload = (
+        'data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"m",'
+        '"choices":[{"index":0,"delta":{"content":"hel"},"finish_reason":null}]}\n\n'
+        'event: error\ndata: {"error":{"code":"guardrail_blocked",'
+        '"message":"response withheld by a guardrail","type":"guardrail_blocked"}}\n\n'
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req_stream_cut_1",
+                "x-nr-guardrails": "pass",
+            },
+            content=payload.encode("utf-8"),
+        )
+
+    async def run():
+        async with AsyncnRouter(
+            api_key=KEY,
+            base_url="https://api.nrouter.ai/v1",
+            max_retries=0,
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        ) as c:
+            stream = await c.chat.completions.create(
+                model="m", messages=[{"role": "user", "content": "hi"}], stream=True
+            )
+            iterator = stream.__aiter__()
+            assert (await iterator.__anext__()).choices[0].delta.content == "hel"
+            with pytest.raises(nRouterGuardrailBlockedError) as caught:
+                async for _chunk in iterator:
+                    pass
+            assert caught.value.request_id == "req_stream_cut_1"
+
+    asyncio.run(run())
+
+
+def test_stream_guardrail_cut_raises_typed_error_responses_sync():
+    payload = (
+        'event: response.output_text.delta\ndata: {"type":"response.output_text.delta",'
+        '"item_id":"i1","output_index":0,"content_index":0,"delta":"hel",'
+        '"sequence_number":1,"logprobs":[]}\n\n'
+        'event: error\ndata: {"error":{"code":"guardrail_blocked",'
+        '"message":"response withheld by a guardrail","type":"guardrail_blocked"}}\n\n'
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req_stream_cut_1",
+                "x-nr-guardrails": "pass",
+            },
+            content=payload.encode("utf-8"),
+        )
+
+    with nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    ) as c:
+        stream = c.responses.create(model="m", input="hi", stream=True)
+        iterator = iter(stream)
+        first = next(iterator)
+        assert first.type == "response.output_text.delta"
+        assert first.delta == "hel"
+        with pytest.raises(nRouterGuardrailBlockedError) as caught:
+            for _chunk in iterator:
+                pass
+        assert caught.value.request_id == "req_stream_cut_1"
+
+
+def test_stream_guardrail_cut_raises_typed_error_responses_async():
+    import asyncio
+
+    payload = (
+        'event: response.output_text.delta\ndata: {"type":"response.output_text.delta",'
+        '"item_id":"i1","output_index":0,"content_index":0,"delta":"hel",'
+        '"sequence_number":1,"logprobs":[]}\n\n'
+        'event: error\ndata: {"error":{"code":"guardrail_blocked",'
+        '"message":"response withheld by a guardrail","type":"guardrail_blocked"}}\n\n'
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req_stream_cut_1",
+                "x-nr-guardrails": "pass",
+            },
+            content=payload.encode("utf-8"),
+        )
+
+    async def run():
+        async with AsyncnRouter(
+            api_key=KEY,
+            base_url="https://api.nrouter.ai/v1",
+            max_retries=0,
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        ) as c:
+            stream = await c.responses.create(model="m", input="hi", stream=True)
+            iterator = stream.__aiter__()
+            first = await iterator.__anext__()
+            assert first.type == "response.output_text.delta"
+            assert first.delta == "hel"
+            with pytest.raises(nRouterGuardrailBlockedError) as caught:
+                async for _chunk in iterator:
+                    pass
+            assert caught.value.request_id == "req_stream_cut_1"
+
+    asyncio.run(run())
+
+
+def test_stream_unknown_error_frame_is_typed_base_error():
+    payload = (
+        'data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"m",'
+        '"choices":[{"index":0,"delta":{"content":"hel"},"finish_reason":null}]}\n\n'
+        'event: error\ndata: {"error":{"code":"some_future_code",'
+        '"message":"stream interrupted","type":"gateway_error"}}\n\n'
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req_stream_cut_1",
+                "x-nr-guardrails": "pass",
+            },
+            content=payload.encode("utf-8"),
+        )
+
+    with nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    ) as c:
+        stream = c.chat.completions.create(
+            model="m", messages=[{"role": "user", "content": "hi"}], stream=True
+        )
+        iterator = iter(stream)
+        assert next(iterator).choices[0].delta.content == "hel"
+        with pytest.raises(nRouterError) as caught:
+            for _chunk in iterator:
+                pass
+        assert caught.value.code == "some_future_code"
+        assert not isinstance(caught.value, nRouterGuardrailBlockedError)

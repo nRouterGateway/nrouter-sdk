@@ -182,15 +182,25 @@ public object NRouterAndroid {
      * Never exposes API keys, tokens, or internal tracebacks.
      */
     @JvmStatic
-    public fun formatUserMessage(error: NRouterError): String = when (error) {
-        is NRouterError.Authentication -> "Authentication failed. Please verify your API key."
-        is NRouterError.RateLimit -> "Rate limit reached. Please wait and try again."
-        is NRouterError.Credit, is NRouterError.BudgetExceeded -> "Credit balance or budget limit reached."
-        is NRouterError.GuardrailBlocked -> "Request blocked by safety guardrails."
-        is NRouterError.Service -> "Service temporarily unavailable. Please retry shortly."
-        is NRouterError.Transport -> "Network connection error. Please check your connection."
-        is NRouterError.NotFound -> "Requested resource or model was not found."
-        else -> "Request failed. Please try again."
+    public fun formatUserMessage(error: NRouterError): String = when (error.body?.code) {
+        // Both arrive as a request-class error that also covers every other
+        // request-shape refusal, so the stable code decides the text: retrying
+        // an unknown or misconfigured guardrail cannot succeed. Reading the
+        // code rather than the class also holds when the core SDK predates it.
+        "guardrail_not_found" ->
+            "A requested guardrail was not found in your organization. Check the guardrail names you sent."
+        "guardrail_misconfigured" ->
+            "A guardrail rule in your organization is misconfigured. An administrator must fix it in Guardrails settings."
+        else -> when (error) {
+            is NRouterError.Authentication -> "Authentication failed. Please verify your API key."
+            is NRouterError.RateLimit -> "Rate limit reached. Please wait and try again."
+            is NRouterError.Credit, is NRouterError.BudgetExceeded -> "Credit balance or budget limit reached."
+            is NRouterError.GuardrailBlocked -> "Request blocked by safety guardrails."
+            is NRouterError.Service -> "Service temporarily unavailable. Please retry shortly."
+            is NRouterError.Transport -> "Network connection error. Please check your connection."
+            is NRouterError.NotFound -> "Requested resource or model was not found."
+            else -> "Request failed. Please try again."
+        }
     }
 
     /**

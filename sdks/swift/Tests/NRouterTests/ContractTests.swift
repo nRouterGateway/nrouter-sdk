@@ -118,6 +118,26 @@ final class ContractTests: XCTestCase {
         }
     }
 
+    func testGuardrailMisconfigured422IsANonRetryableRequestError() {
+        let error = NRouterError.fromCode(
+            NRouterErrorBody(
+                message: "guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard",
+                code: "guardrail_misconfigured",
+                status: 422
+            )
+        )
+        XCTAssertEqual(caseName(error), "request")
+        XCTAssertEqual(error.body?.code, "guardrail_misconfigured")
+        XCTAssertEqual(error.body?.status, 422)
+        XCTAssertFalse(error.isRetryable)
+    }
+
+    func testCodeless422IsARequestError() {
+        let error = NRouterError.fromCode(NRouterErrorBody(message: "x", status: 422))
+        XCTAssertEqual(caseName(error), "request")
+        XCTAssertFalse(error.isRetryable)
+    }
+
     func testAFourZeroTwoCardRequiredIsACreditError() {
         let error = NRouterError.fromCode(
             NRouterErrorBody(

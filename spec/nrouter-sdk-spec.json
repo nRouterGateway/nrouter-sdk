@@ -473,6 +473,11 @@
       "class": "nRouterRequestError",
       "description": "A guardrail id or name in the request's nrouter_guardrails list is not owned by this organization. Refused rather than ignored: a silently dropped guardrail is a request the caller believes was inspected and was not. Nothing was reserved and nothing was spent."
     },
+    "guardrail_misconfigured": {
+      "http": 422,
+      "class": "nRouterRequestError",
+      "description": "A blocking or redacting guardrail rule that applies to this request is misconfigured in the organization's guardrail settings, so it cannot be enforced. The request is refused before any provider egress rather than sent uninspected; nothing was reserved and nothing was spent, and x-nr-guardrails is `unavailable`. The message names the rule by its id and points to the Guardrails page in the dashboard, where an organization admin fixes or disables it. Not retryable: the identical request is refused the same way until the rule is fixed. Requests whose guardrails do not include that rule are unaffected."
+    },
     "image_input_unsupported": {
       "http": 400,
       "class": "nRouterRequestError",

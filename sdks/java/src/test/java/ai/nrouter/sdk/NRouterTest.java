@@ -60,12 +60,45 @@ class NRouterTest {
     }
 
     @Test
-    void guardrailIdsAreRefusedAndCacheFalseIsMapped() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> NRouter.buildExtraBody(null, null, Arrays.asList("gr_1"), null));
+    void guardrailIdsMapToNrouterGuardrailsAndCacheFalseIsMapped() {
+        assertEquals(
+                List.of("gr_1", "pii-redact"),
+                NRouter.buildExtraBody(null, null, Arrays.asList("gr_1", "pii-redact"), null)
+                        .get("nrouter_guardrails"));
         assertEquals(Collections.emptyMap(), NRouter.buildExtraBody(null, null, null, true));
         assertEquals(Map.of("nrouter_cache", false), NRouter.buildExtraBody(null, null, null, false));
+    }
+
+    @Test
+    void buildExtraBodyRefusesMoreThanEightGuardrails() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> NRouter.buildExtraBody(
+                        null, null, List.of("a", "b", "c", "d", "e", "f", "g", "h", "i"), null));
+        assertDoesNotThrow(
+                () -> NRouter.buildExtraBody(
+                        null, null, List.of("a", "b", "c", "d", "e", "f", "g", "h"), null));
+    }
+
+    @Test
+    void buildExtraBodyRefusesDuplicateGuardrails() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> NRouter.buildExtraBody(null, null, Arrays.asList("a", "a"), null));
+    }
+
+    @Test
+    void buildExtraBodyRefusesBlankGuardrail() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> NRouter.buildExtraBody(null, null, Arrays.asList("a", "  "), null));
+    }
+
+    @Test
+    void buildExtraBodyTrimsGuardrailNames() {
+        assertEquals(
+                List.of("a"),
+                NRouter.buildExtraBody(null, null, Arrays.asList(" a "), null).get("nrouter_guardrails"));
     }
 
     @Test

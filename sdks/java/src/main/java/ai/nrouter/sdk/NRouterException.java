@@ -75,6 +75,7 @@ public final class NRouterException extends RuntimeException {
                 case "max_output_tokens_too_large":
                 case "fallback_not_allowed":
                 case "guardrail_not_found":
+                case "guardrail_misconfigured":
                 case "image_input_unsupported":
                 case "pot_route_feature_unsupported":
                 case "cost_band_unsatisfiable":
@@ -127,6 +128,7 @@ public final class NRouterException extends RuntimeException {
             case 413:
             case 414:
             case 415:
+            case 422:
             case 431:
                 return Kind.REQUEST;
             case 401: return Kind.AUTHENTICATION;

@@ -107,6 +107,23 @@ test_that("each gateway code maps to its condition class", {
   }
 })
 
+test_that("guardrail_misconfigured 422 is a non-retryable request error", {
+  cond <- nrouter_condition(
+    "guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard",
+    code = "guardrail_misconfigured", status = 422
+  )
+  expect_true("nrouter_request_error" %in% class(cond))
+  expect_equal(cond$code, "guardrail_misconfigured")
+  expect_equal(cond$status, 422)
+  expect_false(nrouter_is_retryable(cond))
+})
+
+test_that("a codeless 422 is a request error", {
+  cond <- nrouter_condition("x", status = 422)
+  expect_true("nrouter_request_error" %in% class(cond))
+  expect_false(nrouter_is_retryable(cond))
+})
+
 test_that("a 402 card_required is a credit error", {
   cond <- nrouter_condition(
     "add a card to this organization's billing to use the API",

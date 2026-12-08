@@ -122,6 +122,28 @@ void main() {
       expect(build('card_required'), isA<NRouterCreditError>());
     });
 
+    test('guardrail_misconfigured 422 is a non-retryable request error', () {
+      final error = NRouterError.fromCode(
+        const NRouterErrorBody(
+          message: 'guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard',
+          code: 'guardrail_misconfigured',
+          status: 422,
+        ),
+      );
+      expect(error, isA<NRouterRequestError>());
+      expect(error.body?.code, 'guardrail_misconfigured');
+      expect(error.body?.status, 422);
+      expect(error.isRetryable, isFalse);
+    });
+
+    test('a codeless 422 is a request error', () {
+      final error = NRouterError.fromCode(
+        const NRouterErrorBody(message: 'x', status: 422),
+      );
+      expect(error, isA<NRouterRequestError>());
+      expect(error.isRetryable, isFalse);
+    });
+
     test('a 402 card_required is a credit error', () {
       final error = NRouterError.fromCode(
         NRouterErrorBody(

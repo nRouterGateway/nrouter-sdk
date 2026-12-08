@@ -270,6 +270,7 @@ class SpecContractTests(unittest.TestCase):
         "max_output_tokens_too_large",
         "fallback_not_allowed",
         "guardrail_not_found",
+        "guardrail_misconfigured",
         "image_input_unsupported",
         "cost_band_unsatisfiable",
     }
@@ -340,9 +341,19 @@ class SpecContractTests(unittest.TestCase):
                 ["class", "description", "http"],
                 f"{code} does not use the shape the other errors entries use",
             )
-            self.assertEqual(entry["http"], 400, f"{code} is a pre-egress refusal")
+            expected_http = 422 if code == "guardrail_misconfigured" else 400
+            self.assertEqual(entry["http"], expected_http, f"{code} is a pre-egress refusal")
             self.assertEqual(entry["class"], "nRouterRequestError")
             self.assertTrue(entry["description"].strip(), f"{code} has no description")
+
+    def test_spec_names_guardrail_misconfigured_as_non_retryable_422(self) -> None:
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        self.assertIn("guardrail_misconfigured", spec["errors"])
+        entry = spec["errors"]["guardrail_misconfigured"]
+        self.assertEqual(entry["http"], 422)
+        self.assertEqual(entry["class"], "nRouterRequestError")
+        self.assertIn("not retryable", entry["description"].lower())
+        self.assertIn("rule", entry["description"].lower())
 
     def test_spec_publishes_rate_limit_unavailable_and_pot_fallback_fallbacks_ineligible(
         self,
