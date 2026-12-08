@@ -401,6 +401,32 @@ final class ContractTests: XCTestCase {
         }
     }
 
+    // covers: spec errors.guardrail_misconfigured — a type-only stream error frame
+    // keeps the code and types as a non-retryable request error.
+    func testStreamTypeOnlyGuardrailMisconfiguredFrameIsARequestError() async throws {
+        StubProtocol.response = (
+            200,
+            ["content-type": "text/event-stream", "x-nr-request-id": "req_stream_misconfigured"],
+            Data(
+                "event: error\ndata: {\"error\":{\"type\":\"guardrail_misconfigured\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}\n\n".utf8
+            )
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = try NRouter(apiKey: "sk-nrouter-test", session: URLSession(configuration: config))
+        let response = try await client.chatCompletionsStream(["model": "nrouter/auto"])
+
+        do {
+            for try await _ in response.chunks {}
+            XCTFail("an in-band guardrail_misconfigured error must not end as a clean stream")
+        } catch let error as NRouterError {
+            XCTAssertEqual(caseName(error), "request")
+            XCTAssertEqual(error.body?.code, "guardrail_misconfigured")
+            XCTAssertEqual(error.body?.requestID, "req_stream_misconfigured")
+            XCTAssertFalse(error.isRetryable)
+        }
+    }
+
     func testStreamHandlesKeepaliveCrBoundariesAndTrailingEvent() async throws {
         StubProtocol.response = (
             200,

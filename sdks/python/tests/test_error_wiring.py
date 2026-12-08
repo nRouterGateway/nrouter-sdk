@@ -697,3 +697,81 @@ def test_stream_unknown_error_frame_is_typed_base_error():
                 pass
         assert caught.value.code == "some_future_code"
         assert not isinstance(caught.value, nRouterGuardrailBlockedError)
+
+
+def test_stream_guardrail_misconfigured_frame_is_a_request_error_not_a_block():
+    """A mid-stream guardrail_misconfigured frame names a guardrail in its
+    message, yet its explicit code wins: a non-retryable request error, never a
+    guardrail block (spec errors.guardrail_misconfigured)."""
+    from nroutersdk import is_retryable
+    from nroutersdk._errors import nRouterRequestError
+
+    payload = (
+        'data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"m",'
+        '"choices":[{"index":0,"delta":{"content":"hel"},"finish_reason":null}]}\n\n'
+        'event: error\ndata: {"error":{"code":"guardrail_misconfigured",'
+        '"message":"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; '
+        'fix it in the dashboard","type":"invalid_request_error"}}\n\n'
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req_stream_misconfigured",
+                "x-nr-guardrails": "unavailable",
+            },
+            content=payload.encode("utf-8"),
+        )
+
+    with nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    ) as c:
+        stream = c.chat.completions.create(
+            model="m", messages=[{"role": "user", "content": "hi"}], stream=True
+        )
+        iterator = iter(stream)
+        assert next(iterator).choices[0].delta.content == "hel"
+        with pytest.raises(nRouterRequestError) as caught:
+            for _chunk in iterator:
+                pass
+        assert type(caught.value) is nRouterRequestError
+        assert caught.value.code == "guardrail_misconfigured"
+        assert caught.value.request_id == "req_stream_misconfigured"
+        assert is_retryable(caught.value) is False
+
+
+def test_typed_stream_error_leaves_bodyless_and_status_errors_unchanged():
+    """`_typed_stream_error` maps only a frame-carrying APIError; a connection
+    error (no body) and an APIStatusError are left for the caller to re-raise."""
+    from openai import APIError, APIStatusError
+
+    from nroutersdk.client import _typed_stream_error
+
+    request = httpx.Request("POST", "https://api.nrouter.ai/v1/chat/completions")
+    response = httpx.Response(
+        200, headers={"x-nr-request-id": "req_passthrough"}, request=request
+    )
+
+    bodyless = APIError("connection dropped", request, body=None)
+    assert _typed_stream_error(bodyless, response) is None
+
+    status_err = APIStatusError(
+        "bad gateway",
+        response=httpx.Response(502, request=request),
+        body={"code": "guardrail_blocked", "message": "x"},
+    )
+    assert _typed_stream_error(status_err, response) is None
+
+    framed = APIError(
+        "frame",
+        request,
+        body={"code": "guardrail_blocked", "message": "withheld", "type": "guardrail_blocked"},
+    )
+    typed = _typed_stream_error(framed, response)
+    assert isinstance(typed, nRouterGuardrailBlockedError)
+    assert typed.request_id == "req_passthrough"

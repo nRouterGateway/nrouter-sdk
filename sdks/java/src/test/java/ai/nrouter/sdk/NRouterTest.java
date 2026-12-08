@@ -248,5 +248,23 @@ class NRouterTest {
             client.inspectSseEvent(List.of("event: error", "data: guardrail blocked response"), 200, meta);
         });
     }
+
+    // covers: spec errors.guardrail_misconfigured — a stream error frame naming the
+    // code only in `type` keeps it and types as a non-retryable request error.
+    @Test
+    void sseErrorFrameWithTypeOnlyGuardrailMisconfiguredIsARequestError() {
+        NRouterHttpClient client = new NRouterHttpClient("sk-nrouter-test", "https://api.nrouter.ai/v1");
+        HttpHeaders headers = HttpHeaders.of(Map.of("x-nr-request-id", List.of("req_sse_misconfigured")), (a, b) -> true);
+        NRouterResponseMeta meta = NRouterResponseMeta.fromHeaders(headers);
+        NRouterException error = assertThrows(NRouterException.class, () -> client.inspectSseEvent(
+                List.of(
+                        "event: error",
+                        "data: {\"error\":{\"type\":\"guardrail_misconfigured\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}"),
+                200,
+                meta));
+        assertEquals("guardrail_misconfigured", error.code());
+        assertEquals(NRouterException.Kind.REQUEST, error.kind());
+        assertFalse(error.isRetryable());
+    }
 }
 

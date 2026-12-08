@@ -482,6 +482,29 @@ class ContractTest {
         assertEquals("guardrail_blocked", error.body?.code)
     }
 
+    // covers: spec errors.guardrail_misconfigured — a type-only stream error frame
+    // keeps the code and types as a non-retryable request error.
+    @Test
+    fun `stream type-only guardrail_misconfigured frame is a request error`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("content-type", "text/event-stream")
+                .setHeader("x-nr-request-id", "req_stream_misconfigured")
+                .setBody(
+                    "event: error\n" +
+                        "data: {\"error\":{\"type\":\"guardrail_misconfigured\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}\n\n",
+                ),
+        )
+
+        val error = assertFailsWith<NRouterError.Request> {
+            clientFor(server).chatCompletionsStream(JSONObject()).toList()
+        }
+        assertEquals("req_stream_misconfigured", error.body?.requestId)
+        assertEquals("guardrail_misconfigured", error.body?.code)
+        assertFalse(error.isRetryable)
+    }
+
     @Test
     fun `stream handles keepalive and trailing event without blank line`() = runBlocking {
         server.enqueue(

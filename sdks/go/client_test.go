@@ -186,6 +186,33 @@ func TestStreamTurnsGuardrailErrorEventIntoTypedFailure(t *testing.T) {
 	}
 }
 
+// covers: SDK-12 — a stream error frame that names guardrail_misconfigured only
+// in `type` (no `code`) keeps the code and types as a non-retryable request
+// error, never a guardrail block or a generic failure.
+func TestStreamTypeOnlyGuardrailMisconfiguredFrameIsARequestError(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("x-nr-request-id", "req_misconfigured")
+		_, _ = fmt.Fprint(w, "event: error\ndata: {\"error\":{\"type\":\"guardrail_misconfigured\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}\n\n")
+	})
+
+	stream, err := c.ChatCompletionsStream(context.Background(), map[string]any{"model": "nrouter/auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if stream.Next() {
+		t.Fatal("an error frame must never be yielded as a successful chunk")
+	}
+	var e *Error
+	if !errors.As(stream.Err(), &e) {
+		t.Fatalf("expected *Error, got %T (%v)", stream.Err(), stream.Err())
+	}
+	if e.Kind != KindRequest || e.Code != "guardrail_misconfigured" || e.RequestID != "req_misconfigured" || e.IsRetryable() {
+		t.Fatalf("got kind=%v code=%q request_id=%q retryable=%v; want non-retryable KindRequest guardrail_misconfigured", e.Kind, e.Code, e.RequestID, e.IsRetryable())
+	}
+}
+
 func TestStreamHandlesKeepalivesCrBoundariesAndTrailingEvent(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
