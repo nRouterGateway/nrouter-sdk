@@ -288,6 +288,35 @@ class NRouterAndroidTest {
     }
 
     @Test
+    fun formatUserMessageNamesGuardrailMisconfiguredWithoutRetryAdvice() {
+        val err = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody(
+                "guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard",
+                code = "guardrail_misconfigured",
+                status = 422,
+            ),
+        )
+        val message = NRouterAndroid.formatUserMessage(err)
+        assertFalse(message.contains("try again", ignoreCase = true))
+        assertTrue(message.contains("misconfigured", ignoreCase = true))
+    }
+
+    @Test
+    fun formatUserMessageNamesGuardrailNotFound() {
+        val err = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("guardrail x not found", code = "guardrail_not_found", status = 400),
+        )
+        val message = NRouterAndroid.formatUserMessage(err)
+        assertFalse(message.contains("try again", ignoreCase = true))
+        assertTrue(message.contains("guardrail", ignoreCase = true))
+
+        val requestError = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("Invalid request", code = "invalid_request", status = 400),
+        )
+        assertEquals("Request failed. Please try again.", NRouterAndroid.formatUserMessage(requestError))
+    }
+
+    @Test
     fun `Android client propagates trace context and platform header`() {
         runBlocking {
             val server = MockWebServer().also { it.start() }

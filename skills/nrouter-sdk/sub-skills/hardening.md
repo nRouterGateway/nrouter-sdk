@@ -53,6 +53,15 @@ nothing** — nothing was reserved and nothing was spent, so a retry buys a seco
 `image_input_unsupported` (an image sent to `nrouter/auto` that no automatically routed model accepts).
 `max_output_tokens_too_large` is deliberately not clamped for the caller, because silently changing
 the ceiling changes what the request costs. The generic `invalid_request` covers a malformed shape.
+`guardrail_misconfigured` (422) is permanent too, for every request whose guardrails include the
+broken rule, until an organization admin fixes it: a request-class error in every SDK, never retried,
+and a codeless 422 classifies the same way. Its message names the rule by id, so a mobile UI shows
+"an administrator must fix a guardrail rule", never "try again".
+
+A Python stream inherits the vendor `Stream`, and the vendor resources pass that class explicitly,
+so a client-level default stream class is never consulted. In-band `event: error` frames are typed
+at the client's `_process_response` seam, which wraps every returned stream's iterator; re-assert it
+with the stream-cut tests on any `openai` upgrade.
 
 ⚠️ **`service_unavailable` (503) is the inverse case and the one SDKs get backwards.** When it
 carries `x-nr-guardrails: unavailable` the request was refused **without being judged** — the

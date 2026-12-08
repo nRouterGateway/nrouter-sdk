@@ -963,6 +963,7 @@ bool _knownErrorCode(String code) => const {
       'max_output_tokens_too_large',
       'fallback_not_allowed',
       'guardrail_not_found',
+      'guardrail_misconfigured',
       'image_input_unsupported',
       'cost_band_unsatisfiable',
       'insufficient_promo_credit',

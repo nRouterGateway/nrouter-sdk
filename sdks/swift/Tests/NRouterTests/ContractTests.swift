@@ -118,6 +118,26 @@ final class ContractTests: XCTestCase {
         }
     }
 
+    func testGuardrailMisconfigured422IsANonRetryableRequestError() {
+        let error = NRouterError.fromCode(
+            NRouterErrorBody(
+                message: "guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard",
+                code: "guardrail_misconfigured",
+                status: 422
+            )
+        )
+        XCTAssertEqual(caseName(error), "request")
+        XCTAssertEqual(error.body?.code, "guardrail_misconfigured")
+        XCTAssertEqual(error.body?.status, 422)
+        XCTAssertFalse(error.isRetryable)
+    }
+
+    func testCodeless422IsARequestError() {
+        let error = NRouterError.fromCode(NRouterErrorBody(message: "x", status: 422))
+        XCTAssertEqual(caseName(error), "request")
+        XCTAssertFalse(error.isRetryable)
+    }
+
     func testAFourZeroTwoCardRequiredIsACreditError() {
         let error = NRouterError.fromCode(
             NRouterErrorBody(
@@ -378,6 +398,32 @@ final class ContractTests: XCTestCase {
         } catch let NRouterError.guardrailBlocked(body) {
             XCTAssertEqual(body.code, "guardrail_blocked")
             XCTAssertEqual(body.requestID, "req_blocked")
+        }
+    }
+
+    // covers: spec errors.guardrail_misconfigured — a type-only stream error frame
+    // keeps the code and types as a non-retryable request error.
+    func testStreamTypeOnlyGuardrailMisconfiguredFrameIsARequestError() async throws {
+        StubProtocol.response = (
+            200,
+            ["content-type": "text/event-stream", "x-nr-request-id": "req_stream_misconfigured"],
+            Data(
+                "event: error\ndata: {\"error\":{\"type\":\"guardrail_misconfigured\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}\n\n".utf8
+            )
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = try NRouter(apiKey: "sk-nrouter-test", session: URLSession(configuration: config))
+        let response = try await client.chatCompletionsStream(["model": "nrouter/auto"])
+
+        do {
+            for try await _ in response.chunks {}
+            XCTFail("an in-band guardrail_misconfigured error must not end as a clean stream")
+        } catch let error as NRouterError {
+            XCTAssertEqual(caseName(error), "request")
+            XCTAssertEqual(error.body?.code, "guardrail_misconfigured")
+            XCTAssertEqual(error.body?.requestID, "req_stream_misconfigured")
+            XCTAssertFalse(error.isRetryable)
         }
     }
 

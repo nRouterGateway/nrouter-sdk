@@ -150,4 +150,46 @@ def test_capabilities_and_providers_are_exposed(client):
     assert hasattr(client.nrouter_models, "providers")
 
 
+def test_readme_attributes_resolve():
+    import asyncio
+    import re
+    from pathlib import Path
+
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(
+        encoding="utf-8"
+    )
+    python_blocks = re.findall(
+        r"^```python[ \t]*\r?\n(.*?)^```[ \t]*$",
+        readme,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    chains = [
+        chain
+        for block in python_blocks
+        for chain in re.findall(
+            r"\bclient((?:\.[A-Za-z_][A-Za-z0-9_]*)+)\s*\(", block
+        )
+    ]
+    sync_client = nRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key", base_url="http://localhost"
+    )
+    async_client = AsyncnRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key", base_url="http://localhost"
+    )
+    try:
+        assert len(chains) >= 5, f"Expected at least 5 README calls, found {chains!r}"
+        missing = []
+        for chain in chains:
+            attribute = sync_client
+            try:
+                for name in chain.lstrip(".").split("."):
+                    attribute = getattr(attribute, name)
+            except AttributeError:
+                missing.append(chain)
+        assert not missing, f"Missing README attribute chains: {missing!r}"
+    finally:
+        sync_client.close()
+        asyncio.run(async_client.close())
+
+
 

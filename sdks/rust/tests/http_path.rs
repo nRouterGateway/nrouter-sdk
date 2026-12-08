@@ -177,6 +177,33 @@ async fn chat_stream_cut_after_a_delta_raises_the_typed_guardrail_error() {
     assert!(!err.is_retryable());
 }
 
+// covers: spec errors.guardrail_misconfigured — a type-only stream error frame
+// keeps the code and types as a non-retryable request error.
+#[tokio::test]
+async fn stream_type_only_guardrail_misconfigured_frame_is_a_request_error() {
+    let body = concat!(
+        "event: error\n",
+        "data: {\"error\":{\"type\":\"guardrail_misconfigured\",",
+        "\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}\n\n"
+    );
+    let (base, _rx) = serve_once(200, "text/event-stream", body);
+    let mut stream = client(&base)
+        .chat_completions_stream(&json!({"model": "nrouter/auto", "messages": []}))
+        .await
+        .expect("open stream");
+    let err = stream.next().await.expect_err("must refuse");
+    assert!(matches!(err, NRouterError::Request(_)), "{err:?}");
+    assert_eq!(
+        err.body().and_then(|b| b.code.as_deref()),
+        Some("guardrail_misconfigured")
+    );
+    assert_eq!(
+        err.body().and_then(|b| b.request_id.as_deref()),
+        Some("req_42")
+    );
+    assert!(!err.is_retryable());
+}
+
 #[tokio::test]
 async fn stream_handles_keepalive_cr_boundaries_and_trailing_event() {
     let body = concat!(

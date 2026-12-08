@@ -89,6 +89,28 @@ serves are called exactly as you would call them against OpenAI.
 > `conversations()`, `webhooks()`, `moderations()`, image edits — type-check and
 > 404. `spec/nrouter-sdk-spec.json` is the served list.
 
+### Per-request guardrails
+
+`NRouter.buildExtraBody(promptTemplateId, promptVariables, guardrailIds, cache)`
+maps `guardrailIds` onto `nrouter_guardrails`: up to **8** distinct guardrail
+ids or names your organization owns. They are **ADD-ONLY** — they run in
+addition to the guardrails assigned to the key, team or organization and never
+remove or relax one. A blank or repeated entry, or more than 8, throws
+`IllegalArgumentException` before anything is sent; an id or name your
+organization does not own is refused by the gateway with
+`400 guardrail_not_found`.
+
+```java
+import com.openai.core.JsonValue;
+
+ChatCompletionCreateParams.Builder params = ChatCompletionCreateParams.builder()
+        .model("gpt-5.4-mini")
+        .addUserMessage("Summarize this ticket.");
+NRouter.buildExtraBody(null, null, java.util.List.of("pii-redact"), null)
+        .forEach((field, value) -> params.putAdditionalBodyProperty(field, JsonValue.from(value)));
+ChatCompletion response = client.chat().completions().create(params.build());
+```
+
 ### Native response metadata and typed errors
 
 Use the additive Java 11 client when you need nRouter response headers or
@@ -141,7 +163,7 @@ try {
 
 | Kind | Code(s) | HTTP |
 |---|---|---|
-| `NRouterException.Kind.REQUEST` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 431 |
+| `NRouterException.Kind.REQUEST` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
 | `NRouterException.Kind.GUARDRAIL_BLOCKED` | `guardrail_blocked` | 400 |
 | `NRouterException.Kind.AUTHENTICATION` | `invalid_api_key`, `byok_credential_rejected` | 401 |
 | `NRouterException.Kind.CREDIT` | `insufficient_credits`, `plan_allowance_exhausted`, `plan_required`, `insufficient_promo_credit`, `insufficient_hack_credit`, `byok_plan_required`, `card_required` | 402 |

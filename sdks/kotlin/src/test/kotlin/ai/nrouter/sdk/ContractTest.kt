@@ -141,6 +141,23 @@ class ContractTest {
     }
 
     @Test
+    fun `guardrail_misconfigured 422 is a non retryable request error`() {
+        val msg = "guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard"
+        val error = NRouterError.fromCode(NRouterErrorBody(msg, code = "guardrail_misconfigured", status = 422))
+        assertTrue(error is NRouterError.Request)
+        assertEquals("guardrail_misconfigured", error.body?.code)
+        assertEquals(422, error.body?.status)
+        assertFalse(error.isRetryable)
+    }
+
+    @Test
+    fun `codeless 422 is a request error`() {
+        val error = NRouterError.fromCode(NRouterErrorBody("x", status = 422))
+        assertTrue(error is NRouterError.Request)
+        assertFalse(error.isRetryable)
+    }
+
+    @Test
     fun `each gateway code maps to its type`() {
         val expected = mapOf(
             "invalid_request" to NRouterError.Request::class,
@@ -463,6 +480,29 @@ class ContractTest {
         }
         assertEquals("req_blocked", error.body?.requestId)
         assertEquals("guardrail_blocked", error.body?.code)
+    }
+
+    // covers: spec errors.guardrail_misconfigured — a type-only stream error frame
+    // keeps the code and types as a non-retryable request error.
+    @Test
+    fun `stream type-only guardrail_misconfigured frame is a request error`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("content-type", "text/event-stream")
+                .setHeader("x-nr-request-id", "req_stream_misconfigured")
+                .setBody(
+                    "event: error\n" +
+                        "data: {\"error\":{\"type\":\"guardrail_misconfigured\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}\n\n",
+                ),
+        )
+
+        val error = assertFailsWith<NRouterError.Request> {
+            clientFor(server).chatCompletionsStream(JSONObject()).toList()
+        }
+        assertEquals("req_stream_misconfigured", error.body?.requestId)
+        assertEquals("guardrail_misconfigured", error.body?.code)
+        assertFalse(error.isRetryable)
     }
 
     @Test

@@ -27,6 +27,9 @@ public final class NRouter {
     public static final String PROMPT_TEMPLATE_ID_FIELD = "nrouter_prompt_template_id";
     public static final String PROMPT_VARIABLES_FIELD = "nrouter_prompt_variables";
     public static final String CACHE_FIELD = "nrouter_cache";
+    public static final String GUARDRAILS_FIELD = "nrouter_guardrails";
+    /** The gateway accepts at most this many distinct per-request guardrails. */
+    public static final int MAX_GUARDRAILS = 8;
     public static final java.util.List<String> PROMPT_WIRE_FIELDS =
             Collections.unmodifiableList(Arrays.asList(PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD));
     public static final java.util.List<String> SYSTEM_VARIABLE_NAMES =
@@ -194,12 +197,10 @@ public final class NRouter {
             Map<String, String> promptVariables,
             java.util.List<String> guardrailIds,
             Boolean cache) {
-        if (guardrailIds != null && !guardrailIds.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "guardrailIds is not supported: guardrails are assigned per key, team, or organization "
-                            + "in the nRouter dashboard and already apply automatically to every call.");
-        }
         Map<String, Object> out = new LinkedHashMap<>();
+        if (guardrailIds != null && !guardrailIds.isEmpty()) {
+            out.put(GUARDRAILS_FIELD, guardrailNames(guardrailIds));
+        }
         if (promptTemplateId != null && !promptTemplateId.isBlank()) {
             out.put(PROMPT_TEMPLATE_ID_FIELD, promptTemplateId);
         }
@@ -210,6 +211,34 @@ public final class NRouter {
             out.put(CACHE_FIELD, false);
         }
         return out;
+    }
+
+    /**
+     * Validates per-request guardrails, sent as {@code nrouter_guardrails}. They are ADD-ONLY: they
+     * run in addition to the guardrails assigned to the key, team or organization and never remove
+     * one. A blank entry is refused rather than dropped, because a shorter list than the caller
+     * wrote is a guardrail the request was never inspected by.
+     */
+    private static java.util.List<String> guardrailNames(java.util.List<String> guardrailIds) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (String entry : guardrailIds) {
+            if (entry == null || entry.isBlank()) {
+                throw new IllegalArgumentException(
+                        "guardrailIds contains an empty entry; every entry must be a non-empty guardrail id or name.");
+            }
+            String name = entry.strip();
+            if (names.contains(name)) {
+                throw new IllegalArgumentException(
+                        "guardrailIds names \"" + name + "\" twice; entries must be distinct.");
+            }
+            names.add(name);
+        }
+        if (names.size() > MAX_GUARDRAILS) {
+            throw new IllegalArgumentException(
+                    "guardrailIds carries " + names.size() + " entries; the gateway accepts at most "
+                            + MAX_GUARDRAILS + " distinct guardrail ids or names.");
+        }
+        return Collections.unmodifiableList(names);
     }
 
     public static void vetExtra(Map<String, ?> extra) {

@@ -43,16 +43,18 @@ const SPEC = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8')) as {
 // Case 3 — the nine spec codes, asserted against the spec file.
 // ---------------------------------------------------------------------------
 
-test('the spec declares forty-one error codes including budget_exceeded, card_required, edge WAF, BYOK, rate_limit_unavailable, and cost_band_unsatisfiable', () => {
-  // Thirty-one through budget_exceeded, card_required and cost_band_unsatisfiable,
-  // plus the ten pre-authentication edge WAF request-shape refusal codes (waf_*).
+test('the spec declares forty-two error codes including budget_exceeded, card_required, edge WAF, BYOK, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
+  // Thirty-two through budget_exceeded, card_required, cost_band_unsatisfiable
+  // and guardrail_misconfigured, plus the ten pre-authentication edge WAF
+  // request-shape refusal codes (waf_*).
   assert.strictEqual(
     Object.keys(SPEC.errors).length,
-    41,
+    42,
     'The gateway shipped a new code. Map it in ERROR_CLASS_BY_CODE and add it here.',
   );
   assert.strictEqual(ERROR_STATUS_BY_CODE.budget_exceeded, 402);
   assert.strictEqual(ERROR_STATUS_BY_CODE.cost_band_unsatisfiable, 400);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.guardrail_misconfigured, 422);
   assert.strictEqual(ERROR_STATUS_BY_CODE.rate_limit_unavailable, 503);
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_method_not_allowed, 405);
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_uri_too_long, 414);
@@ -73,6 +75,32 @@ test('a 402 card_required (no card on file) classifies as non-retryable nRouterC
   assert.strictEqual(err.code, 'card_required');
   assert.strictEqual(err.status, 402);
   assert.strictEqual(ERROR_STATUS_BY_CODE.card_required, 402);
+  assert.strictEqual(isRetryable(err), false);
+});
+
+test('a 422 guardrail_misconfigured maps to a non-retryable nRouterRequestError', () => {
+  const ruleId = '7f9c2a1e-0000-4000-8000-000000000001';
+  const { code, message } = parseErrorBody({
+    error: {
+      type: 'invalid_request_error',
+      code: 'guardrail_misconfigured',
+      message: `guardrail rule ${ruleId} is misconfigured; fix it in the dashboard`,
+    },
+  });
+  const err = createError(message, { code, status: 422 });
+  assert.strictEqual(err.name, 'nRouterRequestError');
+  assert.ok(err instanceof errors.nRouterRequestError);
+  assert.strictEqual(err.code, 'guardrail_misconfigured');
+  assert.strictEqual(err.status, 422);
+  assert.strictEqual(isRetryable(err), false);
+  assert.ok(err.message.includes(ruleId));
+});
+
+test('a codeless 422 maps to a non-retryable nRouterRequestError', () => {
+  const err = createError('x', { status: 422 });
+  assert.strictEqual(err.name, 'nRouterRequestError');
+  assert.ok(err instanceof errors.nRouterRequestError);
+  assert.strictEqual(err.status, 422);
   assert.strictEqual(isRetryable(err), false);
 });
 

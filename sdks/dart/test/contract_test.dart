@@ -122,6 +122,28 @@ void main() {
       expect(build('card_required'), isA<NRouterCreditError>());
     });
 
+    test('guardrail_misconfigured 422 is a non-retryable request error', () {
+      final error = NRouterError.fromCode(
+        const NRouterErrorBody(
+          message: 'guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard',
+          code: 'guardrail_misconfigured',
+          status: 422,
+        ),
+      );
+      expect(error, isA<NRouterRequestError>());
+      expect(error.body?.code, 'guardrail_misconfigured');
+      expect(error.body?.status, 422);
+      expect(error.isRetryable, isFalse);
+    });
+
+    test('a codeless 422 is a request error', () {
+      final error = NRouterError.fromCode(
+        const NRouterErrorBody(message: 'x', status: 422),
+      );
+      expect(error, isA<NRouterRequestError>());
+      expect(error.isRetryable, isFalse);
+    });
+
     test('a 402 card_required is a credit error', () {
       final error = NRouterError.fromCode(
         NRouterErrorBody(
@@ -620,6 +642,37 @@ void main() {
         client.messagesStream({}).drain<void>(),
         throwsA(isA<NRouterGuardrailBlockedError>()),
       );
+    });
+
+    // covers: spec errors.guardrail_misconfigured — a type-only stream error
+    // frame keeps the code and types as a non-retryable request error.
+    test('stream types a type-only guardrail_misconfigured frame as a request error', () async {
+      final mock = MockClient.streaming((request, bodyStream) async {
+        await bodyStream.drain<void>();
+        return http.StreamedResponse(
+          Stream.value(utf8.encode(
+            'event: error\ndata: {"error":{"type":"guardrail_misconfigured","message":"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard"}}\n\n',
+          )),
+          200,
+          headers: {
+            'content-type': 'text/event-stream',
+            'x-nr-request-id': 'req_stream_misconfigured',
+          },
+        );
+      });
+      final client = NRouter(apiKey: 'sk-nrouter-test', httpClient: mock);
+
+      Object? caught;
+      try {
+        await client.chatCompletionsStream({'model': 'nrouter/auto'}).drain<void>();
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught, isA<NRouterRequestError>());
+      final error = caught as NRouterRequestError;
+      expect(error.body?.code, 'guardrail_misconfigured');
+      expect(error.body?.requestId, 'req_stream_misconfigured');
+      expect(error.isRetryable, isFalse);
     });
 
     test('stream rejects EOF without a protocol terminator', () async {

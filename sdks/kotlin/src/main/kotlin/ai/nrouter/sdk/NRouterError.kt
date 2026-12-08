@@ -115,6 +115,7 @@ public sealed class NRouterError(
             "max_output_tokens_too_large",
             "fallback_not_allowed",
             "guardrail_not_found",
+            "guardrail_misconfigured",
             "image_input_unsupported",
             "pot_route_feature_unsupported",
             "cost_band_unsatisfiable",
@@ -152,7 +153,7 @@ public sealed class NRouterError(
                 } else {
                     Request(body)
                 }
-                405, 413, 414, 415, 431 -> Request(body)
+                405, 413, 414, 415, 422, 431 -> Request(body)
                 401 -> Authentication(body)
                 // A permission or credential-state refusal with no code: Other keeps the status.
                 403, 409 -> Other(body)

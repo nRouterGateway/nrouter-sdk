@@ -1872,10 +1872,12 @@ def self_test() -> int:
         # Moving an EXISTING code's status must also bite: the contract is the
         # code AND its status, and a gate blind to `http` lets one drift.
         # A status leaving the spec's set must bite. (Moving a code ONTO an
-        # existing status does not — see the LIMIT note in check().)
+        # existing status does not — see the LIMIT note in check().) The planted
+        # status must be one no spec code carries: 422 became a real status
+        # with `guardrail_misconfigured`, so it can no longer stand in here.
         (
             "an existing code's http",
-            lambda d: d["errors"]["guardrail_blocked"].update({"http": 422}),
+            lambda d: d["errors"]["guardrail_blocked"].update({"http": 418}),
         ),
         (
             "x-nr-funding-source byok value",

@@ -684,6 +684,34 @@ fn a_guardrail_capacity_503_is_a_retryable_service_error_not_a_block() {
 
 // covers: SDK-10
 #[test]
+fn guardrail_misconfigured_422_is_a_non_retryable_request_error() {
+    let err = NRouterError::from_code(ErrorBody {
+        message: "guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard".into(),
+        code: Some("guardrail_misconfigured".into()),
+        status: Some(422),
+        ..Default::default()
+    });
+    assert!(matches!(err, NRouterError::Request(_)), "{err:?}");
+    assert_eq!(
+        err.body().unwrap().code.as_deref(),
+        Some("guardrail_misconfigured")
+    );
+    assert_eq!(err.body().unwrap().status, Some(422));
+    assert!(!err.is_retryable());
+}
+
+#[test]
+fn guardrail_misconfigured_codeless_422_is_a_request_error() {
+    let err = NRouterError::from_code(ErrorBody {
+        message: "x".into(),
+        status: Some(422),
+        ..Default::default()
+    });
+    assert!(matches!(err, NRouterError::Request(_)), "{err:?}");
+    assert!(!err.is_retryable());
+}
+
+#[test]
 fn guardrail_not_found_with_a_guardrail_message_is_still_a_request_error() {
     // The code must beat the message: this one names a guardrail but is a
     // request-shape refusal, permanent for the same body.

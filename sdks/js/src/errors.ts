@@ -361,6 +361,9 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   max_output_tokens_too_large: nRouterRequestError,
   fallback_not_allowed: nRouterRequestError,
   guardrail_not_found: nRouterRequestError,
+  // A tenant guardrail rule that applies to the request cannot be enforced
+  // (422). Permanent until the rule is fixed, so never retryable.
+  guardrail_misconfigured: nRouterRequestError,
   image_input_unsupported: nRouterRequestError,
   cost_band_unsatisfiable: nRouterRequestError,
   // Promo- and hack-labeled models spend their own pot credit first, capped per
@@ -414,6 +417,7 @@ export const ERROR_STATUS_BY_CODE: Readonly<Record<string, number>> = Object.fre
   max_output_tokens_too_large: 400,
   fallback_not_allowed: 400,
   guardrail_not_found: 400,
+  guardrail_misconfigured: 422,
   image_input_unsupported: 400,
   cost_band_unsatisfiable: 400,
   insufficient_promo_credit: 402,
@@ -474,6 +478,7 @@ export function classifyErrorClass(
     case 413:
     case 414:
     case 415:
+    case 422:
     case 431:
       return nRouterRequestError;
     case 401:

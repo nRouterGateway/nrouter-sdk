@@ -186,6 +186,33 @@ func TestStreamTurnsGuardrailErrorEventIntoTypedFailure(t *testing.T) {
 	}
 }
 
+// covers: SDK-12 — a stream error frame that names guardrail_misconfigured only
+// in `type` (no `code`) keeps the code and types as a non-retryable request
+// error, never a guardrail block or a generic failure.
+func TestStreamTypeOnlyGuardrailMisconfiguredFrameIsARequestError(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("x-nr-request-id", "req_misconfigured")
+		_, _ = fmt.Fprint(w, "event: error\ndata: {\"error\":{\"type\":\"guardrail_misconfigured\",\"message\":\"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard\"}}\n\n")
+	})
+
+	stream, err := c.ChatCompletionsStream(context.Background(), map[string]any{"model": "nrouter/auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if stream.Next() {
+		t.Fatal("an error frame must never be yielded as a successful chunk")
+	}
+	var e *Error
+	if !errors.As(stream.Err(), &e) {
+		t.Fatalf("expected *Error, got %T (%v)", stream.Err(), stream.Err())
+	}
+	if e.Kind != KindRequest || e.Code != "guardrail_misconfigured" || e.RequestID != "req_misconfigured" || e.IsRetryable() {
+		t.Fatalf("got kind=%v code=%q request_id=%q retryable=%v; want non-retryable KindRequest guardrail_misconfigured", e.Kind, e.Code, e.RequestID, e.IsRetryable())
+	}
+}
+
 func TestStreamHandlesKeepalivesCrBoundariesAndTrailingEvent(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -1909,6 +1936,46 @@ func TestNRouterAutoWireHeadersAndCostBandErrors(t *testing.T) {
 }
 
 // AUTO-55, COST-16, COST-50, AUTO-14, AUTO-70
+func TestGuardrailMisconfigured422IsNotRetried(t *testing.T) {
+	for _, code := range []string{"guardrail_misconfigured"} {
+		t.Run(code, func(t *testing.T) {
+			var mu sync.Mutex
+			requests := 0
+			handler := jsonHandler(422, nil, map[string]any{
+				"error": map[string]any{"type": "invalid_request_error", "code": code, "message": "guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard"},
+			})
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				requests++
+				mu.Unlock()
+				handler(w, r)
+			})
+			_, err := c.Post(context.Background(), "/chat/completions", map[string]any{
+				"model": "nrouter/auto", "messages": []map[string]string{{"role": "user", "content": "hi"}},
+			})
+			mu.Lock()
+			count := requests
+			mu.Unlock()
+			if count != 1 {
+				t.Errorf("sent %d requests; want exactly one", count)
+			}
+			var ge *Error
+			if !errors.As(err, &ge) {
+				t.Fatalf("expected *Error, got %T (%v)", err, err)
+			}
+			if ge.Kind != KindRequest || ge.Code != code || ge.Status != 422 || ge.IsRetryable() {
+				t.Errorf("got kind=%v code=%q status=%d retryable=%v; want non-retryable KindRequest status 422 code %s", ge.Kind, ge.Code, ge.Status, ge.IsRetryable(), code)
+			}
+		})
+	}
+}
+
+func TestCodeless422IsARequestError(t *testing.T) {
+	if got := classify("", "x", 422); got != KindRequest {
+		t.Errorf("classify codeless 422 = %v; want %v", got, KindRequest)
+	}
+}
+
 func TestNRouterAutoStreamingSSEPreservesRoutingAndFundingHeaders(t *testing.T) {
 	extra, err := BuildExtraBody(FeatureOptions{
 		Optimize: "cost",

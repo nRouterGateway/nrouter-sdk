@@ -817,6 +817,46 @@ def test_nrouter_auto_400_codes_raise_non_retryable_request_error(code):
 
 
 # covers: SDK-10
+def test_guardrail_misconfigured_is_a_non_retryable_request_error():
+    from nroutersdk import is_retryable
+
+    rule_id = "7f9c2a1e-0000-4000-8000-000000000001"
+    message = f"guardrail rule {rule_id} is misconfigured; fix it in the dashboard"
+    with pytest.raises(nRouterRequestError) as caught:
+        _maybe_raise_nrouter_error(
+            status_error(422, message, code="guardrail_misconfigured", error_type="invalid_request_error")
+        )
+    assert type(caught.value) is nRouterRequestError
+    assert caught.value.code == "guardrail_misconfigured"
+    assert caught.value.status_code == 422
+    assert is_retryable(caught.value) is False
+    assert rule_id in str(caught.value)
+
+
+def test_codeless_422_is_a_request_error():
+    from nroutersdk import is_retryable
+
+    with pytest.raises(nRouterRequestError) as caught:
+        _maybe_raise_nrouter_error(status_error(422, "x"))
+    assert type(caught.value) is nRouterRequestError
+    assert caught.value.status_code == 422
+    assert is_retryable(caught.value) is False
+
+
+def test_guardrail_misconfigured_stream_frame_raises_request_error():
+    from nroutersdk import is_retryable
+    from nroutersdk.client import parse_stream_frame
+
+    with pytest.raises(nRouterRequestError) as caught:
+        parse_stream_frame(
+            "error",
+            '{"error":{"type":"invalid_request_error","code":"guardrail_misconfigured","message":"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard"}}',
+        )
+    assert type(caught.value) is nRouterRequestError
+    assert caught.value.code == "guardrail_misconfigured"
+    assert is_retryable(caught.value) is False
+
+
 def test_guardrail_not_found_is_a_request_error_never_a_guardrail_block():
     """spec errors.guardrail_not_found: 400, class nRouterRequestError.
 
