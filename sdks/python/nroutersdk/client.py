@@ -459,7 +459,7 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
     if gateway_code in _ERROR_CLASS_BY_CODE:
         cls = _ERROR_CLASS_BY_CODE[gateway_code]
         if cls is nRouterAuthenticationError:
-            raise cls(
+            raise nRouterAuthenticationError(
                 message,
                 request_id=request_id,
                 auth_reason=headers.get("x-nr-auth-reason"),
@@ -473,7 +473,7 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
             # `credit_check_failed` and `service_unavailable` share this class.
             # Without the code the exception reports the class default, so a
             # caller branching on the stable code gets the wrong one.
-            raise cls(
+            raise nRouterServiceError(
                 message,
                 request_id=request_id,
                 retry_after=parse_retry_after(headers.get("retry-after")),
@@ -1681,7 +1681,7 @@ def _type_streams(result: Any) -> Any:
         def _parse(*, to: Any = None) -> Any:
             return _type_streams(build(to=to))
 
-        result._parse = _parse
+        setattr(result, "_parse", _parse)
     return result
 
 

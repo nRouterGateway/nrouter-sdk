@@ -16,7 +16,7 @@ cd ../android && ./gradlew clean build publishToMavenLocal
 // app/build.gradle.kts
 repositories { mavenLocal() }
 dependencies {
-    implementation("ai.nrouter:nrouter-sdk-android:3.1.5")
+    implementation("ai.nrouter:nrouter-sdk-android:3.1.6")
 }
 ```
 

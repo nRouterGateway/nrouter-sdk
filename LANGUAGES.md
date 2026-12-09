@@ -711,7 +711,7 @@ async fn main() {
 ```kotlin
 // build.gradle.kts
 repositories { mavenLocal() }
-implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.5")
+implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.6")
 ```
 
 ```kotlin
@@ -763,7 +763,7 @@ println(response.choices[0].message.content)
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.5")
+.package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.6")
 ```
 
 ```swift

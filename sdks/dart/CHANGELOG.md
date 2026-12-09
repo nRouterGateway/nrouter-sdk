@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.6
+
+- Tracks the coordinated 3.1.6 nRouter SDK release.
+- Adds `guardrail_misconfigured` (HTTP 422) and codeless 422 classification, streaming wrapper typed guardrail errors, Java per-request `nrouter_guardrails` support, and Android `guardrail_not_found`/`guardrail_misconfigured` user messaging.
+
 ## 3.1.5
 
 - Tracks the coordinated 3.1.5 nRouter SDK release.
