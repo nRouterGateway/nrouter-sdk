@@ -30,6 +30,40 @@ assertions:
     links:
       code: sdks/python/nroutersdk/client.py
       test: sdks/python/tests/test_error_wiring.py
+  - id: SDK_STREAM_GUARDRAIL_TYPED_03
+    requirements: [SDK-12, SDK-30]
+    description: >-
+      The Python `.with_raw_response` and `.with_streaming_response` wrappers
+      build their stream inside `parse()`, after `_process_response` returns.
+      A terminal guardrail frame on a stream parsed from either wrapper, on
+      `chat.completions.create` and `responses.create`, sync and async, raises
+      nRouterGuardrailBlockedError with request_id from x-nr-request-id; a
+      frame naming `guardrail_misconfigured` only in `type` raises
+      nRouterRequestError with that code. Removing the wrapper hook in
+      `_type_streams` turns all nine cases red.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      code: sdks/python/nroutersdk/client.py
+      test: sdks/python/tests/test_stream_raw_wrappers.py
+  - id: SDK_STREAM_GUARDRAIL_TYPED_04
+    requirements: [SDK-12, SDK-30]
+    description: >-
+      JS inherited `client.chat.completions.create({ stream: true })` and
+      `client.responses.create({ stream: true })`, directly and through
+      `.withResponse()`, read SSE through the client's typed stream class: a
+      terminal guardrail frame throws nRouterGuardrailBlockedError (status
+      200, requestId from x-nr-request-id, not retryable) instead of a bare
+      OpenAI.APIError; a type-only `guardrail_misconfigured` frame throws
+      nRouterRequestError; a clean stream is untouched. Removing the
+      `__streamClass` assignment in `prepareOptions` turns five cases red.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      code: sdks/js/src/client.ts
+      test: sdks/js/test/inherited-stream.test.ts
   - id: SDK_README_ATTRS_01
     requirements: [SDK-18]
     description: >-

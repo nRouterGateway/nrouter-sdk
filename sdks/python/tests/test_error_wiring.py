@@ -775,3 +775,45 @@ def test_typed_stream_error_leaves_bodyless_and_status_errors_unchanged():
     typed = _typed_stream_error(framed, response)
     assert isinstance(typed, nRouterGuardrailBlockedError)
     assert typed.request_id == "req_passthrough"
+
+
+def test_stream_type_only_guardrail_misconfigured_frame_is_a_request_error():
+    """A stream error frame that names guardrail_misconfigured only in `type`
+    (no `code`) keeps the code and types as a non-retryable request error,
+    never a guardrail block — parity with the other nine SDKs
+    (covers: SDK-12, spec errors.guardrail_misconfigured)."""
+    from nroutersdk import is_retryable
+    from nroutersdk._errors import nRouterRequestError
+
+    payload = (
+        'event: error\ndata: {"error":{"type":"guardrail_misconfigured",'
+        '"message":"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; '
+        'fix it in the dashboard"}}\n\n'
+    )
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "text/event-stream",
+                "x-nr-request-id": "req_stream_misconfigured",
+            },
+            content=payload.encode("utf-8"),
+        )
+
+    with nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    ) as c:
+        stream = c.chat.completions.create(
+            model="nrouter/auto", messages=[{"role": "user", "content": "hi"}], stream=True
+        )
+        with pytest.raises(nRouterRequestError) as caught:
+            for _chunk in stream:
+                pass
+        assert type(caught.value) is nRouterRequestError
+        assert caught.value.code == "guardrail_misconfigured"
+        assert caught.value.request_id == "req_stream_misconfigured"
+        assert is_retryable(caught.value) is False
