@@ -327,6 +327,15 @@ try {
 | `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
 | `nRouterTransportError` | never reached the gateway | — |
 
+Streams are typed too. A guardrail that withholds a streamed answer cannot change the
+`200` status line already sent, so the stream ends with a terminal `event: error` frame
+instead. Iterating `client.nr.stream()`, or an inherited
+`client.chat.completions.create({ stream: true })` / `client.responses.create({ stream: true })`
+stream (also through `.withResponse()`), then throws `nRouterGuardrailBlockedError` with
+`requestId` read from `x-nr-request-id`. Any other in-band error frame throws the class
+its code maps to. Non-stream failures on the inherited resources keep the vendor
+`OpenAI.APIError` type.
+
 `isRetryable(err)` is true only for rate-limit, service and transport failures.
 Every other case names something permanent, where a retry burns quota and cannot
 change the answer. `nRouterBudgetExceededError` (402) is raised when a configured

@@ -1224,6 +1224,33 @@ function errorFromValue(
   return createError(truncate(fallbackText), { status, meta, retryAfter });
 }
 
+/**
+ * The typed error for an in-band error frame's `error` member, decoded by
+ * someone else's SSE reader.
+ *
+ * The inherited vendor stream (`client.chat.completions.create({ stream: true })`,
+ * `client.responses.create({ stream: true })`) decodes the frame itself and
+ * hands over only its `error` object. Routing that object through
+ * `errorFromValue` keeps ONE mapping for both readers, so a cut on the inherited
+ * resources and on `nr.stream()` land on the same class.
+ *
+ * @internal
+ */
+export function errorFromFrameBody(
+  body: unknown,
+  status: number,
+  meta: ResponseMeta,
+): nRouterError {
+  const value: Record<string, unknown> = { error: body };
+  let fallback = '';
+  try {
+    fallback = JSON.stringify(value) ?? '';
+  } catch {
+    fallback = 'nRouter stream failed';
+  }
+  return errorFromValue(value, fallback, status, meta);
+}
+
 function truncate(text: string): string {
   return text.length > MAX_ERROR_MESSAGE_CHARS
     ? `${text.slice(0, MAX_ERROR_MESSAGE_CHARS)}…`

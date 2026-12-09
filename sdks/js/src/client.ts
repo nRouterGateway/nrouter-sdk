@@ -24,7 +24,8 @@ import {
 } from './multimodal';
 import { buildFeatureBody, formatTags, formatCompress, formatHost } from './options';
 import { jsonRequest } from './json';
-import { streamChat, type StreamRunner, type StreamResult } from './stream';
+import { Stream as VendorStream } from 'openai/core/streaming';
+import { errorFromFrameBody, streamChat, type StreamRunner, type StreamResult } from './stream';
 import type { NRouterCallOptions, NRouterFeatureOptions, NRouterHost, NRouterResponse, ResponseMeta } from './types';
 
 // The one route this hybrid client delegates without an nRouter-native helper.
@@ -541,6 +542,42 @@ function responseFromApiError(err: unknown): { status: number; headers: HeaderSo
   throw transportError(err instanceof Error ? err.message : String(err), { cause: err });
 }
 
+/**
+ * The SSE stream behind every INHERITED streaming resource
+ * (`chat.completions.create({ stream: true })`, `responses.create({ stream: true })`).
+ *
+ * A guardrail cut arrives inside a 200 as a terminal `event: error` frame. The
+ * vendor reader raises a bare `OpenAI.APIError` for it — no status, no request
+ * id, not an `nRouterError` — so a caller catching
+ * `nRouterGuardrailBlockedError` around an inherited stream never saw the cut.
+ * This reader re-raises that frame as the same typed error `nr.stream()` gives,
+ * with the response's status and `x-nr-*` metadata. Every other failure (an
+ * abort, a malformed frame, a transport drop) is passed through untouched.
+ */
+class NRouterSSEStream<Item> extends VendorStream<Item> {
+  static override fromSSEResponse<Item>(
+    response: Response,
+    controller: AbortController,
+    client?: OpenAI,
+    synthesizeEventData?: boolean,
+  ): VendorStream<Item> {
+    const inner = VendorStream.fromSSEResponse<Item>(response, controller, client, synthesizeEventData);
+    async function* iterator(): AsyncGenerator<Item> {
+      try {
+        for await (const item of inner) yield item;
+      } catch (err) {
+        // A frame-raised error is the only APIError with no status: the HTTP
+        // status already arrived as a success.
+        if (err instanceof OpenAI.APIError && err.status === undefined) {
+          throw errorFromFrameBody(err.error, response.status, metaFromHeaders(response.headers));
+        }
+        throw err;
+      }
+    }
+    return new VendorStream<Item>(iterator, controller, client);
+  }
+}
+
 function contentTypeOf(headers: HeaderSource): string {
   const value =
     typeof (headers as { get?: unknown }).get === 'function'
@@ -702,6 +739,11 @@ export class nRouter extends OpenAI {
   }
 
   protected async prepareOptions(options: Record<string, unknown>): Promise<void> {
+    // Every inherited streaming resource is read by the typed reader, unless
+    // the vendor resource already chose its own stream class.
+    if (options.stream && !options.__streamClass) {
+      options.__streamClass = NRouterSSEStream;
+    }
     const fetchOptions = options.fetchOptions as { headers?: unknown } | undefined;
     if (fetchOptions?.headers) {
       options.headers = mergeHeaders(options.headers, fetchOptions.headers);

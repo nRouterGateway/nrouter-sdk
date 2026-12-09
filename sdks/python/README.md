@@ -340,7 +340,7 @@ with nRouter() as client:
 | `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
 | `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
 
-Streams are typed too. A guardrail that withholds a streamed answer cannot change the `200` status line already sent, so the stream ends with a terminal `event: error` frame instead; iterating a `chat.completions.create(stream=True)` or `responses.create(stream=True)` stream (sync or async) then raises `nRouterGuardrailBlockedError`, with `request_id` read from `x-nr-request-id`. Any other in-band error frame raises the class its code maps to, or `nRouterError` for a code newer than this SDK.
+Streams are typed too. A guardrail that withholds a streamed answer cannot change the `200` status line already sent, so the stream ends with a terminal `event: error` frame instead; iterating a `chat.completions.create(stream=True)` or `responses.create(stream=True)` stream (sync or async), including one opened through `.with_raw_response` or `.with_streaming_response`, then raises `nRouterGuardrailBlockedError`, with `request_id` read from `x-nr-request-id`. Any other in-band error frame raises the class its code maps to (a frame that names its code only in `type`, such as `guardrail_misconfigured`, keeps that code), or `nRouterError` for a code newer than this SDK.
 
 `is_retryable(e)` is true only for `nRouterRateLimitError`, `nRouterServiceError`, and transport/connection failures. Every other case names something permanent, where a retry burns quota and cannot change the answer.
 

@@ -35,6 +35,8 @@ from openai import AsyncOpenAI as _AsyncOpenAI
 from openai import AsyncStream as _AsyncStream
 from openai import OpenAI as _OpenAI
 from openai import Stream as _Stream
+from openai._legacy_response import LegacyAPIResponse as _LegacyAPIResponse
+from openai._response import BaseAPIResponse as _BaseAPIResponse
 
 from nroutersdk._errors import (
     nRouterAuthenticationError,
@@ -339,6 +341,54 @@ def with_trace_context(
 # Helper: convert OpenAI APIStatusError into typed nRouter errors
 # ---------------------------------------------------------------------------
 
+# Every stable gateway code with a dedicated class, except the rate-limit codes
+# below (they also carry `Retry-After` and the limit source).
+_ERROR_CLASS_BY_CODE: dict[str, type[nRouterError]] = {
+    "invalid_request": nRouterRequestError,
+    "input_too_large": nRouterRequestError,
+    "max_output_tokens_too_large": nRouterRequestError,
+    "fallback_not_allowed": nRouterRequestError,
+    "guardrail_not_found": nRouterRequestError,
+    "guardrail_misconfigured": nRouterRequestError,
+    "image_input_unsupported": nRouterRequestError,
+    "pot_route_feature_unsupported": nRouterRequestError,
+    "cost_band_unsatisfiable": nRouterRequestError,
+    "waf_method_not_allowed": nRouterRequestError,
+    "waf_uri_too_long": nRouterRequestError,
+    "waf_malformed_path": nRouterRequestError,
+    "waf_malformed_headers": nRouterRequestError,
+    "waf_ambiguous_length": nRouterRequestError,
+    "waf_headers_too_large": nRouterRequestError,
+    "waf_unsupported_media_type": nRouterRequestError,
+    "waf_body_too_large": nRouterRequestError,
+    "waf_body_too_complex": nRouterRequestError,
+    "waf_body_read_timeout": nRouterRequestError,
+    "guardrail_blocked": nRouterGuardrailBlockedError,
+    "invalid_api_key": nRouterAuthenticationError,
+    "byok_credential_rejected": nRouterAuthenticationError,
+    "insufficient_credits": nRouterCreditError,
+    "plan_allowance_exhausted": nRouterCreditError,
+    "plan_required": nRouterCreditError,
+    "insufficient_promo_credit": nRouterCreditError,
+    "insufficient_hack_credit": nRouterCreditError,
+    "byok_plan_required": nRouterCreditError,
+    "card_required": nRouterCreditError,
+    "budget_exceeded": nRouterBudgetExceededError,
+    "model_not_found": nRouterNotFoundError,
+    "credit_check_failed": nRouterServiceError,
+    "service_unavailable": nRouterServiceError,
+    "rate_limit_unavailable": nRouterServiceError,
+}
+
+_RATE_LIMIT_CODES = frozenset(
+    {
+        "rate_limit_exceeded",
+        "tpm_limit_exceeded",
+        "pot_spend_limit_exceeded",
+        "byok_fair_use_exceeded",
+    }
+)
+
 
 def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
     """Re-raise an OpenAI ``APIStatusError`` as the matching nRouter error.
@@ -406,44 +456,8 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
     # unrecognized code is deliberately NOT allowed to fall through to status
     # classification below — it raises the base ``nRouterError`` instead — so an
     # unmapped code here is a real misclassification, not merely a missing name.
-    _BY_CODE = {
-        "invalid_request": nRouterRequestError,
-        "input_too_large": nRouterRequestError,
-        "max_output_tokens_too_large": nRouterRequestError,
-        "fallback_not_allowed": nRouterRequestError,
-        "guardrail_not_found": nRouterRequestError,
-        "guardrail_misconfigured": nRouterRequestError,
-        "image_input_unsupported": nRouterRequestError,
-        "pot_route_feature_unsupported": nRouterRequestError,
-        "cost_band_unsatisfiable": nRouterRequestError,
-        "waf_method_not_allowed": nRouterRequestError,
-        "waf_uri_too_long": nRouterRequestError,
-        "waf_malformed_path": nRouterRequestError,
-        "waf_malformed_headers": nRouterRequestError,
-        "waf_ambiguous_length": nRouterRequestError,
-        "waf_headers_too_large": nRouterRequestError,
-        "waf_unsupported_media_type": nRouterRequestError,
-        "waf_body_too_large": nRouterRequestError,
-        "waf_body_too_complex": nRouterRequestError,
-        "waf_body_read_timeout": nRouterRequestError,
-        "guardrail_blocked": nRouterGuardrailBlockedError,
-        "invalid_api_key": nRouterAuthenticationError,
-        "byok_credential_rejected": nRouterAuthenticationError,
-        "insufficient_credits": nRouterCreditError,
-        "plan_allowance_exhausted": nRouterCreditError,
-        "plan_required": nRouterCreditError,
-        "insufficient_promo_credit": nRouterCreditError,
-        "insufficient_hack_credit": nRouterCreditError,
-        "byok_plan_required": nRouterCreditError,
-        "card_required": nRouterCreditError,
-        "budget_exceeded": nRouterBudgetExceededError,
-        "model_not_found": nRouterNotFoundError,
-        "credit_check_failed": nRouterServiceError,
-        "service_unavailable": nRouterServiceError,
-        "rate_limit_unavailable": nRouterServiceError,
-    }
-    if gateway_code in _BY_CODE:
-        cls = _BY_CODE[gateway_code]
+    if gateway_code in _ERROR_CLASS_BY_CODE:
+        cls = _ERROR_CLASS_BY_CODE[gateway_code]
         if cls is nRouterAuthenticationError:
             raise cls(
                 message,
@@ -490,12 +504,7 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
             guardrails=guardrails,
             meta=meta,
         ) from err
-    if gateway_code in (
-        "rate_limit_exceeded",
-        "tpm_limit_exceeded",
-        "pot_spend_limit_exceeded",
-        "byok_fair_use_exceeded",
-    ):
+    if gateway_code in _RATE_LIMIT_CODES:
         retry_after_hdr = headers.get("retry-after")
         raise nRouterRateLimitError(
             message,
@@ -1362,11 +1371,11 @@ class nRouter(_OpenAI):
         ``chat.completions.create(stream=True)`` or
         ``responses.create(stream=True)``. Every one of those streams is built
         here, so wrapping its iterator once covers each inherited stream route.
+        The ``.with_raw_response`` and ``.with_streaming_response`` wrappers
+        build their stream later, in ``.parse()``; ``_type_streams`` covers
+        that path too.
         """
-        result = super()._process_response(*args, **kwargs)
-        if isinstance(result, _Stream):
-            result._iterator = _typed_stream(result._iterator, result.response)
-        return result
+        return _type_streams(super()._process_response(*args, **kwargs))
 
     # -- internal helpers --------------------------------------------------
 
@@ -1575,10 +1584,7 @@ class AsyncnRouter(_AsyncOpenAI):
 
     async def _process_response(self, *args: Any, **kwargs: Any) -> Any:
         """See `nRouter._process_response`."""
-        result = await super()._process_response(*args, **kwargs)
-        if isinstance(result, _AsyncStream):
-            result._iterator = _typed_async_stream(result._iterator, result.response)
-        return result
+        return _type_streams(await super()._process_response(*args, **kwargs))
 
     def _raise_for_status(self, r: httpx.Response) -> None:
         """See `nRouter._raise_for_status`."""
@@ -1653,6 +1659,30 @@ def _typed_stream(iterator: Iterator[Any], response: httpx.Response) -> Iterator
         if typed is None:
             raise
         raise typed from err
+
+
+def _type_streams(result: Any) -> Any:
+    """Type in-band error frames on a stream, now or when it is parsed.
+
+    A stream returned directly has its iterator wrapped here. A raw or
+    streaming response wrapper (``.with_raw_response``,
+    ``.with_streaming_response``) builds its stream inside ``_parse``, which
+    both the sync and the async ``parse()`` call; that hook is wrapped so the
+    stream it builds is typed the same way. ``parse()`` caches the wrapped
+    result, so a stream is wrapped once.
+    """
+    if isinstance(result, _Stream):
+        result._iterator = _typed_stream(result._iterator, result.response)
+    elif isinstance(result, _AsyncStream):
+        result._iterator = _typed_async_stream(result._iterator, result.response)
+    elif isinstance(result, (_BaseAPIResponse, _LegacyAPIResponse)):
+        build = result._parse
+
+        def _parse(*, to: Any = None) -> Any:
+            return _type_streams(build(to=to))
+
+        result._parse = _parse
+    return result
 
 
 async def _typed_async_stream(
@@ -1759,14 +1789,16 @@ def parse_stream_frame(
 
         # A named code wins: `guardrail_not_found` and `guardrail_misconfigured`
         # messages mention a guardrail, and neither is a content refusal. The
-        # header and message arms apply only to a frame that names no code.
+        # gateway may name the code in `type` alone, so a stable code there
+        # counts too. The header and message arms apply only to a frame that
+        # names no stable code.
+        named = bool(explicit_code) or (
+            error_type in _ERROR_CLASS_BY_CODE or error_type in _RATE_LIMIT_CODES
+        )
         if (
             code == "guardrail_blocked"
             or error_type == "guardrail_blocked"
-            or (
-                not explicit_code
-                and (guardrails == "blocked" or "guardrail" in str(message).lower())
-            )
+            or (not named and (guardrails == "blocked" or "guardrail" in str(message).lower()))
         ):
             raise nRouterGuardrailBlockedError(
                 str(message),
@@ -1777,12 +1809,7 @@ def parse_stream_frame(
                 meta=meta,
             )
 
-        if code in (
-            "rate_limit_exceeded",
-            "tpm_limit_exceeded",
-            "pot_spend_limit_exceeded",
-            "byok_fair_use_exceeded",
-        ):
+        if code in _RATE_LIMIT_CODES:
             raise nRouterRateLimitError(
                 str(message),
                 request_id=request_id,

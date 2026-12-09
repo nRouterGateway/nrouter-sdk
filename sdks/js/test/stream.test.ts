@@ -233,6 +233,27 @@ test('an in-band `event: error` frame DOES stop the stream, typed', async () => 
   assert.equal(err.name, 'nRouterGuardrailBlockedError');
 });
 
+// covers: SDK-12, spec errors.guardrail_misconfigured — a stream error frame
+// naming the code only in `type` keeps it and types as a non-retryable request
+// error, never a guardrail block (parity with the other nine SDKs).
+test('a type-only guardrail_misconfigured stream frame is a non-retryable request error', async () => {
+  const res = await streamChat(
+    chunkRunner(
+      [
+        'event: error\ndata: {"error":{"type":"guardrail_misconfigured","message":"guardrail rule 7f9c2a1e-0000-4000-8000-000000000001 is misconfigured; fix it in the dashboard"}}\n\n',
+      ],
+      { headers: { 'x-nr-request-id': 'req_stream_misconfigured' } }
+    ),
+    { model: 'nrouter/auto', prompt: 'hi' }
+  );
+  const err = await rejection(collect(res.chunks));
+  assert.ok(err instanceof nRouterError, `expected an nRouterError, got ${err}`);
+  assert.equal(err.name, 'nRouterRequestError');
+  assert.equal(err.code, 'guardrail_misconfigured');
+  assert.equal(err.requestId, 'req_stream_misconfigured');
+  assert.equal(isRetryable(err), false);
+});
+
 test('a failure during iteration is re-thrown by text(), never swallowed', async () => {
   const res = await streamChat(
     chunkRunner([
