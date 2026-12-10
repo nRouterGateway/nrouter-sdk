@@ -8,7 +8,7 @@ One API key for models across six provider clouds. There is no official OpenAI
 SDK for R, so this package calls the gateway's HTTP API directly via `httr`.
 
 **Registry & Package URL:** [https://nroutergateway.r-universe.dev/nrouter](https://nroutergateway.r-universe.dev/nrouter)  
-**Registry Status:** 🧪 Public Preview on R-universe (Package `nrouter` v3.1.5)
+**Registry Status:** 🧪 Public Preview on R-universe (Package `nrouter` v3.1.6)
 
 ```r
 # Public preview from R-universe.
@@ -190,7 +190,7 @@ request you were billed for.
 
 ```bash
 cd sdks
-R CMD build r && R CMD check nrouter_3.1.5.tar.gz --as-cran   # Status: OK
+R CMD build r && R CMD check nrouter_3.1.6.tar.gz --as-cran   # Status: OK
 ```
 
 Publishing: [PUBLISHING.md](PUBLISHING.md).

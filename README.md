@@ -37,7 +37,7 @@ flowchart LR
 
 ## All Ten SDKs Supported
 
-All ten SDKs are officially maintained, tested against the identical gateway wire contract, and share coordinated releases under [Rule #14](https://github.com/nRouterGateway/nrouter-sdk#the-one-rule-that-matters-here) (v3.1.5). Every package manifest, lockfile, documentation, and installation snippet is synchronized.
+All ten SDKs are officially maintained, tested against the identical gateway wire contract, and share coordinated releases under [Rule #14](https://github.com/nRouterGateway/nrouter-sdk#the-one-rule-that-matters-here) (v3.1.6). Every package manifest, lockfile, documentation, and installation snippet is synchronized.
 
 | SDK | Registry / Distribution | Registry URL | Package |
 |---|---|---|---|
@@ -124,7 +124,7 @@ print(f"Cost: ${client.last_response.cost}" if client.last_response.cost else "C
 <dependency>
     <groupId>ai.nrouter</groupId>
     <artifactId>nrouter-sdk</artifactId>
-    <version>3.1.5</version>
+    <version>3.1.6</version>
 </dependency>
 ```
 ```java
@@ -147,7 +147,7 @@ System.out.println(res.choices().get(0).message().content());
 ### Swift
 ```swift
 // Swift Package Manager
-.package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.5")
+.package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.6")
 ```
 ```swift
 import NRouter
@@ -164,7 +164,7 @@ print(res.meta.isPriced ? "Cost: $\(res.meta.cost!)" : "Cost: unpriced")
 ```toml
 # Cargo.toml
 [dependencies]
-nrouter = "3.1.5"
+nrouter = "3.1.6"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 ```rust
@@ -187,7 +187,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```yaml
 # pubspec.yaml
 dependencies:
-  nrouter: ^3.1.5
+  nrouter: ^3.1.6
 ```
 ```dart
 import 'package:nrouter/nrouter.dart';
@@ -206,7 +206,7 @@ client.close();
 // build.gradle.kts
 repositories { mavenCentral() }
 dependencies {
-    implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.5")
+    implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.6")
 }
 ```
 ```kotlin
@@ -227,7 +227,7 @@ println("Cost: ${res.meta.cost?.let { "$$it" } ?: "unpriced"}")
 // app/build.gradle.kts
 repositories { mavenCentral() }
 dependencies {
-    implementation("ai.nrouter:nrouter-sdk-android:3.1.5")
+    implementation("ai.nrouter:nrouter-sdk-android:3.1.6")
 }
 ```
 
@@ -482,6 +482,6 @@ nrouter-sdk/
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build and test each SDK. Develop on `development`; `main` only via PR (Rule #20). |
 | [SECURITY.md](SECURITY.md) | Report vulnerabilities privately to `security@nrouter.ai`. |
 | [SUPPORT.md](SUPPORT.md) | Bug reports and account assistance. |
-| [CHANGELOG.md](CHANGELOG.md) | Coordinated release notes for shared version `3.1.5`. |
+| [CHANGELOG.md](CHANGELOG.md) | Coordinated release notes for shared version `3.1.6`. |
 | [LICENSE](LICENSE) | MIT License. |
 

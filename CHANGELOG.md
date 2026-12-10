@@ -9,8 +9,9 @@ Dates are the registry upload date, which is the only date a consumer can
 observe. Versions are immutable once published; nothing here is ever rewritten
 to correct a release, only appended to.
 
-## [Unreleased]
+## [3.1.6] - pending registry upload
 
+- Coordinated release 3.1.6 across all ten SDKs.
 - New error code `guardrail_misconfigured` (HTTP 422, request error class in every SDK, never retried): a blocking or redacting guardrail rule that applies to the request is misconfigured, so the request is refused before any provider call rather than sent uninspected. The message names the rule by its id. A codeless 422 also classifies as a request error in every SDK.
 - Python: a stream ended by an in-band `event: error` frame now raises the typed error on `chat.completions.create(stream=True)` and `responses.create(stream=True)`, sync and async — `nRouterGuardrailBlockedError` for a guardrail cut, with `request_id` from `x-nr-request-id` — instead of a bare `openai.APIError`. An explicit error code in a stream frame now wins over a message that merely mentions a guardrail.
 - Python: streams parsed from `.with_raw_response` and `.with_streaming_response` (chat completions and responses, sync and async) raise the same typed error on an in-band error frame. A stream frame that names a stable code only in `type` (for example `guardrail_misconfigured`) keeps that code instead of being read as a guardrail block.
