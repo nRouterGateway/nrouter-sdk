@@ -2214,6 +2214,278 @@ class TwoModeRoutingDocsTests(unittest.TestCase):
             )
 
 
+def _live_catalog_ids() -> tuple[set[str], set[str]]:
+    """(live ids, retired ids) from the committed served-catalog snapshot."""
+    snapshot = json.loads(
+        (SDK_ROOT / "spec" / "model-catalog-snapshot.json").read_text(encoding="utf-8")
+    )
+    live = {m["id"] for m in snapshot["models"] if not m["retired"]}
+    retired = {m["id"] for m in snapshot["models"] if m["retired"]}
+    return live, retired
+
+
+def _model_name_checker():
+    sys.path.insert(0, str(SDK_ROOT / "conformance"))
+    import check_model_names  # noqa: PLC0415
+
+    return check_model_names
+
+
+class RefreshedModelIdsAreServedTests(unittest.TestCase):
+    """Every model id a default, demo, example or live test sends must be a
+    LIVE (non-retired) id in `spec/model-catalog-snapshot.json`. A retired id
+    there is a request the gateway answers 404, so a customer copying the
+    example, or the daily health check, fails on the model and not the SDK."""
+
+    # Ids that are deliberately NOT served, each with the reason it exists.
+    DELIBERATE_NON_MODELS = {
+        # the cross-SDK negative probe: it must 404
+        ("sdks/go/demo/sdk_validation_agent.go", "definitely-invalid-model-go-cross-sdk"),
+        # an offline prompt-variable stub, never sent to the gateway
+        ("sdks/js/demo/node.ts", "fake"),
+    }
+
+    # The non-doc sources whose model ids were refreshed to the served catalog.
+    REFRESHED_SOURCES = (
+        "examples/byok_inspection.py",
+        "examples/gemini-flash-chat.ts",
+        "examples/gemini_flash_chat.py",
+        "examples/meta-llama-chat.ts",
+        "sdks/android/src/test/kotlin/ai/nrouter/sdk/android/LiveTest.kt",
+        "sdks/android/src/main/kotlin/ai/nrouter/sdk/android/NRouterAndroid.kt",
+        "sdks/dart/demo/nrouter_example.dart",
+        "sdks/dart/lib/src/client.dart",
+        "sdks/dart/test/live_test.dart",
+        "sdks/go/client.go",
+        "sdks/go/demo/sdk_validation_agent.go",
+        "sdks/go/demo/stream/main.go",
+        "sdks/go/live_test.go",
+        "sdks/java/demo/quickstart.java",
+        "sdks/java/src/test/java/ai/nrouter/sdk/LiveTest.java",
+        "sdks/js/demo/agent.js",
+        "sdks/js/demo/aggressive-agent-test.js",
+        "sdks/js/demo/chat-agent/chat-agent.mjs",
+        "sdks/js/demo/demo-e2e-sdk-example/index.mjs",
+        "sdks/js/demo/interactive-agent.mjs",
+        "sdks/js/demo/node.ts",
+        "sdks/js/demo/quickstart.js",
+        "sdks/js/demo/quickstart.ts",
+        "sdks/js/demo/ui/public/index.html",
+        "sdks/js/demo/ui/server.js",
+        "sdks/js/demo/voice-agent/voice-agent.mjs",
+        "sdks/js/examples/gemini-flash-chat.ts",
+        "sdks/js/examples/meta-llama-chat.ts",
+        "sdks/js/src/index.ts",
+        "sdks/js/src/memory.ts",
+        "sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/NRouter.kt",
+        "sdks/kotlin/src/test/kotlin/ai/nrouter/sdk/LiveTest.kt",
+        "sdks/python/demo/04_anthropic_messages.py",
+        "sdks/python/demo/demo_e2e_suite.py",
+        "sdks/python/demo/full_walkthrough.py",
+        "sdks/python/examples/gemini_flash_chat.py",
+        "sdks/r/tests/testthat/test-live.R",
+        "sdks/rust/src/lib.rs",
+        "sdks/rust/tests/live.rs",
+        "sdks/swift/Sources/NRouter/NRouter.swift",
+        "sdks/swift/Tests/NRouterTests/LiveTests.swift",
+        "sdks/swift/demo/sdk_validation_agent.swift",
+    )
+
+    HEALTH_DEFAULT_PATTERNS = (
+        # DEFAULT_MODEL = "openai/gpt-4.1-mini"
+        re.compile(r'^\s*DEFAULT_\w*MODEL\s*=\s*"([^"]+)"', re.M),
+        # os.environ.get("NROUTER_HEALTH_MESSAGES_MODEL", "") or "claude-haiku-5-5"
+        re.compile(r'_MODEL",\s*""\)\s*or\s*"([^"]+)"'),
+        # ${NROUTER_HEALTH_GUARDRAIL_MODEL:-claude-haiku-5-5}
+        re.compile(r'_MODEL:-([^}"]+)\}'),
+    )
+
+    def _assert_live(self, found: list[tuple[str, str]]) -> None:
+        checker = _model_name_checker()
+        live, retired = _live_catalog_ids()
+        unserved = sorted(
+            f"{rel}: {model_id}" + (" (RETIRED)" if model_id in retired else "")
+            for rel, model_id in found
+            if (rel, model_id) not in self.DELIBERATE_NON_MODELS
+            and not checker.model_is_served(model_id, live)
+        )
+        self.assertEqual(unserved, [], "model ids not live in the served-catalog snapshot")
+
+    def test_health_check_default_models_are_live_catalog_ids(self) -> None:
+        found: list[tuple[str, str]] = []
+        health_dir = SDK_ROOT / "scripts" / "curl_health_checks"
+        for path in sorted([*health_dir.glob("*.py"), *health_dir.glob("*.sh")]):
+            text = path.read_text(encoding="utf-8")
+            for pattern in self.HEALTH_DEFAULT_PATTERNS:
+                for match in pattern.finditer(text):
+                    found.append((str(path.relative_to(SDK_ROOT)), match.group(1).strip()))
+        ids = {model_id for _, model_id in found}
+        # Non-zero fixture truth: the scan must actually see the refreshed defaults.
+        for expected in ("openai/gpt-4.1-mini", "claude-haiku-5-5", "anthropic/claude-haiku-5-5"):
+            self.assertIn(expected, ids)
+        self.assertNotIn("openai/gpt-4o-mini", ids)
+        self.assertNotIn("claude-haiku-4-5", ids)
+        self._assert_live(found)
+
+    def test_shared_health_model_default_is_the_live_small_model(self) -> None:
+        sys.path.insert(0, str(SDK_ROOT / "scripts" / "curl_health_checks"))
+        import _curl_common  # noqa: PLC0415
+
+        live, _ = _live_catalog_ids()
+        self.assertEqual(_curl_common.DEFAULT_HEALTH_MODEL, "openai/gpt-4.1-mini")
+        self.assertIn(_curl_common.DEFAULT_HEALTH_MODEL, live)
+
+    def test_sdk_demo_example_and_live_test_model_ids_are_live_catalog_ids(self) -> None:
+        checker = _model_name_checker()
+        found: list[tuple[str, str]] = []
+        for rel in self.REFRESHED_SOURCES:
+            path = SDK_ROOT / rel
+            self.assertTrue(path.is_file(), f"{rel} is missing")
+            found.extend((rel, model_id) for _, model_id in checker.scan_file_for_models(path))
+        # Non-zero fixture truth: the extractor must see the refreshed ids.
+        ids = {model_id for _, model_id in found}
+        self.assertIn("gpt-5.5", ids)
+        self.assertGreaterEqual(len(found), 25)
+        self._assert_live(found)
+
+
+def _workflow(name: str) -> dict:
+    import yaml  # noqa: PLC0415
+
+    return yaml.safe_load(
+        (SDK_ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
+    )
+
+
+def _steps(job: dict) -> list[dict]:
+    return job.get("steps", [])
+
+
+class WorkflowHardeningContractTests(unittest.TestCase):
+    """Pins the CI hardening: least-privilege tokens, SHA-pinned actions, no
+    expression interpolation inside shell scripts, a single daily schedule,
+    blank model inputs deferring to the scripts, a fast API-key preflight, and
+    health reports that still ship when checks fail."""
+
+    HARDENED = ("sdk-curl-health-checks", "sdk-health-check", "r-sdk-publish", "sdk-all-ci")
+    PINNED = re.compile(r"@[0-9a-f]{40}$")
+
+    def test_every_third_party_action_is_pinned_to_a_commit_sha(self) -> None:
+        unpinned = []
+        for name in self.HARDENED:
+            for job_name, job in _workflow(name)["jobs"].items():
+                for step in _steps(job):
+                    uses = step.get("uses")
+                    if uses and not uses.startswith("./") and not self.PINNED.search(uses):
+                        unpinned.append(f"{name}/{job_name}: {uses}")
+        self.assertEqual(unpinned, [])
+
+    def test_no_run_script_interpolates_an_expression(self) -> None:
+        # `${{ inputs.x }}` inside `run:` is pasted into the shell before it
+        # runs, so a crafted dispatch input becomes a command. Pass it via env.
+        offenders = []
+        for name in self.HARDENED:
+            for job_name, job in _workflow(name)["jobs"].items():
+                for step in _steps(job):
+                    if "${{" in (step.get("run") or ""):
+                        offenders.append(f"{name}/{job_name}/{step.get('name')}")
+        self.assertEqual(offenders, [])
+
+    def test_top_level_token_is_read_only(self) -> None:
+        for name in self.HARDENED:
+            with self.subTest(workflow=name):
+                self.assertEqual(_workflow(name)["permissions"], {"contents": "read"})
+
+    def test_curl_health_checks_has_no_schedule_of_its_own(self) -> None:
+        triggers = _workflow("sdk-curl-health-checks")[True]  # YAML 1.1 parses `on` as True
+        self.assertNotIn("schedule", triggers)
+        self.assertIn("schedule", _workflow("sdk-health-check")[True])
+
+    def test_blank_model_inputs_defer_to_the_script_defaults(self) -> None:
+        wf = _workflow("sdk-curl-health-checks")
+        inputs = wf[True]["workflow_dispatch"]["inputs"]
+        self.assertEqual(inputs["probe_model"]["default"], "")
+        self.assertEqual(inputs["guardrail_model"]["default"], "")
+        for job_name, job in wf["jobs"].items():
+            for var in ("PROBE_MODEL", "GUARDRAIL_MODEL"):
+                if var in job.get("env", {}):
+                    with self.subTest(job=job_name, var=var):
+                        self.assertTrue(job["env"][var].endswith("|| '' }}"), job["env"][var])
+            for step in _steps(job):
+                run = step.get("run") or ""
+                for flag, var in (("--probe-model", "PROBE_MODEL"), ("--model", "GUARDRAIL_MODEL")):
+                    if f'{flag} "${var}"' in run:
+                        with self.subTest(job=job_name, flag=flag):
+                            self.assertIn(f'if [[ -n "${var}" ]]', run)
+
+    def test_every_live_suite_is_preceded_by_the_api_key_preflight(self) -> None:
+        jobs = _workflow("sdk-curl-health-checks")["jobs"]
+        for job_name, job in jobs.items():
+            names = [step.get("name", "") for step in _steps(job)]
+            live = [i for i, n in enumerate(names) if n.startswith("Run ") and "self-test" not in n]
+            with self.subTest(job=job_name):
+                self.assertEqual(len(live), 1)
+                preflight = names.index("Confirm the API key is accepted")
+                self.assertLess(preflight, live[0])
+                step = _steps(job)[preflight]
+                self.assertEqual(step["if"], _steps(job)[live[0]]["if"])
+                self.assertIn("401|403", step["run"])
+                self.assertIn("exit 1", step["run"])
+                self.assertIn("--max-time", step["run"])
+
+    def test_consolidated_live_run_only_on_explicit_dispatch(self) -> None:
+        job = _workflow("sdk-curl-health-checks")["jobs"]["consolidated-curl"]
+        self.assertEqual(
+            job["env"]["RUN_LIVE"],
+            "${{ github.event_name == 'workflow_dispatch' && inputs.job == 'consolidated' }}",
+        )
+        steps = {s.get("name"): s for s in _steps(job)}
+        self.assertNotIn("if", steps["Run offline self-tests"])
+        self.assertIn("env.RUN_LIVE == 'true'", steps["Run Consolidated Health Checks"]["if"])
+
+    def test_daily_health_report_ships_even_when_checks_fail(self) -> None:
+        wf = _workflow("sdk-health-check")
+        self.assertIs(wf["concurrency"]["cancel-in-progress"], False)
+        job = wf["jobs"]["health-checks"]
+        self.assertEqual(job["permissions"], {"contents": "write"})
+        steps = {s.get("name"): s for s in _steps(job)}
+        for name in (
+            "Generate HTML Report",
+            "Send Daily Health Alert Email",
+            "Upload Health Check Artifacts",
+            "Deploy Status to GitHub Pages (gh-pages branch)",
+        ):
+            with self.subTest(step=name):
+                self.assertIn("!cancelled()", steps[name]["if"])
+                self.assertNotIn("always()", steps[name]["if"])
+        deploy = steps["Deploy Status to GitHub Pages (gh-pages branch)"]
+        self.assertIn("${REPO}.git", deploy["run"])
+        self.assertNotIn("nRouterGateway/nrouter-sdk.git", deploy["run"])
+
+    def test_r_release_job_alone_holds_write_and_only_on_main_push(self) -> None:
+        jobs = _workflow("r-sdk-publish")["jobs"]
+        self.assertNotIn("permissions", jobs["test-and-check"])
+        release = jobs["release"]
+        self.assertEqual(release["needs"], "test-and-check")
+        self.assertEqual(release["permissions"], {"contents": "write"})
+        self.assertEqual(
+            release["if"], "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+        )
+        self.assertTrue(any("release-r" in (s.get("run") or "") for s in _steps(release)))
+        self.assertFalse(
+            any("release-r" in (s.get("run") or "") for s in _steps(jobs["test-and-check"]))
+        )
+
+    def test_all_language_ci_runs_on_development_and_every_job_is_bounded(self) -> None:
+        wf = _workflow("sdk-all-ci")
+        self.assertEqual(sorted(wf[True]["push"]["branches"]), ["development", "main"])
+        self.assertIn("github.workflow", wf["concurrency"]["group"])
+        self.assertIs(wf["concurrency"]["cancel-in-progress"], True)
+        for job_name, job in wf["jobs"].items():
+            with self.subTest(job=job_name):
+                self.assertIsInstance(job.get("timeout-minutes"), int)
+
+
 # AT THE BOTTOM, and that is the whole point. This block used to sit at line
 # 492 with THREE test classes defined after it, so `unittest.main()` ran
 # before they existed: `python3 tests/test_sdk_contract.py` printed "OK" with
