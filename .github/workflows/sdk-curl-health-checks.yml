@@ -1,8 +1,20 @@
+# On-demand and change-triggered curl health checks.
+#
+# The daily scheduled run lives in sdk-health-check.yml (report, email, status
+# page). This workflow has no schedule of its own: running both at the same
+# minute put several full suites on one API key at once, and the resulting
+# HTTP 429s were reported as gateway failures.
+#
+# `job: all` runs the three granular suites. The consolidated suite runs the
+# same checks again, so its live step runs only when chosen explicitly; its
+# offline self-test still runs on every trigger.
+#
+# Every live job first confirms the API key is accepted, so a revoked or
+# rotated secret fails in seconds with one clear error instead of minutes of
+# per-check 401s.
 name: SDK — Curl Health Checks
 
 on:
-  schedule:
-    - cron: '0 6 * * *' # Daily at 06:00 UTC
   workflow_dispatch:
     inputs:
       job:
@@ -76,12 +88,23 @@ jobs:
       - name: Run offline self-test
         run: python3 scripts/curl_health_checks/model_curl.py --self-test
 
+      - name: Confirm the API key is accepted
+        if: env.NROUTER_API_KEY != ''
+        run: &key-preflight |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer ${NROUTER_API_KEY}" "${NROUTER_BASE_URL%/}/models")" || code=000
+          case "$code" in
+            401|403) echo "::error::NROUTER_API_KEY was rejected (HTTP $code); rotate the repository secret"; exit 1 ;;
+            000)     echo "::error::${NROUTER_BASE_URL} is unreachable"; exit 1 ;;
+            *)       echo "API key accepted (HTTP $code)" ;;
+          esac
+
       - name: Run Model & Provider Health Check
         if: env.NROUTER_API_KEY != ''
         run: |
           bash scripts/curl_health_checks/model_curl.sh \
-            --base-url "${{ env.NROUTER_BASE_URL }}" \
-            --probe-model "${{ env.PROBE_MODEL }}" \
+            --base-url "$NROUTER_BASE_URL" \
+            --probe-model "$PROBE_MODEL" \
             --step-summary
 
   guardrail-curl:
@@ -106,12 +129,16 @@ jobs:
       - name: Run offline self-test
         run: python3 scripts/curl_health_checks/guardrail_curl.py --self-test
 
+      - name: Confirm the API key is accepted
+        if: env.NROUTER_API_KEY != ''
+        run: *key-preflight
+
       - name: Run Guardrails Health Check
         if: env.NROUTER_API_KEY != ''
         run: |
           bash scripts/curl_health_checks/guardrail_curl.sh \
-            --base-url "${{ env.NROUTER_BASE_URL }}" \
-            --model "${{ env.GUARDRAIL_MODEL }}" \
+            --base-url "$NROUTER_BASE_URL" \
+            --model "$GUARDRAIL_MODEL" \
             --step-summary
 
   feature-curl:
@@ -122,6 +149,7 @@ jobs:
     env:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: ${{ inputs.base_url || 'https://api.nrouter.ai/v1' }}
+      FEATURE_FILTER: ${{ inputs.feature || '' }}
 
     steps:
       - name: Checkout repository
@@ -135,15 +163,19 @@ jobs:
       - name: Run offline self-test
         run: python3 scripts/curl_health_checks/feature_curl.py --self-test
 
+      - name: Confirm the API key is accepted
+        if: env.NROUTER_API_KEY != ''
+        run: *key-preflight
+
       - name: Run Feature-by-Feature Health Check
         if: env.NROUTER_API_KEY != ''
         run: |
           EXTRA_ARGS=()
-          if [[ -n "${{ inputs.feature || '' }}" ]]; then
-            EXTRA_ARGS+=(--feature "${{ inputs.feature }}")
+          if [[ -n "$FEATURE_FILTER" ]]; then
+            EXTRA_ARGS+=(--feature "$FEATURE_FILTER")
           fi
           bash scripts/curl_health_checks/feature_curl.sh \
-            --base-url "${{ env.NROUTER_BASE_URL }}" \
+            --base-url "$NROUTER_BASE_URL" \
             "${EXTRA_ARGS[@]}" \
             --step-summary
 
@@ -157,6 +189,7 @@ jobs:
       NROUTER_BASE_URL: ${{ inputs.base_url || 'https://api.nrouter.ai/v1' }}
       PROBE_MODEL: ${{ inputs.probe_model || 'openai/gpt-4o-mini' }}
       GUARDRAIL_MODEL: ${{ inputs.guardrail_model || 'claude-haiku-4-5' }}
+      RUN_LIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'consolidated' }}
 
     steps:
       - name: Checkout repository
@@ -170,11 +203,15 @@ jobs:
       - name: Run offline self-tests
         run: bash scripts/curl_health_checks/run_all.sh --self-test
 
+      - name: Confirm the API key is accepted
+        if: env.NROUTER_API_KEY != '' && env.RUN_LIVE == 'true'
+        run: *key-preflight
+
       - name: Run Consolidated Health Checks
-        if: env.NROUTER_API_KEY != ''
+        if: env.NROUTER_API_KEY != '' && env.RUN_LIVE == 'true'
         run: |
           bash scripts/curl_health_checks/run_all.sh \
-            --base-url "${{ env.NROUTER_BASE_URL }}" \
-            --probe-model "${{ env.PROBE_MODEL }}" \
-            --guardrail-model "${{ env.GUARDRAIL_MODEL }}" \
+            --base-url "$NROUTER_BASE_URL" \
+            --probe-model "$PROBE_MODEL" \
+            --guardrail-model "$GUARDRAIL_MODEL" \
             --step-summary

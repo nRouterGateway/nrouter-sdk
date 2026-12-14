@@ -1,3 +1,9 @@
+# Daily live health check against the public API, with an HTML report, an
+# email alert and a status page on the gh-pages branch.
+#
+# The report, the email and the status page run whenever a report was
+# produced, INCLUDING when checks fail: an alert that only goes out on a green
+# run is no alert. The job itself still ends red when any check fails.
 name: SDK — Health Checks
 
 on:
@@ -6,23 +12,25 @@ on:
   workflow_dispatch:
     inputs:
       notify_email:
-        description: 'Send daily health alert email to rama@nrouter.ai'
+        description: 'Send the daily health alert email'
         required: false
         default: true
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: health-check
-  cancel-in-progress: true
+  cancel-in-progress: false   # the job pushes to gh-pages; never cut it mid-push
 
 jobs:
   health-checks:
     name: Curl Health Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    permissions:
+      contents: write   # gh-pages status page only
     env:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: https://api.nrouter.ai/v1
@@ -37,10 +45,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.11'
 
@@ -53,6 +61,7 @@ jobs:
           bash scripts/curl_health_checks/run_all.sh --step-summary --json > dist/sentinel-report.json
 
       - name: Generate HTML Report
+        if: ${{ !cancelled() && hashFiles('dist/sentinel-report.json') != '' }}
         run: |
           python3 scripts/send_sentinel_email.py \
             --report-file dist/sentinel-report.json \
@@ -60,29 +69,33 @@ jobs:
             --preview-out dist/index.html
 
       - name: Send Daily Health Alert Email
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.notify_email)
+        if: >-
+          ${{ !cancelled() && hashFiles('dist/sentinel-report.json') != '' &&
+          (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.notify_email)) }}
         run: |
           python3 scripts/send_sentinel_email.py \
             --report-file dist/sentinel-report.json \
             --recipient "${SENTINEL_EMAIL_RECIPIENT}"
 
       - name: Upload Health Check Artifacts
-        uses: actions/upload-artifact@v4
-        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
         with:
           name: health-check-reports
           path: |
             dist/sentinel-report.json
             dist/index.html
+          if-no-files-found: ignore
           retention-days: 30
 
       - name: Deploy Status to GitHub Pages (gh-pages branch)
-        if: github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('dist/index.html') != '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           TMP_DEPLOY=$(mktemp -d)
-          git clone --branch gh-pages --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/nRouterGateway/nrouter-sdk.git" "$TMP_DEPLOY"
+          git clone --branch gh-pages --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO}.git" "$TMP_DEPLOY"
           cp -r dist/* "$TMP_DEPLOY/"
           cd "$TMP_DEPLOY"
           git config user.name "github-actions[bot]"
