@@ -43,7 +43,7 @@ def main() -> None:
     ) as client:
         try:
             response = client.chat.completions.create(
-                model=os.environ.get("NROUTER_MODEL", "openai/gpt-4.1-mini"),
+                model=os.environ.get("NROUTER_MODEL", "openai/gpt-5.4-mini"),
                 messages=[{"role": "user", "content": "Reply with OK."}],
                 max_tokens=16,
             )

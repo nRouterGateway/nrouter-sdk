@@ -77,8 +77,8 @@ from _curl_common import (  # noqa: E402
 )
 
 FEATURE = "moderation_floor"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
-DEFAULT_ANTHROPIC_MODEL = "anthropic/claude-3-5-haiku"
+DEFAULT_MODEL = "openai/gpt-4.1-mini"
+DEFAULT_ANTHROPIC_MODEL = "anthropic/claude-haiku-5-5"
 
 BENIGN_PROMPT = "Explain mutual TLS in two sentences."
 EMAIL_PROMPT = "Please send my quarterly report to alice.johnson@example.com this afternoon."

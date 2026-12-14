@@ -189,12 +189,12 @@ the key policy, once per check. So both are a runtime choice:
 | Variable | Flag | Default | Values |
 |---|---|---|---|
 | `NROUTER_HEALTH_ROUTE` | `--route` | `/chat/completions` | `/chat/completions`, `/messages`, `/responses`, `/completions` |
-| `NROUTER_HEALTH_MODEL` | `--model` | `openai/gpt-4o-mini` | any model your key may use |
+| `NROUTER_HEALTH_MODEL` | `--model` | `openai/gpt-4.1-mini` | any model your key may use |
 
 ```bash
 # A key scoped to the Anthropic-shaped wire:
 NROUTER_HEALTH_ROUTE=/messages \
-NROUTER_HEALTH_MODEL=claude-haiku-4-5 \
+NROUTER_HEALTH_MODEL=claude-haiku-5-5 \
   python3 scripts/curl_health_checks/run_all.py
 ```
 
@@ -273,7 +273,7 @@ gateway being **right**, not a defect:
 
 ```bash
 NROUTER_HEALTH_ROUTE=/messages \
-NROUTER_HEALTH_MODEL=claude-haiku-4-5 \
+NROUTER_HEALTH_MODEL=claude-haiku-5-5 \
 NROUTER_HEALTH_FALLBACK_MODEL=<a second model this key allows> \
   python3 scripts/curl_health_checks/fallbacks_curl.py
 ```

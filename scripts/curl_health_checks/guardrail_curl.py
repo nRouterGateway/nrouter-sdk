@@ -61,7 +61,7 @@ from _curl_common import (  # noqa: E402
 
 DEFAULT_BASE_URL = "https://api.nrouter.ai/v1"
 DEFAULT_GUARDRAIL_ROUTE = "/messages"
-DEFAULT_GUARDRAIL_MODEL = "claude-haiku-4-5"
+DEFAULT_GUARDRAIL_MODEL = "claude-haiku-5-5"
 
 # Credential sanitization (Rule #00, Rule #29)
 SECRET_PATTERNS = [

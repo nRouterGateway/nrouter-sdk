@@ -74,7 +74,7 @@ from _curl_common import (  # noqa: E402
 
 FEATURE = "rate_limit"
 NOT_EVALUATED = "NOT-EVALUATED"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_MODEL = "openai/gpt-4.1-mini"
 DEFAULT_BURST = 24
 DEFAULT_BURST_CONCURRENCY = 8
 

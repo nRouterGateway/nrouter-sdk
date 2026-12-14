@@ -73,7 +73,7 @@ from _curl_common import (  # noqa: E402
 )
 
 FEATURE = "cache"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_MODEL = "openai/gpt-4.1-mini"
 CACHE_VALUES = {"hit", "miss", "bypass"}
 
 # Outcomes of a priming call. A prime is a real request whose result the check

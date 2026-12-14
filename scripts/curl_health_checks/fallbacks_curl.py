@@ -92,8 +92,8 @@ FEATURE = "fallbacks"
 # healthy secondary is an override (`NROUTER_HEALTH_FALLBACK_MODEL`), and when it
 # is unset and the default is refused for exactly that reason, the happy-path
 # checks report NOT-CONFIGURED rather than blaming the gateway for correctness.
-DEFAULT_FALLBACK_MODEL = "anthropic/claude-3-5-haiku"
-DEFAULT_SECOND_FALLBACK_MODEL = "google/gemini-2.5-flash"
+DEFAULT_FALLBACK_MODEL = "anthropic/claude-haiku-5-5"
+DEFAULT_SECOND_FALLBACK_MODEL = "google/gemini-3.7-flash"
 FALLBACK_MODEL_ENV = "NROUTER_HEALTH_FALLBACK_MODEL"
 SECOND_FALLBACK_MODEL_ENV = "NROUTER_HEALTH_SECOND_FALLBACK_MODEL"
 FALLBACK_NOT_ALLOWED = "fallback_not_allowed"

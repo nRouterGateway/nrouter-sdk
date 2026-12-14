@@ -57,7 +57,7 @@ ENV_VAR = "NROUTER_API_KEY"
 ROUTE_ENV = "NROUTER_HEALTH_ROUTE"
 MODEL_ENV = "NROUTER_HEALTH_MODEL"
 DEFAULT_HEALTH_ROUTE = "/chat/completions"
-DEFAULT_HEALTH_MODEL = "openai/gpt-4o-mini"
+DEFAULT_HEALTH_MODEL = "openai/gpt-4.1-mini"
 
 # route -> the wire shape it speaks. Each wire names its request body fields and
 # where a served completion actually lives, because they genuinely differ: a

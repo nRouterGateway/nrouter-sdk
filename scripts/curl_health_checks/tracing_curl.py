@@ -74,7 +74,7 @@ from _curl_common import (  # noqa: E402
 )
 
 FEATURE = "tracing"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_MODEL = "openai/gpt-4.1-mini"
 INVALID_KEY = "sk-nrouter-invalid-key-0000"
 FORGED_REQUEST_ID = "deadbeef-dead-beef-dead-beefdeadbeef"
 

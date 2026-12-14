@@ -74,7 +74,7 @@ from _curl_common import (  # noqa: E402
 )
 
 FEATURE = "metering"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_MODEL = "openai/gpt-4.1-mini"
 DEFAULT_EMBED_MODEL = "openai/text-embedding-3-small"
 # Embeddings billing can only be read on the embeddings route, so these two
 # checks are pinned to it whatever route the rest of the suite is testing.

@@ -1,25 +1,21 @@
 /**
- * Google Gemini 2.0 Flash Chat Completion Example
+ * Google Gemini 3.7 Flash Chat Completion Example
  *
  * Demonstrates:
  * 1. Setting and validating NROUTER_API_KEY
  * 2. Initializing the nRouter TypeScript client
- * 3. Calling fast chat completion on Google Gemini 2.0 Flash (google/gemini-2.0-flash)
+ * 3. Calling fast chat completion on Google Gemini 3.7 Flash (google/gemini-3.7-flash)
  * 4. Tracking request metadata, tokens, latency, and exact list-price FinOps spend
- * 5. Referencing Gemini 2.0 Flash Lite and Gemini 1.5 model constants
+ * 5. Referencing other served Gemini model constants
  *
  * Usage:
  *   export NROUTER_API_KEY="sk-nrouter-your-key-here"
  *   npx tsx examples/gemini-flash-chat.ts
  */
 
-import {
-  nRouter,
-  MODEL_GOOGLE_GEMINI_2_0_FLASH,
-  MODEL_GOOGLE_GEMINI_2_0_FLASH_LITE,
-  MODEL_GOOGLE_GEMINI_1_5_PRO_002,
-  MODEL_GOOGLE_GEMINI_1_5_FLASH_002,
-} from '../sdks/js/dist/index.mjs';
+import { nRouter, MODELS } from '../sdks/js/dist/index.mjs';
+
+const GEMINI_FLASH = MODELS.GOOGLE_GEMINI_3_7_FLASH;
 
 // 1. Setting and reading NROUTER_API_KEY
 const apiKey = process.env.NROUTER_API_KEY;
@@ -36,19 +32,18 @@ const client = new nRouter({
 
 async function runGeminiFlashChat() {
   console.log('======================================================');
-  console.log(`Model: ${MODEL_GOOGLE_GEMINI_2_0_FLASH}`);
-  console.log('Available Gemini 2.0 / 1.5 Family:');
-  console.log(` - ${MODEL_GOOGLE_GEMINI_2_0_FLASH}`);
-  console.log(` - ${MODEL_GOOGLE_GEMINI_2_0_FLASH_LITE}`);
-  console.log(` - ${MODEL_GOOGLE_GEMINI_1_5_PRO_002}`);
-  console.log(` - ${MODEL_GOOGLE_GEMINI_1_5_FLASH_002}`);
+  console.log(`Model: ${GEMINI_FLASH}`);
+  console.log('Other served Gemini models:');
+  console.log(` - ${MODELS.GOOGLE_GEMINI_3_5_FLASH}`);
+  console.log(` - ${MODELS.GOOGLE_GEMINI_3_1_FLASH_LITE}`);
+  console.log(` - ${MODELS.GOOGLE_GEMINI_2_5_PRO}`);
   console.log('======================================================\n');
 
   try {
-    // 3. Call chat completion on Google Gemini 2.0 Flash
-    console.log('Sending chat request to Google Gemini 2.0 Flash...');
+    // 3. Call chat completion on Google Gemini 3.7 Flash
+    console.log('Sending chat request to Google Gemini 3.7 Flash...');
     const response = await client.nr.chat({
-      model: MODEL_GOOGLE_GEMINI_2_0_FLASH,
+      model: GEMINI_FLASH,
       prompt: 'Compare edge computing vs cloud centralized computing in two concise bullet points.',
       maxTokens: 512,
       temperature: 0.2,
@@ -61,7 +56,7 @@ async function runGeminiFlashChat() {
     // 5. Inspect request metadata and exact list-price FinOps tracking
     console.log('\n--- Request Observability & FinOps ---');
     console.log(`Request ID:      ${response.meta.requestId ?? 'unknown'}`);
-    console.log(`Served Model:    ${response.meta.model ?? MODEL_GOOGLE_GEMINI_2_0_FLASH}`);
+    console.log(`Served Model:    ${response.meta.model ?? GEMINI_FLASH}`);
     console.log(`Gateway Latency: ${response.meta.latencyMs ?? 'n/a'} ms`);
     console.log(
       `Token Usage:     ${response.meta.inputTokens ?? 0} prompt + ` +

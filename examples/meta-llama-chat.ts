@@ -1,10 +1,10 @@
 /**
- * Meta Llama 3.3 70B Instruct Chat Completion Example
+ * Meta Llama 4 Maverick Chat Completion Example
  *
  * Demonstrates:
  * 1. Setting and validating NROUTER_API_KEY
  * 2. Initializing the nRouter TypeScript client
- * 3. Calling chat completion on Meta Llama (meta/llama-3.3-70b-instruct)
+ * 3. Calling chat completion on Meta Llama (meta/llama-4-maverick-17b-128e-instruct-fp8)
  * 4. Tracking request metadata, tokens, and settled cost
  *
  * Usage:
@@ -12,7 +12,9 @@
  *   npx tsx examples/meta-llama-chat.ts
  */
 
-import { nRouter, MODEL_META_LLAMA_3_3_70B_INSTRUCT } from '../sdks/js/dist/index.mjs';
+import { nRouter, MODELS } from '../sdks/js/dist/index.mjs';
+
+const LLAMA_MODEL = MODELS.META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8;
 
 // 1. Setting and reading NROUTER_API_KEY
 const apiKey = process.env.NROUTER_API_KEY;
@@ -30,14 +32,14 @@ const client = new nRouter({
 
 async function runMetaLlamaChat() {
   console.log('======================================================');
-  console.log(`Model: ${MODEL_META_LLAMA_3_3_70B_INSTRUCT}`);
+  console.log(`Model: ${LLAMA_MODEL}`);
   console.log('======================================================\n');
 
   try {
     // 3. Call chat completion on Meta Llama
-    console.log('Sending chat request to Meta Llama 3.3 70B Instruct...');
+    console.log('Sending chat request to Meta Llama 4 Maverick...');
     const response = await client.nr.chat({
-      model: MODEL_META_LLAMA_3_3_70B_INSTRUCT,
+      model: LLAMA_MODEL,
       prompt: 'Explain the core principles of zero-trust security in three concise bullet points.',
       maxTokens: 512,
       temperature: 0.7,
@@ -50,7 +52,7 @@ async function runMetaLlamaChat() {
     // 5. Inspect request metadata and exact list-price FinOps tracking
     console.log('\n--- Request Observability & FinOps ---');
     console.log(`Request ID:      ${response.meta.requestId ?? 'unknown'}`);
-    console.log(`Served Model:    ${response.meta.model ?? MODEL_META_LLAMA_3_3_70B_INSTRUCT}`);
+    console.log(`Served Model:    ${response.meta.model ?? LLAMA_MODEL}`);
     console.log(`Gateway Latency: ${response.meta.latencyMs ?? 'n/a'} ms`);
     console.log(
       `Token Usage:     ${response.meta.inputTokens ?? 0} prompt + ` +
