@@ -34,14 +34,14 @@ on:
         default: 'https://api.nrouter.ai/v1'
         type: string
       probe_model:
-        description: 'Model to probe for live inference check'
+        description: 'Model to probe for live inference check (blank = the script default)'
         required: false
-        default: 'openai/gpt-4o-mini'
+        default: ''
         type: string
       guardrail_model:
-        description: 'Model for guardrail checks'
+        description: 'Model for guardrail checks (blank = the script default)'
         required: false
-        default: 'claude-haiku-4-5'
+        default: ''
         type: string
       feature:
         description: 'Filter feature checks by prefix (e.g. fallback_, ratelimit_, cache_, context_limit_, chat_)'
@@ -74,7 +74,7 @@ jobs:
     env:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: ${{ inputs.base_url || 'https://api.nrouter.ai/v1' }}
-      PROBE_MODEL: ${{ inputs.probe_model || 'openai/gpt-4o-mini' }}
+      PROBE_MODEL: ${{ inputs.probe_model || '' }}
 
     steps:
       - name: Checkout repository
@@ -102,9 +102,13 @@ jobs:
       - name: Run Model & Provider Health Check
         if: env.NROUTER_API_KEY != ''
         run: |
+          EXTRA_ARGS=()
+          if [[ -n "$PROBE_MODEL" ]]; then
+            EXTRA_ARGS+=(--probe-model "$PROBE_MODEL")
+          fi
           bash scripts/curl_health_checks/model_curl.sh \
             --base-url "$NROUTER_BASE_URL" \
-            --probe-model "$PROBE_MODEL" \
+            "${EXTRA_ARGS[@]}" \
             --step-summary
 
   guardrail-curl:
@@ -115,7 +119,7 @@ jobs:
     env:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: ${{ inputs.base_url || 'https://api.nrouter.ai/v1' }}
-      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || 'claude-haiku-4-5' }}
+      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || '' }}
 
     steps:
       - name: Checkout repository
@@ -136,9 +140,13 @@ jobs:
       - name: Run Guardrails Health Check
         if: env.NROUTER_API_KEY != ''
         run: |
+          EXTRA_ARGS=()
+          if [[ -n "$GUARDRAIL_MODEL" ]]; then
+            EXTRA_ARGS+=(--model "$GUARDRAIL_MODEL")
+          fi
           bash scripts/curl_health_checks/guardrail_curl.sh \
             --base-url "$NROUTER_BASE_URL" \
-            --model "$GUARDRAIL_MODEL" \
+            "${EXTRA_ARGS[@]}" \
             --step-summary
 
   feature-curl:
@@ -187,8 +195,8 @@ jobs:
     env:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: ${{ inputs.base_url || 'https://api.nrouter.ai/v1' }}
-      PROBE_MODEL: ${{ inputs.probe_model || 'openai/gpt-4o-mini' }}
-      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || 'claude-haiku-4-5' }}
+      PROBE_MODEL: ${{ inputs.probe_model || '' }}
+      GUARDRAIL_MODEL: ${{ inputs.guardrail_model || '' }}
       RUN_LIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'consolidated' }}
 
     steps:
@@ -210,8 +218,14 @@ jobs:
       - name: Run Consolidated Health Checks
         if: env.NROUTER_API_KEY != '' && env.RUN_LIVE == 'true'
         run: |
+          EXTRA_ARGS=()
+          if [[ -n "$PROBE_MODEL" ]]; then
+            EXTRA_ARGS+=(--probe-model "$PROBE_MODEL")
+          fi
+          if [[ -n "$GUARDRAIL_MODEL" ]]; then
+            EXTRA_ARGS+=(--guardrail-model "$GUARDRAIL_MODEL")
+          fi
           bash scripts/curl_health_checks/run_all.sh \
             --base-url "$NROUTER_BASE_URL" \
-            --probe-model "$PROBE_MODEL" \
-            --guardrail-model "$GUARDRAIL_MODEL" \
+            "${EXTRA_ARGS[@]}" \
             --step-summary
