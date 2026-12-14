@@ -1,10 +1,11 @@
-// Generated from spec/model-catalog-snapshot.json (snapshot version: 2026-11-26, schema_version: 1, catalog_revision: 1).
+// Generated from spec/model-catalog-snapshot.json (snapshot version: 2026-12-14, schema_version: 1, catalog_revision: 1).
 // Do not edit by hand; run `node scripts/generate-model-constants.mjs` to regenerate.
 
 /// Generated well-known nRouter model constants.
 public enum NRouterModels {
     public static let MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT: String = "alibaba/qwen2.5-72b-instruct"
     public static let MODEL_ALIBABA_QWEN3_14B: String = "alibaba/qwen3-14b"
+    public static let MODEL_ALIBABA_QWEN3_235B_A22B_2507: String = "alibaba/qwen3-235b-a22b-2507"
     public static let MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507: String = "alibaba/qwen3-235b-a22b-instruct-2507"
     public static let MODEL_ALIBABA_QWEN3_30B_A3B: String = "alibaba/qwen3-30b-a3b"
     public static let MODEL_ALIBABA_QWEN3_32B: String = "alibaba/qwen3-32b"
@@ -19,33 +20,54 @@ public enum NRouterModels {
     public static let MODEL_ALIBABA_QWEN3_6_35B_A3B: String = "alibaba/qwen3.6-35b-a3b"
     public static let MODEL_ALIBABA_QWEN3_6_FLASH: String = "alibaba/qwen3.6-flash"
     public static let MODEL_ALIBABA_QWEN3_6_PLUS: String = "alibaba/qwen3.6-plus"
+    public static let MODEL_ALIBABA_QWEN3_7_FLASH: String = "alibaba/qwen3.7-flash"
     public static let MODEL_ALIBABA_QWEN3_7_MAX: String = "alibaba/qwen3.7-max"
+    public static let MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW: String = "alibaba/qwen3.7-max-preview"
+    public static let MODEL_ALIBABA_QWEN3_7_PLUS: String = "alibaba/qwen3.7-plus"
     public static let MODEL_ALIBABA_QWEN3_8_27B: String = "alibaba/qwen3.8-27b"
+    public static let MODEL_ALIBABA_QWEN3_8_2_4T_A95B: String = "alibaba/qwen3.8-2.4t-a95b"
     public static let MODEL_ALIBABA_QWEN3_8_FLASH: String = "alibaba/qwen3.8-flash"
     public static let MODEL_ALIBABA_QWEN3_8_MAX: String = "alibaba/qwen3.8-max"
+    public static let MODEL_ALIBABA_QWEN3_8_MAX_0902: String = "alibaba/qwen3.8-max-0902"
+    public static let MODEL_ALIBABA_QWEN3_CODER_30B_A3B: String = "alibaba/qwen3-coder-30b-a3b"
+    public static let MODEL_ALIBABA_QWEN3_CODER_480B_A35B: String = "alibaba/qwen3-coder-480b-a35b"
     public static let MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO: String = "alibaba/qwen3-coder-480b-a35b-instruct-turbo"
     public static let MODEL_ALIBABA_QWEN3_CODER_FLASH: String = "alibaba/qwen3-coder-flash"
+    public static let MODEL_ALIBABA_QWEN3_NEXT_80B_A3B: String = "alibaba/qwen3-next-80b-a3b"
     public static let MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT: String = "alibaba/qwen3-next-80b-a3b-instruct"
+    public static let MODEL_ALIBABA_QWEN3_VL_235B_A22B: String = "alibaba/qwen3-vl-235b-a22b"
     public static let MODEL_ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT: String = "alibaba/qwen3-vl-235b-a22b-instruct"
     public static let MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT: String = "alibaba/qwen3-vl-30b-a3b-instruct"
+    public static let MODEL_ALIBABA_QWEN3_VL_PLUS: String = "alibaba/qwen3-vl-plus"
     public static let MODEL_ALIBABA_QWEN4_MAX: String = "alibaba/qwen4-max"
     public static let MODEL_ALIBABA_QWEN_FLASH: String = "alibaba/qwen-flash"
+    public static let MODEL_ALIBABA_QWEN_FLASH_CHARACTER: String = "alibaba/qwen-flash-character"
     public static let MODEL_ALIBABA_QWEN_MAX: String = "alibaba/qwen-max"
+    public static let MODEL_ALIBABA_QWEN_MT_FLASH: String = "alibaba/qwen-mt-flash"
+    public static let MODEL_ALIBABA_QWEN_MT_LITE: String = "alibaba/qwen-mt-lite"
+    public static let MODEL_ALIBABA_QWEN_MT_PLUS: String = "alibaba/qwen-mt-plus"
+    @available(*, deprecated, message: "Model 'alibaba/qwen-plus' is retired.")
     public static let MODEL_ALIBABA_QWEN_PLUS: String = "alibaba/qwen-plus"
+    public static let MODEL_ALIBABA_QWEN_PLUS_CHARACTER: String = "alibaba/qwen-plus-character"
+    public static let MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA: String = "alibaba/qwen-plus-character-ja"
+    public static let MODEL_ALIBABA_QWEN_VL_OCR: String = "alibaba/qwen-vl-ocr"
     public static let MODEL_AMAZON_NOVA_2_LITE: String = "amazon/nova-2-lite"
     public static let MODEL_AMAZON_NOVA_LITE_V1: String = "amazon/nova-lite-v1"
     public static let MODEL_AMAZON_NOVA_MICRO_V1: String = "amazon/nova-micro-v1"
     public static let MODEL_AMAZON_NOVA_PRO_V1: String = "amazon/nova-pro-v1"
     public static let MODEL_ANTHROPIC_CLAUDE_FABLE_5: String = "anthropic/claude-fable-5"
+    public static let MODEL_ANTHROPIC_CLAUDE_FABLE_5_1: String = "anthropic/claude-fable-5-1"
     public static let MODEL_ANTHROPIC_CLAUDE_FABLE_5_2: String = "anthropic/claude-fable-5-2"
     public static let MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5: String = "anthropic/claude-haiku-4-5"
     public static let MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5: String = "anthropic/claude-haiku-5-5"
+    public static let MODEL_ANTHROPIC_CLAUDE_OPUS_4_5: String = "anthropic/claude-opus-4-5"
     public static let MODEL_ANTHROPIC_CLAUDE_OPUS_4_6: String = "anthropic/claude-opus-4-6"
     public static let MODEL_ANTHROPIC_CLAUDE_OPUS_4_7: String = "anthropic/claude-opus-4-7"
     public static let MODEL_ANTHROPIC_CLAUDE_OPUS_4_8: String = "anthropic/claude-opus-4-8"
     public static let MODEL_ANTHROPIC_CLAUDE_OPUS_5: String = "anthropic/claude-opus-5"
     public static let MODEL_ANTHROPIC_CLAUDE_OPUS_5_5: String = "anthropic/claude-opus-5-5"
     public static let MODEL_ANTHROPIC_CLAUDE_SONNET_4_6: String = "anthropic/claude-sonnet-4-6"
+    public static let MODEL_ANTHROPIC_CLAUDE_SONNET_5: String = "anthropic/claude-sonnet-5"
     public static let MODEL_ANTHROPIC_CLAUDE_SONNET_5_5: String = "anthropic/claude-sonnet-5-5"
     public static let MODEL_BYTEDANCE_SEED_2_0_CODE: String = "bytedance/seed-2.0-code"
     public static let MODEL_BYTEDANCE_SEED_2_0_PRO: String = "bytedance/seed-2.0-pro"
@@ -123,7 +145,7 @@ public enum NRouterModels {
     public static let MODEL_GEMINI_2_5_PRO: String = "google/gemini-2.5-pro"
     @available(*, deprecated, renamed: "MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE", message: "Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE instead.")
     public static let MODEL_GEMINI_3_1_FLASH_LITE: String = "google/gemini-3.1-flash-lite"
-    @available(*, deprecated, renamed: "MODEL_GOOGLE_GEMINI_3_1_PRO", message: "Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_PRO instead.")
+    @available(*, deprecated, renamed: "MODEL_GOOGLE_GEMINI_3_1_PRO", message: "Model 'google/gemini-3.1-pro' is retired; compatibility alias for MODEL_GOOGLE_GEMINI_3_1_PRO.")
     public static let MODEL_GEMINI_3_1_PRO: String = "google/gemini-3.1-pro"
     @available(*, deprecated, message: "Model 'gemini-3.1-pro-preview' is retired.")
     public static let MODEL_GEMINI_3_1_PRO_PREVIEW: String = "gemini-3.1-pro-preview"
@@ -182,6 +204,7 @@ public enum NRouterModels {
     public static let MODEL_GOOGLE_GEMINI_2_5_FLASH: String = "google/gemini-2.5-flash"
     public static let MODEL_GOOGLE_GEMINI_2_5_PRO: String = "google/gemini-2.5-pro"
     public static let MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE: String = "google/gemini-3.1-flash-lite"
+    @available(*, deprecated, message: "Model 'google/gemini-3.1-pro' is retired.")
     public static let MODEL_GOOGLE_GEMINI_3_1_PRO: String = "google/gemini-3.1-pro"
     public static let MODEL_GOOGLE_GEMINI_3_5_FLASH: String = "google/gemini-3.5-flash"
     public static let MODEL_GOOGLE_GEMINI_3_7_FLASH: String = "google/gemini-3.7-flash"
@@ -415,9 +438,9 @@ public enum NRouterModels {
     public static let MODEL_LLAMA_4_SCOUT_17B_16E_INSTRUCT: String = "Llama-4-Scout-17B-16E-Instruct"
     @available(*, deprecated, message: "Model 'magistral-small-2509' is retired.")
     public static let MODEL_MAGISTRAL_SMALL_2509: String = "magistral-small-2509"
-    @available(*, deprecated, message: "Model 'meta/llama-3.1-70b-instruct' is retired.")
+    public static let MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT: String = "meta/llama4-maverick-17b-instruct"
+    public static let MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT: String = "meta/llama4-scout-17b-instruct"
     public static let MODEL_META_LLAMA_3_1_70B_INSTRUCT: String = "meta/llama-3.1-70b-instruct"
-    @available(*, deprecated, message: "Model 'meta/llama-3.1-8b-instruct' is retired.")
     public static let MODEL_META_LLAMA_3_1_8B_INSTRUCT: String = "meta/llama-3.1-8b-instruct"
     public static let MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO: String = "meta/llama-3.1-8b-instruct-turbo"
     @available(*, deprecated, renamed: "MODEL_META_LLAMA_3_2_11B_VISION_INSTRUCT", message: "Model 'meta/llama-3.2-11b-vision-instruct' is retired; compatibility alias for MODEL_META_LLAMA_3_2_11B_VISION_INSTRUCT.")
@@ -433,11 +456,16 @@ public enum NRouterModels {
     @available(*, deprecated, message: "Model 'meta/llama-3.2-90b-vision-instruct' is retired.")
     public static let MODEL_META_LLAMA_3_2_90B_VISION_INSTRUCT: String = "meta/llama-3.2-90b-vision-instruct"
     public static let MODEL_META_LLAMA_3_3_70B_INSTRUCT: String = "meta/llama-3.3-70b-instruct"
+    public static let MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO: String = "meta/llama-3.3-70b-instruct-turbo"
     public static let MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8: String = "meta/llama-4-maverick-17b-128e-instruct-fp8"
     public static let MODEL_META_LLAMA_4_SCOUT_17B_16E_INSTRUCT: String = "meta/llama-4-scout-17b-16e-instruct"
+    @available(*, deprecated, message: "Model 'meta/llama-guard-4-12b' is retired.")
     public static let MODEL_META_LLAMA_GUARD_4_12B: String = "meta/llama-guard-4-12b"
+    @available(*, deprecated, message: "Model 'meta/muse-ember-1.0' is retired.")
     public static let MODEL_META_MUSE_EMBER_1_0: String = "meta/muse-ember-1.0"
+    @available(*, deprecated, message: "Model 'meta/muse-spark-1.1' is retired.")
     public static let MODEL_META_MUSE_SPARK_1_1: String = "meta/muse-spark-1.1"
+    @available(*, deprecated, message: "Model 'meta/muse-wonder-1.0' is retired.")
     public static let MODEL_META_MUSE_WONDER_1_0: String = "meta/muse-wonder-1.0"
     public static let MODEL_MICROSOFT_PHI_4: String = "microsoft/phi-4"
     public static let MODEL_MICROSOFT_PHI_4_MINI_REASONING: String = "microsoft/phi-4-mini-reasoning"
@@ -451,6 +479,10 @@ public enum NRouterModels {
     public static let MODEL_MINIMAX_M2_5: String = "minimax-m2.5"
     @available(*, deprecated, message: "Model 'minimax-m2-maas' is retired.")
     public static let MODEL_MINIMAX_M2_MAAS: String = "minimax-m2-maas"
+    public static let MODEL_MINIMAX_MINIMAX_M2: String = "minimax/minimax-m2"
+    public static let MODEL_MINIMAX_MINIMAX_M2_1: String = "minimax/minimax-m2.1"
+    public static let MODEL_MINIMAX_MINIMAX_M2_5: String = "minimax/minimax-m2.5"
+    @available(*, deprecated, message: "Model 'minimax/minimax-m3' is retired.")
     public static let MODEL_MINIMAX_MINIMAX_M3: String = "minimax/minimax-m3"
     @available(*, deprecated, message: "Model 'ministral-3-14b-instruct' is retired.")
     public static let MODEL_MINISTRAL_3_14B_INSTRUCT: String = "ministral-3-14b-instruct"
@@ -458,19 +490,28 @@ public enum NRouterModels {
     public static let MODEL_MINISTRAL_3_3B_INSTRUCT: String = "ministral-3-3b-instruct"
     @available(*, deprecated, message: "Model 'ministral-3-8b-instruct' is retired.")
     public static let MODEL_MINISTRAL_3_8B_INSTRUCT: String = "ministral-3-8b-instruct"
+    public static let MODEL_MISTRAL_DEVSTRAL_2_123B: String = "mistral/devstral-2-123b"
     @available(*, deprecated, message: "Model 'mistral-large-3-675b-instruct' is retired.")
     public static let MODEL_MISTRAL_LARGE_3_675B_INSTRUCT: String = "mistral-large-3-675b-instruct"
+    public static let MODEL_MISTRAL_MAGISTRAL_SMALL_2509: String = "mistral/magistral-small-2509"
     @available(*, deprecated, message: "Model 'mistral-medium-2505' is retired.")
     public static let MODEL_MISTRAL_MEDIUM_2505: String = "mistral-medium-2505"
+    public static let MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT: String = "mistral/ministral-3-14b-instruct"
+    public static let MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT: String = "mistral/ministral-3-3b-instruct"
+    public static let MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT: String = "mistral/ministral-3-8b-instruct"
+    public static let MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT: String = "mistral/mistral-large-3-675b-instruct"
     public static let MODEL_MISTRAL_MISTRAL_MEDIUM_2505: String = "mistral/mistral-medium-2505"
     public static let MODEL_MISTRAL_MISTRAL_NEMO_INSTRUCT_2407: String = "mistral/mistral-nemo-instruct-2407"
     public static let MODEL_MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501: String = "mistral/mistral-small-24b-instruct-2501"
     public static let MODEL_MISTRAL_MISTRAL_SMALL_2503: String = "mistral/mistral-small-2503"
     public static let MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506: String = "mistral/mistral-small-3.2-24b-instruct-2506"
+    public static let MODEL_MISTRAL_PIXTRAL_LARGE_2502: String = "mistral/pixtral-large-2502"
     @available(*, deprecated, message: "Model 'mistral-small-2503' is retired.")
     public static let MODEL_MISTRAL_SMALL_2503: String = "mistral-small-2503"
+    public static let MODEL_MOONSHOT_KIMI_K2_5: String = "moonshot/kimi-k2.5"
     public static let MODEL_MOONSHOT_KIMI_K2_6: String = "moonshot/kimi-k2.6"
     public static let MODEL_MOONSHOT_KIMI_K2_7_CODE: String = "moonshot/kimi-k2.7-code"
+    public static let MODEL_MOONSHOT_KIMI_K2_THINKING: String = "moonshot/kimi-k2-thinking"
     public static let MODEL_MOONSHOT_KIMI_K3: String = "moonshot/kimi-k3"
     public static let MODEL_MOONSHOT_KIMI_K3_1_PRO: String = "moonshot/kimi-k3.1-pro"
     @available(*, deprecated, message: "Model 'nemotron-nano-12b-v2' is retired.")
@@ -489,7 +530,12 @@ public enum NRouterModels {
     public static let MODEL_NVIDIA_NEMOTRON_3_5_SUPER_VL: String = "nvidia/nemotron-3.5-super-vl"
     public static let MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B: String = "nvidia/nemotron-3-super-120b-a12b"
     public static let MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B: String = "nvidia/nemotron-3-ultra-550b-a55b"
+    @available(*, deprecated, message: "Model 'nvidia/nemotron-content-safety-3.5' is retired.")
     public static let MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5: String = "nvidia/nemotron-content-safety-3.5"
+    public static let MODEL_NVIDIA_NEMOTRON_NANO_12B_V2: String = "nvidia/nemotron-nano-12b-v2"
+    public static let MODEL_NVIDIA_NEMOTRON_NANO_3_30B: String = "nvidia/nemotron-nano-3-30b"
+    public static let MODEL_NVIDIA_NEMOTRON_NANO_9B_V2: String = "nvidia/nemotron-nano-9b-v2"
+    public static let MODEL_NVIDIA_NEMOTRON_SUPER_3_120B: String = "nvidia/nemotron-super-3-120b"
     @available(*, deprecated, message: "Model 'o1' is retired.")
     public static let MODEL_O1: String = "o1"
     @available(*, deprecated, message: "Model 'o1-2024-12-17' is retired.")
@@ -512,11 +558,17 @@ public enum NRouterModels {
     public static let MODEL_O4_MINI_2025_04_16: String = "o4-mini-2025-04-16"
     public static let MODEL_OPENAI_GPT_4O: String = "openai/gpt-4o"
     public static let MODEL_OPENAI_GPT_4O_MINI: String = "openai/gpt-4o-mini"
+    public static let MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE: String = "openai/gpt-4o-mini-transcribe"
+    public static let MODEL_OPENAI_GPT_4O_MINI_TTS: String = "openai/gpt-4o-mini-tts"
+    public static let MODEL_OPENAI_GPT_4O_TRANSCRIBE: String = "openai/gpt-4o-transcribe"
+    public static let MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE: String = "openai/gpt-4o-transcribe-diarize"
     public static let MODEL_OPENAI_GPT_4_1: String = "openai/gpt-4.1"
     public static let MODEL_OPENAI_GPT_4_1_MINI: String = "openai/gpt-4.1-mini"
+    @available(*, deprecated, message: "Model 'openai/gpt-5' is retired.")
     public static let MODEL_OPENAI_GPT_5: String = "openai/gpt-5"
     public static let MODEL_OPENAI_GPT_5_1: String = "openai/gpt-5.1"
     public static let MODEL_OPENAI_GPT_5_2: String = "openai/gpt-5.2"
+    public static let MODEL_OPENAI_GPT_5_2_PRO: String = "openai/gpt-5.2-pro"
     public static let MODEL_OPENAI_GPT_5_3_CODEX: String = "openai/gpt-5.3-codex"
     public static let MODEL_OPENAI_GPT_5_4: String = "openai/gpt-5.4"
     public static let MODEL_OPENAI_GPT_5_4_MINI: String = "openai/gpt-5.4-mini"
@@ -525,17 +577,38 @@ public enum NRouterModels {
     public static let MODEL_OPENAI_GPT_5_5: String = "openai/gpt-5.5"
     public static let MODEL_OPENAI_GPT_5_5_PRO: String = "openai/gpt-5.5-pro"
     public static let MODEL_OPENAI_GPT_5_6_LUNA: String = "openai/gpt-5.6-luna"
+    public static let MODEL_OPENAI_GPT_5_6_SOL: String = "openai/gpt-5.6-sol"
     public static let MODEL_OPENAI_GPT_5_6_TERRA: String = "openai/gpt-5.6-terra"
     public static let MODEL_OPENAI_GPT_5_MINI: String = "openai/gpt-5-mini"
+    @available(*, deprecated, message: "Model 'openai/gpt-5-nano' is retired.")
     public static let MODEL_OPENAI_GPT_5_NANO: String = "openai/gpt-5-nano"
+    public static let MODEL_OPENAI_GPT_5_PRO: String = "openai/gpt-5-pro"
     public static let MODEL_OPENAI_GPT_5_SEARCH_API: String = "openai/gpt-5-search-api"
+    public static let MODEL_OPENAI_GPT_6_1_SOL: String = "openai/gpt-6.1-sol"
+    public static let MODEL_OPENAI_GPT_6_1_TERRA: String = "openai/gpt-6.1-terra"
     public static let MODEL_OPENAI_GPT_6_2_ASTRA: String = "openai/gpt-6.2-astra"
     public static let MODEL_OPENAI_GPT_6_2_SOL: String = "openai/gpt-6.2-sol"
+    public static let MODEL_OPENAI_GPT_6_ASTRA: String = "openai/gpt-6-astra"
+    public static let MODEL_OPENAI_GPT_6_LUNA: String = "openai/gpt-6-luna"
     public static let MODEL_OPENAI_GPT_6_SOL: String = "openai/gpt-6-sol"
+    public static let MODEL_OPENAI_GPT_IMAGE_1_5: String = "openai/gpt-image-1.5"
+    public static let MODEL_OPENAI_GPT_IMAGE_1_MINI: String = "openai/gpt-image-1-mini"
+    public static let MODEL_OPENAI_GPT_IMAGE_2: String = "openai/gpt-image-2"
+    public static let MODEL_OPENAI_GPT_IMAGE_2_5_FLARE: String = "openai/gpt-image-2.5-flare"
+    public static let MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST: String = "openai/gpt-image-2.5-sunburst"
     public static let MODEL_OPENAI_GPT_OSS_120B: String = "openai/gpt-oss-120b"
     public static let MODEL_OPENAI_GPT_OSS_120B_ULTRA: String = "openai/gpt-oss-120b-ultra"
     public static let MODEL_OPENAI_GPT_OSS_20B: String = "openai/gpt-oss-20b"
+    public static let MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B: String = "openai/gpt-oss-safeguard-120b"
+    public static let MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B: String = "openai/gpt-oss-safeguard-20b"
+    @available(*, deprecated, message: "Model 'openai/o3' is retired.")
     public static let MODEL_OPENAI_O3: String = "openai/o3"
+    public static let MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE: String = "openai/text-embedding-3-large"
+    public static let MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL: String = "openai/text-embedding-3-small"
+    public static let MODEL_OPENAI_TEXT_EMBEDDING_ADA_002: String = "openai/text-embedding-ada-002"
+    public static let MODEL_OPENAI_TTS_1: String = "openai/tts-1"
+    public static let MODEL_OPENAI_TTS_1_HD: String = "openai/tts-1-hd"
+    public static let MODEL_OPENAI_WHISPER_1: String = "openai/whisper-1"
     @available(*, deprecated, message: "Model 'palmyra-vision-7b' is retired.")
     public static let MODEL_PALMYRA_VISION_7B: String = "palmyra-vision-7b"
     @available(*, deprecated, message: "Model 'Phi-4' is retired.")
@@ -739,9 +812,14 @@ public enum NRouterModels {
     public static let MODEL_XIAOMI_MIMO_V2_6_PRO: String = "xiaomi/mimo-v2.6-pro"
     public static let MODEL_ZAI_GLM_4_6: String = "zai/glm-4.6"
     public static let MODEL_ZAI_GLM_4_7: String = "zai/glm-4.7"
+    public static let MODEL_ZAI_GLM_4_7_FLASH: String = "zai/glm-4.7-flash"
+    public static let MODEL_ZAI_GLM_5: String = "zai/glm-5"
+    public static let MODEL_ZAI_GLM_5_1: String = "zai/glm-5.1"
     public static let MODEL_ZAI_GLM_5_2: String = "zai/glm-5.2"
+    public static let MODEL_ZAI_GLM_5_2_FAST_PREVIEW: String = "zai/glm-5.2-fast-preview"
     public static let MODEL_ZAI_GLM_5_3: String = "zai/glm-5.3"
     public static let MODEL_ZAI_GLM_5_3_FLASH: String = "zai/glm-5.3-flash"
+    public static let MODEL_ZAI_GLM_5_3_PRIME: String = "zai/glm-5.3-prime"
     @available(*, deprecated, message: "Model 'ZHIPU/GLM-5.3' is retired.")
     public static let MODEL_ZHIPU_GLM_5_3: String = "ZHIPU/GLM-5.3"
 
@@ -749,6 +827,7 @@ public enum NRouterModels {
     public static let MODELS: [String: String] = [
         "ALIBABA_QWEN2_5_72B_INSTRUCT": "alibaba/qwen2.5-72b-instruct",
         "ALIBABA_QWEN3_14B": "alibaba/qwen3-14b",
+        "ALIBABA_QWEN3_235B_A22B_2507": "alibaba/qwen3-235b-a22b-2507",
         "ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507": "alibaba/qwen3-235b-a22b-instruct-2507",
         "ALIBABA_QWEN3_30B_A3B": "alibaba/qwen3-30b-a3b",
         "ALIBABA_QWEN3_32B": "alibaba/qwen3-32b",
@@ -763,33 +842,53 @@ public enum NRouterModels {
         "ALIBABA_QWEN3_6_35B_A3B": "alibaba/qwen3.6-35b-a3b",
         "ALIBABA_QWEN3_6_FLASH": "alibaba/qwen3.6-flash",
         "ALIBABA_QWEN3_6_PLUS": "alibaba/qwen3.6-plus",
+        "ALIBABA_QWEN3_7_FLASH": "alibaba/qwen3.7-flash",
         "ALIBABA_QWEN3_7_MAX": "alibaba/qwen3.7-max",
+        "ALIBABA_QWEN3_7_MAX_PREVIEW": "alibaba/qwen3.7-max-preview",
+        "ALIBABA_QWEN3_7_PLUS": "alibaba/qwen3.7-plus",
         "ALIBABA_QWEN3_8_27B": "alibaba/qwen3.8-27b",
+        "ALIBABA_QWEN3_8_2_4T_A95B": "alibaba/qwen3.8-2.4t-a95b",
         "ALIBABA_QWEN3_8_FLASH": "alibaba/qwen3.8-flash",
         "ALIBABA_QWEN3_8_MAX": "alibaba/qwen3.8-max",
+        "ALIBABA_QWEN3_8_MAX_0902": "alibaba/qwen3.8-max-0902",
+        "ALIBABA_QWEN3_CODER_30B_A3B": "alibaba/qwen3-coder-30b-a3b",
+        "ALIBABA_QWEN3_CODER_480B_A35B": "alibaba/qwen3-coder-480b-a35b",
         "ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO": "alibaba/qwen3-coder-480b-a35b-instruct-turbo",
         "ALIBABA_QWEN3_CODER_FLASH": "alibaba/qwen3-coder-flash",
+        "ALIBABA_QWEN3_NEXT_80B_A3B": "alibaba/qwen3-next-80b-a3b",
         "ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT": "alibaba/qwen3-next-80b-a3b-instruct",
+        "ALIBABA_QWEN3_VL_235B_A22B": "alibaba/qwen3-vl-235b-a22b",
         "ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT": "alibaba/qwen3-vl-235b-a22b-instruct",
         "ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT": "alibaba/qwen3-vl-30b-a3b-instruct",
+        "ALIBABA_QWEN3_VL_PLUS": "alibaba/qwen3-vl-plus",
         "ALIBABA_QWEN4_MAX": "alibaba/qwen4-max",
         "ALIBABA_QWEN_FLASH": "alibaba/qwen-flash",
+        "ALIBABA_QWEN_FLASH_CHARACTER": "alibaba/qwen-flash-character",
         "ALIBABA_QWEN_MAX": "alibaba/qwen-max",
+        "ALIBABA_QWEN_MT_FLASH": "alibaba/qwen-mt-flash",
+        "ALIBABA_QWEN_MT_LITE": "alibaba/qwen-mt-lite",
+        "ALIBABA_QWEN_MT_PLUS": "alibaba/qwen-mt-plus",
         "ALIBABA_QWEN_PLUS": "alibaba/qwen-plus",
+        "ALIBABA_QWEN_PLUS_CHARACTER": "alibaba/qwen-plus-character",
+        "ALIBABA_QWEN_PLUS_CHARACTER_JA": "alibaba/qwen-plus-character-ja",
+        "ALIBABA_QWEN_VL_OCR": "alibaba/qwen-vl-ocr",
         "AMAZON_NOVA_2_LITE": "amazon/nova-2-lite",
         "AMAZON_NOVA_LITE_V1": "amazon/nova-lite-v1",
         "AMAZON_NOVA_MICRO_V1": "amazon/nova-micro-v1",
         "AMAZON_NOVA_PRO_V1": "amazon/nova-pro-v1",
         "ANTHROPIC_CLAUDE_FABLE_5": "anthropic/claude-fable-5",
+        "ANTHROPIC_CLAUDE_FABLE_5_1": "anthropic/claude-fable-5-1",
         "ANTHROPIC_CLAUDE_FABLE_5_2": "anthropic/claude-fable-5-2",
         "ANTHROPIC_CLAUDE_HAIKU_4_5": "anthropic/claude-haiku-4-5",
         "ANTHROPIC_CLAUDE_HAIKU_5_5": "anthropic/claude-haiku-5-5",
+        "ANTHROPIC_CLAUDE_OPUS_4_5": "anthropic/claude-opus-4-5",
         "ANTHROPIC_CLAUDE_OPUS_4_6": "anthropic/claude-opus-4-6",
         "ANTHROPIC_CLAUDE_OPUS_4_7": "anthropic/claude-opus-4-7",
         "ANTHROPIC_CLAUDE_OPUS_4_8": "anthropic/claude-opus-4-8",
         "ANTHROPIC_CLAUDE_OPUS_5": "anthropic/claude-opus-5",
         "ANTHROPIC_CLAUDE_OPUS_5_5": "anthropic/claude-opus-5-5",
         "ANTHROPIC_CLAUDE_SONNET_4_6": "anthropic/claude-sonnet-4-6",
+        "ANTHROPIC_CLAUDE_SONNET_5": "anthropic/claude-sonnet-5",
         "ANTHROPIC_CLAUDE_SONNET_5_5": "anthropic/claude-sonnet-5-5",
         "BYTEDANCE_SEED_2_0_CODE": "bytedance/seed-2.0-code",
         "BYTEDANCE_SEED_2_0_PRO": "bytedance/seed-2.0-pro",
@@ -989,6 +1088,8 @@ public enum NRouterModels {
         "LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8": "Llama-4-Maverick-17B-128E-Instruct-FP8",
         "LLAMA_4_SCOUT_17B_16E_INSTRUCT": "Llama-4-Scout-17B-16E-Instruct",
         "MAGISTRAL_SMALL_2509": "magistral-small-2509",
+        "META_LLAMA4_MAVERICK_17B_INSTRUCT": "meta/llama4-maverick-17b-instruct",
+        "META_LLAMA4_SCOUT_17B_INSTRUCT": "meta/llama4-scout-17b-instruct",
         "META_LLAMA_3_1_70B_INSTRUCT": "meta/llama-3.1-70b-instruct",
         "META_LLAMA_3_1_8B_INSTRUCT": "meta/llama-3.1-8b-instruct",
         "META_LLAMA_3_1_8B_INSTRUCT_TURBO": "meta/llama-3.1-8b-instruct-turbo",
@@ -999,6 +1100,7 @@ public enum NRouterModels {
         "META_LLAMA_3_2_90B_VISION": "meta/llama-3.2-90b-vision-instruct",
         "META_LLAMA_3_2_90B_VISION_INSTRUCT": "meta/llama-3.2-90b-vision-instruct",
         "META_LLAMA_3_3_70B_INSTRUCT": "meta/llama-3.3-70b-instruct",
+        "META_LLAMA_3_3_70B_INSTRUCT_TURBO": "meta/llama-3.3-70b-instruct-turbo",
         "META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8": "meta/llama-4-maverick-17b-128e-instruct-fp8",
         "META_LLAMA_4_SCOUT_17B_16E_INSTRUCT": "meta/llama-4-scout-17b-16e-instruct",
         "META_LLAMA_GUARD_4_12B": "meta/llama-guard-4-12b",
@@ -1013,20 +1115,32 @@ public enum NRouterModels {
         "MINIMAX_M2_1": "minimax-m2.1",
         "MINIMAX_M2_5": "minimax-m2.5",
         "MINIMAX_M2_MAAS": "minimax-m2-maas",
+        "MINIMAX_MINIMAX_M2": "minimax/minimax-m2",
+        "MINIMAX_MINIMAX_M2_1": "minimax/minimax-m2.1",
+        "MINIMAX_MINIMAX_M2_5": "minimax/minimax-m2.5",
         "MINIMAX_MINIMAX_M3": "minimax/minimax-m3",
         "MINISTRAL_3_14B_INSTRUCT": "ministral-3-14b-instruct",
         "MINISTRAL_3_3B_INSTRUCT": "ministral-3-3b-instruct",
         "MINISTRAL_3_8B_INSTRUCT": "ministral-3-8b-instruct",
+        "MISTRAL_DEVSTRAL_2_123B": "mistral/devstral-2-123b",
         "MISTRAL_LARGE_3_675B_INSTRUCT": "mistral-large-3-675b-instruct",
+        "MISTRAL_MAGISTRAL_SMALL_2509": "mistral/magistral-small-2509",
         "MISTRAL_MEDIUM_2505": "mistral-medium-2505",
+        "MISTRAL_MINISTRAL_3_14B_INSTRUCT": "mistral/ministral-3-14b-instruct",
+        "MISTRAL_MINISTRAL_3_3B_INSTRUCT": "mistral/ministral-3-3b-instruct",
+        "MISTRAL_MINISTRAL_3_8B_INSTRUCT": "mistral/ministral-3-8b-instruct",
+        "MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT": "mistral/mistral-large-3-675b-instruct",
         "MISTRAL_MISTRAL_MEDIUM_2505": "mistral/mistral-medium-2505",
         "MISTRAL_MISTRAL_NEMO_INSTRUCT_2407": "mistral/mistral-nemo-instruct-2407",
         "MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501": "mistral/mistral-small-24b-instruct-2501",
         "MISTRAL_MISTRAL_SMALL_2503": "mistral/mistral-small-2503",
         "MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506": "mistral/mistral-small-3.2-24b-instruct-2506",
+        "MISTRAL_PIXTRAL_LARGE_2502": "mistral/pixtral-large-2502",
         "MISTRAL_SMALL_2503": "mistral-small-2503",
+        "MOONSHOT_KIMI_K2_5": "moonshot/kimi-k2.5",
         "MOONSHOT_KIMI_K2_6": "moonshot/kimi-k2.6",
         "MOONSHOT_KIMI_K2_7_CODE": "moonshot/kimi-k2.7-code",
+        "MOONSHOT_KIMI_K2_THINKING": "moonshot/kimi-k2-thinking",
         "MOONSHOT_KIMI_K3": "moonshot/kimi-k3",
         "MOONSHOT_KIMI_K3_1_PRO": "moonshot/kimi-k3.1-pro",
         "NEMOTRON_NANO_12B_V2": "nemotron-nano-12b-v2",
@@ -1040,6 +1154,10 @@ public enum NRouterModels {
         "NVIDIA_NEMOTRON_3_SUPER_120B_A12B": "nvidia/nemotron-3-super-120b-a12b",
         "NVIDIA_NEMOTRON_3_ULTRA_550B_A55B": "nvidia/nemotron-3-ultra-550b-a55b",
         "NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5": "nvidia/nemotron-content-safety-3.5",
+        "NVIDIA_NEMOTRON_NANO_12B_V2": "nvidia/nemotron-nano-12b-v2",
+        "NVIDIA_NEMOTRON_NANO_3_30B": "nvidia/nemotron-nano-3-30b",
+        "NVIDIA_NEMOTRON_NANO_9B_V2": "nvidia/nemotron-nano-9b-v2",
+        "NVIDIA_NEMOTRON_SUPER_3_120B": "nvidia/nemotron-super-3-120b",
         "O1": "o1",
         "O1_2024_12_17": "o1-2024-12-17",
         "O1_PRO": "o1-pro",
@@ -1052,11 +1170,16 @@ public enum NRouterModels {
         "O4_MINI_2025_04_16": "o4-mini-2025-04-16",
         "OPENAI_GPT_4O": "openai/gpt-4o",
         "OPENAI_GPT_4O_MINI": "openai/gpt-4o-mini",
+        "OPENAI_GPT_4O_MINI_TRANSCRIBE": "openai/gpt-4o-mini-transcribe",
+        "OPENAI_GPT_4O_MINI_TTS": "openai/gpt-4o-mini-tts",
+        "OPENAI_GPT_4O_TRANSCRIBE": "openai/gpt-4o-transcribe",
+        "OPENAI_GPT_4O_TRANSCRIBE_DIARIZE": "openai/gpt-4o-transcribe-diarize",
         "OPENAI_GPT_4_1": "openai/gpt-4.1",
         "OPENAI_GPT_4_1_MINI": "openai/gpt-4.1-mini",
         "OPENAI_GPT_5": "openai/gpt-5",
         "OPENAI_GPT_5_1": "openai/gpt-5.1",
         "OPENAI_GPT_5_2": "openai/gpt-5.2",
+        "OPENAI_GPT_5_2_PRO": "openai/gpt-5.2-pro",
         "OPENAI_GPT_5_3_CODEX": "openai/gpt-5.3-codex",
         "OPENAI_GPT_5_4": "openai/gpt-5.4",
         "OPENAI_GPT_5_4_MINI": "openai/gpt-5.4-mini",
@@ -1065,17 +1188,36 @@ public enum NRouterModels {
         "OPENAI_GPT_5_5": "openai/gpt-5.5",
         "OPENAI_GPT_5_5_PRO": "openai/gpt-5.5-pro",
         "OPENAI_GPT_5_6_LUNA": "openai/gpt-5.6-luna",
+        "OPENAI_GPT_5_6_SOL": "openai/gpt-5.6-sol",
         "OPENAI_GPT_5_6_TERRA": "openai/gpt-5.6-terra",
         "OPENAI_GPT_5_MINI": "openai/gpt-5-mini",
         "OPENAI_GPT_5_NANO": "openai/gpt-5-nano",
+        "OPENAI_GPT_5_PRO": "openai/gpt-5-pro",
         "OPENAI_GPT_5_SEARCH_API": "openai/gpt-5-search-api",
+        "OPENAI_GPT_6_1_SOL": "openai/gpt-6.1-sol",
+        "OPENAI_GPT_6_1_TERRA": "openai/gpt-6.1-terra",
         "OPENAI_GPT_6_2_ASTRA": "openai/gpt-6.2-astra",
         "OPENAI_GPT_6_2_SOL": "openai/gpt-6.2-sol",
+        "OPENAI_GPT_6_ASTRA": "openai/gpt-6-astra",
+        "OPENAI_GPT_6_LUNA": "openai/gpt-6-luna",
         "OPENAI_GPT_6_SOL": "openai/gpt-6-sol",
+        "OPENAI_GPT_IMAGE_1_5": "openai/gpt-image-1.5",
+        "OPENAI_GPT_IMAGE_1_MINI": "openai/gpt-image-1-mini",
+        "OPENAI_GPT_IMAGE_2": "openai/gpt-image-2",
+        "OPENAI_GPT_IMAGE_2_5_FLARE": "openai/gpt-image-2.5-flare",
+        "OPENAI_GPT_IMAGE_2_5_SUNBURST": "openai/gpt-image-2.5-sunburst",
         "OPENAI_GPT_OSS_120B": "openai/gpt-oss-120b",
         "OPENAI_GPT_OSS_120B_ULTRA": "openai/gpt-oss-120b-ultra",
         "OPENAI_GPT_OSS_20B": "openai/gpt-oss-20b",
+        "OPENAI_GPT_OSS_SAFEGUARD_120B": "openai/gpt-oss-safeguard-120b",
+        "OPENAI_GPT_OSS_SAFEGUARD_20B": "openai/gpt-oss-safeguard-20b",
         "OPENAI_O3": "openai/o3",
+        "OPENAI_TEXT_EMBEDDING_3_LARGE": "openai/text-embedding-3-large",
+        "OPENAI_TEXT_EMBEDDING_3_SMALL": "openai/text-embedding-3-small",
+        "OPENAI_TEXT_EMBEDDING_ADA_002": "openai/text-embedding-ada-002",
+        "OPENAI_TTS_1": "openai/tts-1",
+        "OPENAI_TTS_1_HD": "openai/tts-1-hd",
+        "OPENAI_WHISPER_1": "openai/whisper-1",
         "PALMYRA_VISION_7B": "palmyra-vision-7b",
         "PHI_4": "Phi-4",
         "PHI_4_MINI_INSTRUCT": "Phi-4-mini-instruct",
@@ -1181,9 +1323,14 @@ public enum NRouterModels {
         "XIAOMI_MIMO_V2_6_PRO": "xiaomi/mimo-v2.6-pro",
         "ZAI_GLM_4_6": "zai/glm-4.6",
         "ZAI_GLM_4_7": "zai/glm-4.7",
+        "ZAI_GLM_4_7_FLASH": "zai/glm-4.7-flash",
+        "ZAI_GLM_5": "zai/glm-5",
+        "ZAI_GLM_5_1": "zai/glm-5.1",
         "ZAI_GLM_5_2": "zai/glm-5.2",
+        "ZAI_GLM_5_2_FAST_PREVIEW": "zai/glm-5.2-fast-preview",
         "ZAI_GLM_5_3": "zai/glm-5.3",
         "ZAI_GLM_5_3_FLASH": "zai/glm-5.3-flash",
+        "ZAI_GLM_5_3_PRIME": "zai/glm-5.3-prime",
         "ZHIPU_GLM_5_3": "ZHIPU/GLM-5.3",
     ]
 }

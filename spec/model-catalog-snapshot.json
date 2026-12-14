@@ -2,7 +2,7 @@
   "schema_version": 1,
   "catalog_revision": 1,
   "source": "/api/public/models",
-  "version": "2026-11-26",
+  "version": "2026-12-14",
   "models": [
     {
       "id": "Llama-3.3-70B-Instruct",
@@ -65,13 +65,55 @@
       "retired": false
     },
     {
+      "id": "alibaba/qwen-flash-character",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
       "id": "alibaba/qwen-max",
       "namespace": "canonical",
       "maker_key": "alibaba",
       "retired": false
     },
     {
+      "id": "alibaba/qwen-mt-flash",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen-mt-lite",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen-mt-plus",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
       "id": "alibaba/qwen-plus",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": true
+    },
+    {
+      "id": "alibaba/qwen-plus-character",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen-plus-character-ja",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen-vl-ocr",
       "namespace": "canonical",
       "maker_key": "alibaba",
       "retired": false
@@ -84,6 +126,12 @@
     },
     {
       "id": "alibaba/qwen3-14b",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3-235b-a22b-2507",
       "namespace": "canonical",
       "maker_key": "alibaba",
       "retired": false
@@ -107,6 +155,18 @@
       "retired": false
     },
     {
+      "id": "alibaba/qwen3-coder-30b-a3b",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3-coder-480b-a35b",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
       "id": "alibaba/qwen3-coder-480b-a35b-instruct-turbo",
       "namespace": "canonical",
       "maker_key": "alibaba",
@@ -119,7 +179,19 @@
       "retired": false
     },
     {
+      "id": "alibaba/qwen3-next-80b-a3b",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
       "id": "alibaba/qwen3-next-80b-a3b-instruct",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3-vl-235b-a22b",
       "namespace": "canonical",
       "maker_key": "alibaba",
       "retired": false
@@ -132,6 +204,12 @@
     },
     {
       "id": "alibaba/qwen3-vl-30b-a3b-instruct",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3-vl-plus",
       "namespace": "canonical",
       "maker_key": "alibaba",
       "retired": false
@@ -203,7 +281,31 @@
       "retired": false
     },
     {
+      "id": "alibaba/qwen3.7-flash",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
       "id": "alibaba/qwen3.7-max",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3.7-max-preview",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3.7-plus",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3.8-2.4t-a95b",
       "namespace": "canonical",
       "maker_key": "alibaba",
       "retired": false
@@ -222,6 +324,12 @@
     },
     {
       "id": "alibaba/qwen3.8-max",
+      "namespace": "canonical",
+      "maker_key": "alibaba",
+      "retired": false
+    },
+    {
+      "id": "alibaba/qwen3.8-max-0902",
       "namespace": "canonical",
       "maker_key": "alibaba",
       "retired": false
@@ -263,6 +371,12 @@
       "retired": false
     },
     {
+      "id": "anthropic/claude-fable-5-1",
+      "namespace": "canonical",
+      "maker_key": "anthropic",
+      "retired": false
+    },
+    {
       "id": "anthropic/claude-fable-5-2",
       "namespace": "canonical",
       "maker_key": "anthropic",
@@ -276,6 +390,12 @@
     },
     {
       "id": "anthropic/claude-haiku-5-5",
+      "namespace": "canonical",
+      "maker_key": "anthropic",
+      "retired": false
+    },
+    {
+      "id": "anthropic/claude-opus-4-5",
       "namespace": "canonical",
       "maker_key": "anthropic",
       "retired": false
@@ -312,6 +432,12 @@
     },
     {
       "id": "anthropic/claude-sonnet-4-6",
+      "namespace": "canonical",
+      "maker_key": "anthropic",
+      "retired": false
+    },
+    {
+      "id": "anthropic/claude-sonnet-5",
       "namespace": "canonical",
       "maker_key": "anthropic",
       "retired": false
@@ -722,7 +848,7 @@
       "id": "google/gemini-3.1-pro",
       "namespace": "canonical",
       "maker_key": "google",
-      "retired": false
+      "retired": true
     },
     {
       "id": "google/gemini-3.5-flash",
@@ -1436,13 +1562,13 @@
       "id": "meta/llama-3.1-70b-instruct",
       "namespace": "canonical",
       "maker_key": "meta",
-      "retired": true
+      "retired": false
     },
     {
       "id": "meta/llama-3.1-8b-instruct",
       "namespace": "canonical",
       "maker_key": "meta",
-      "retired": true
+      "retired": false
     },
     {
       "id": "meta/llama-3.1-8b-instruct-turbo",
@@ -1481,6 +1607,12 @@
       "retired": false
     },
     {
+      "id": "meta/llama-3.3-70b-instruct-turbo",
+      "namespace": "canonical",
+      "maker_key": "meta",
+      "retired": false
+    },
+    {
       "id": "meta/llama-4-maverick-17b-128e-instruct-fp8",
       "namespace": "canonical",
       "maker_key": "meta",
@@ -1496,25 +1628,37 @@
       "id": "meta/llama-guard-4-12b",
       "namespace": "canonical",
       "maker_key": "meta",
+      "retired": true
+    },
+    {
+      "id": "meta/llama4-maverick-17b-instruct",
+      "namespace": "canonical",
+      "maker_key": "meta",
+      "retired": false
+    },
+    {
+      "id": "meta/llama4-scout-17b-instruct",
+      "namespace": "canonical",
+      "maker_key": "meta",
       "retired": false
     },
     {
       "id": "meta/muse-ember-1.0",
       "namespace": "canonical",
       "maker_key": "meta",
-      "retired": false
+      "retired": true
     },
     {
       "id": "meta/muse-spark-1.1",
       "namespace": "canonical",
       "maker_key": "meta",
-      "retired": false
+      "retired": true
     },
     {
       "id": "meta/muse-wonder-1.0",
       "namespace": "canonical",
       "maker_key": "meta",
-      "retired": false
+      "retired": true
     },
     {
       "id": "microsoft/phi-4",
@@ -1565,10 +1709,28 @@
       "retired": true
     },
     {
-      "id": "minimax/minimax-m3",
+      "id": "minimax/minimax-m2",
       "namespace": "canonical",
       "maker_key": "minimax",
       "retired": false
+    },
+    {
+      "id": "minimax/minimax-m2.1",
+      "namespace": "canonical",
+      "maker_key": "minimax",
+      "retired": false
+    },
+    {
+      "id": "minimax/minimax-m2.5",
+      "namespace": "canonical",
+      "maker_key": "minimax",
+      "retired": false
+    },
+    {
+      "id": "minimax/minimax-m3",
+      "namespace": "canonical",
+      "maker_key": "minimax",
+      "retired": true
     },
     {
       "id": "ministral-3-14b-instruct",
@@ -1607,6 +1769,42 @@
       "retired": true
     },
     {
+      "id": "mistral/devstral-2-123b",
+      "namespace": "canonical",
+      "maker_key": "mistral",
+      "retired": false
+    },
+    {
+      "id": "mistral/magistral-small-2509",
+      "namespace": "canonical",
+      "maker_key": "mistral",
+      "retired": false
+    },
+    {
+      "id": "mistral/ministral-3-14b-instruct",
+      "namespace": "canonical",
+      "maker_key": "mistral",
+      "retired": false
+    },
+    {
+      "id": "mistral/ministral-3-3b-instruct",
+      "namespace": "canonical",
+      "maker_key": "mistral",
+      "retired": false
+    },
+    {
+      "id": "mistral/ministral-3-8b-instruct",
+      "namespace": "canonical",
+      "maker_key": "mistral",
+      "retired": false
+    },
+    {
+      "id": "mistral/mistral-large-3-675b-instruct",
+      "namespace": "canonical",
+      "maker_key": "mistral",
+      "retired": false
+    },
+    {
       "id": "mistral/mistral-medium-2505",
       "namespace": "canonical",
       "maker_key": "mistral",
@@ -1634,6 +1832,24 @@
       "id": "mistral/mistral-small-3.2-24b-instruct-2506",
       "namespace": "canonical",
       "maker_key": "mistral",
+      "retired": false
+    },
+    {
+      "id": "mistral/pixtral-large-2502",
+      "namespace": "canonical",
+      "maker_key": "mistral",
+      "retired": false
+    },
+    {
+      "id": "moonshot/kimi-k2-thinking",
+      "namespace": "canonical",
+      "maker_key": "moonshot",
+      "retired": false
+    },
+    {
+      "id": "moonshot/kimi-k2.5",
+      "namespace": "canonical",
+      "maker_key": "moonshot",
       "retired": false
     },
     {
@@ -1724,6 +1940,30 @@
       "id": "nvidia/nemotron-content-safety-3.5",
       "namespace": "canonical",
       "maker_key": "nvidia",
+      "retired": true
+    },
+    {
+      "id": "nvidia/nemotron-nano-12b-v2",
+      "namespace": "canonical",
+      "maker_key": "nvidia",
+      "retired": false
+    },
+    {
+      "id": "nvidia/nemotron-nano-3-30b",
+      "namespace": "canonical",
+      "maker_key": "nvidia",
+      "retired": false
+    },
+    {
+      "id": "nvidia/nemotron-nano-9b-v2",
+      "namespace": "canonical",
+      "maker_key": "nvidia",
+      "retired": false
+    },
+    {
+      "id": "nvidia/nemotron-super-3-120b",
+      "namespace": "canonical",
+      "maker_key": "nvidia",
       "retired": false
     },
     {
@@ -1811,10 +2051,34 @@
       "retired": false
     },
     {
-      "id": "openai/gpt-5",
+      "id": "openai/gpt-4o-mini-transcribe",
       "namespace": "canonical",
       "maker_key": "openai",
       "retired": false
+    },
+    {
+      "id": "openai/gpt-4o-mini-tts",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-4o-transcribe",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-4o-transcribe-diarize",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-5",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": true
     },
     {
       "id": "openai/gpt-5-mini",
@@ -1824,6 +2088,12 @@
     },
     {
       "id": "openai/gpt-5-nano",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": true
+    },
+    {
+      "id": "openai/gpt-5-pro",
       "namespace": "canonical",
       "maker_key": "openai",
       "retired": false
@@ -1842,6 +2112,12 @@
     },
     {
       "id": "openai/gpt-5.2",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-5.2-pro",
       "namespace": "canonical",
       "maker_key": "openai",
       "retired": false
@@ -1895,13 +2171,43 @@
       "retired": false
     },
     {
+      "id": "openai/gpt-5.6-sol",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
       "id": "openai/gpt-5.6-terra",
       "namespace": "canonical",
       "maker_key": "openai",
       "retired": false
     },
     {
+      "id": "openai/gpt-6-astra",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
       "id": "openai/gpt-6-sol",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-6.1-sol",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-6.1-terra",
       "namespace": "canonical",
       "maker_key": "openai",
       "retired": false
@@ -1914,6 +2220,36 @@
     },
     {
       "id": "openai/gpt-6.2-sol",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-image-1-mini",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-image-1.5",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-image-2",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-image-2.5-flare",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-image-2.5-sunburst",
       "namespace": "canonical",
       "maker_key": "openai",
       "retired": false
@@ -1937,7 +2273,55 @@
       "retired": false
     },
     {
+      "id": "openai/gpt-oss-safeguard-120b",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/gpt-oss-safeguard-20b",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
       "id": "openai/o3",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": true
+    },
+    {
+      "id": "openai/text-embedding-3-large",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/text-embedding-3-small",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/text-embedding-ada-002",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/tts-1",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/tts-1-hd",
+      "namespace": "canonical",
+      "maker_key": "openai",
+      "retired": false
+    },
+    {
+      "id": "openai/whisper-1",
       "namespace": "canonical",
       "maker_key": "openai",
       "retired": false
@@ -2537,7 +2921,31 @@
       "retired": false
     },
     {
+      "id": "zai/glm-4.7-flash",
+      "namespace": "canonical",
+      "maker_key": "zai",
+      "retired": false
+    },
+    {
+      "id": "zai/glm-5",
+      "namespace": "canonical",
+      "maker_key": "zai",
+      "retired": false
+    },
+    {
+      "id": "zai/glm-5.1",
+      "namespace": "canonical",
+      "maker_key": "zai",
+      "retired": false
+    },
+    {
       "id": "zai/glm-5.2",
+      "namespace": "canonical",
+      "maker_key": "zai",
+      "retired": false
+    },
+    {
+      "id": "zai/glm-5.2-fast-preview",
       "namespace": "canonical",
       "maker_key": "zai",
       "retired": false
@@ -2550,6 +2958,12 @@
     },
     {
       "id": "zai/glm-5.3-flash",
+      "namespace": "canonical",
+      "maker_key": "zai",
+      "retired": false
+    },
+    {
+      "id": "zai/glm-5.3-prime",
       "namespace": "canonical",
       "maker_key": "zai",
       "retired": false

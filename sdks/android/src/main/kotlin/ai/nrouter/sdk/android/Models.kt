@@ -1,4 +1,4 @@
-// Generated from spec/model-catalog-snapshot.json (snapshot version: 2026-11-26, schema_version: 1, catalog_revision: 1).
+// Generated from spec/model-catalog-snapshot.json (snapshot version: 2026-12-14, schema_version: 1, catalog_revision: 1).
 // Do not edit by hand; run `node scripts/generate-model-constants.mjs` to regenerate.
 package ai.nrouter.sdk.android
 
@@ -6,6 +6,7 @@ package ai.nrouter.sdk.android
 public object NRouterModels {
     public const val MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT: String = "alibaba/qwen2.5-72b-instruct"
     public const val MODEL_ALIBABA_QWEN3_14B: String = "alibaba/qwen3-14b"
+    public const val MODEL_ALIBABA_QWEN3_235B_A22B_2507: String = "alibaba/qwen3-235b-a22b-2507"
     public const val MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507: String = "alibaba/qwen3-235b-a22b-instruct-2507"
     public const val MODEL_ALIBABA_QWEN3_30B_A3B: String = "alibaba/qwen3-30b-a3b"
     public const val MODEL_ALIBABA_QWEN3_32B: String = "alibaba/qwen3-32b"
@@ -20,33 +21,54 @@ public object NRouterModels {
     public const val MODEL_ALIBABA_QWEN3_6_35B_A3B: String = "alibaba/qwen3.6-35b-a3b"
     public const val MODEL_ALIBABA_QWEN3_6_FLASH: String = "alibaba/qwen3.6-flash"
     public const val MODEL_ALIBABA_QWEN3_6_PLUS: String = "alibaba/qwen3.6-plus"
+    public const val MODEL_ALIBABA_QWEN3_7_FLASH: String = "alibaba/qwen3.7-flash"
     public const val MODEL_ALIBABA_QWEN3_7_MAX: String = "alibaba/qwen3.7-max"
+    public const val MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW: String = "alibaba/qwen3.7-max-preview"
+    public const val MODEL_ALIBABA_QWEN3_7_PLUS: String = "alibaba/qwen3.7-plus"
     public const val MODEL_ALIBABA_QWEN3_8_27B: String = "alibaba/qwen3.8-27b"
+    public const val MODEL_ALIBABA_QWEN3_8_2_4T_A95B: String = "alibaba/qwen3.8-2.4t-a95b"
     public const val MODEL_ALIBABA_QWEN3_8_FLASH: String = "alibaba/qwen3.8-flash"
     public const val MODEL_ALIBABA_QWEN3_8_MAX: String = "alibaba/qwen3.8-max"
+    public const val MODEL_ALIBABA_QWEN3_8_MAX_0902: String = "alibaba/qwen3.8-max-0902"
+    public const val MODEL_ALIBABA_QWEN3_CODER_30B_A3B: String = "alibaba/qwen3-coder-30b-a3b"
+    public const val MODEL_ALIBABA_QWEN3_CODER_480B_A35B: String = "alibaba/qwen3-coder-480b-a35b"
     public const val MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO: String = "alibaba/qwen3-coder-480b-a35b-instruct-turbo"
     public const val MODEL_ALIBABA_QWEN3_CODER_FLASH: String = "alibaba/qwen3-coder-flash"
+    public const val MODEL_ALIBABA_QWEN3_NEXT_80B_A3B: String = "alibaba/qwen3-next-80b-a3b"
     public const val MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT: String = "alibaba/qwen3-next-80b-a3b-instruct"
+    public const val MODEL_ALIBABA_QWEN3_VL_235B_A22B: String = "alibaba/qwen3-vl-235b-a22b"
     public const val MODEL_ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT: String = "alibaba/qwen3-vl-235b-a22b-instruct"
     public const val MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT: String = "alibaba/qwen3-vl-30b-a3b-instruct"
+    public const val MODEL_ALIBABA_QWEN3_VL_PLUS: String = "alibaba/qwen3-vl-plus"
     public const val MODEL_ALIBABA_QWEN4_MAX: String = "alibaba/qwen4-max"
     public const val MODEL_ALIBABA_QWEN_FLASH: String = "alibaba/qwen-flash"
+    public const val MODEL_ALIBABA_QWEN_FLASH_CHARACTER: String = "alibaba/qwen-flash-character"
     public const val MODEL_ALIBABA_QWEN_MAX: String = "alibaba/qwen-max"
+    public const val MODEL_ALIBABA_QWEN_MT_FLASH: String = "alibaba/qwen-mt-flash"
+    public const val MODEL_ALIBABA_QWEN_MT_LITE: String = "alibaba/qwen-mt-lite"
+    public const val MODEL_ALIBABA_QWEN_MT_PLUS: String = "alibaba/qwen-mt-plus"
+    @Deprecated(message = "Model 'alibaba/qwen-plus' is retired.")
     public const val MODEL_ALIBABA_QWEN_PLUS: String = "alibaba/qwen-plus"
+    public const val MODEL_ALIBABA_QWEN_PLUS_CHARACTER: String = "alibaba/qwen-plus-character"
+    public const val MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA: String = "alibaba/qwen-plus-character-ja"
+    public const val MODEL_ALIBABA_QWEN_VL_OCR: String = "alibaba/qwen-vl-ocr"
     public const val MODEL_AMAZON_NOVA_2_LITE: String = "amazon/nova-2-lite"
     public const val MODEL_AMAZON_NOVA_LITE_V1: String = "amazon/nova-lite-v1"
     public const val MODEL_AMAZON_NOVA_MICRO_V1: String = "amazon/nova-micro-v1"
     public const val MODEL_AMAZON_NOVA_PRO_V1: String = "amazon/nova-pro-v1"
     public const val MODEL_ANTHROPIC_CLAUDE_FABLE_5: String = "anthropic/claude-fable-5"
+    public const val MODEL_ANTHROPIC_CLAUDE_FABLE_5_1: String = "anthropic/claude-fable-5-1"
     public const val MODEL_ANTHROPIC_CLAUDE_FABLE_5_2: String = "anthropic/claude-fable-5-2"
     public const val MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5: String = "anthropic/claude-haiku-4-5"
     public const val MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5: String = "anthropic/claude-haiku-5-5"
+    public const val MODEL_ANTHROPIC_CLAUDE_OPUS_4_5: String = "anthropic/claude-opus-4-5"
     public const val MODEL_ANTHROPIC_CLAUDE_OPUS_4_6: String = "anthropic/claude-opus-4-6"
     public const val MODEL_ANTHROPIC_CLAUDE_OPUS_4_7: String = "anthropic/claude-opus-4-7"
     public const val MODEL_ANTHROPIC_CLAUDE_OPUS_4_8: String = "anthropic/claude-opus-4-8"
     public const val MODEL_ANTHROPIC_CLAUDE_OPUS_5: String = "anthropic/claude-opus-5"
     public const val MODEL_ANTHROPIC_CLAUDE_OPUS_5_5: String = "anthropic/claude-opus-5-5"
     public const val MODEL_ANTHROPIC_CLAUDE_SONNET_4_6: String = "anthropic/claude-sonnet-4-6"
+    public const val MODEL_ANTHROPIC_CLAUDE_SONNET_5: String = "anthropic/claude-sonnet-5"
     public const val MODEL_ANTHROPIC_CLAUDE_SONNET_5_5: String = "anthropic/claude-sonnet-5-5"
     public const val MODEL_BYTEDANCE_SEED_2_0_CODE: String = "bytedance/seed-2.0-code"
     public const val MODEL_BYTEDANCE_SEED_2_0_PRO: String = "bytedance/seed-2.0-pro"
@@ -124,7 +146,7 @@ public object NRouterModels {
     public const val MODEL_GEMINI_2_5_PRO: String = "google/gemini-2.5-pro"
     @Deprecated(message = "Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE instead.", replaceWith = ReplaceWith("NRouterModels.MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE"))
     public const val MODEL_GEMINI_3_1_FLASH_LITE: String = "google/gemini-3.1-flash-lite"
-    @Deprecated(message = "Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_PRO instead.", replaceWith = ReplaceWith("NRouterModels.MODEL_GOOGLE_GEMINI_3_1_PRO"))
+    @Deprecated(message = "Model 'google/gemini-3.1-pro' is retired; compatibility alias for MODEL_GOOGLE_GEMINI_3_1_PRO.", replaceWith = ReplaceWith("NRouterModels.MODEL_GOOGLE_GEMINI_3_1_PRO"))
     public const val MODEL_GEMINI_3_1_PRO: String = "google/gemini-3.1-pro"
     @Deprecated(message = "Model 'gemini-3.1-pro-preview' is retired.")
     public const val MODEL_GEMINI_3_1_PRO_PREVIEW: String = "gemini-3.1-pro-preview"
@@ -183,6 +205,7 @@ public object NRouterModels {
     public const val MODEL_GOOGLE_GEMINI_2_5_FLASH: String = "google/gemini-2.5-flash"
     public const val MODEL_GOOGLE_GEMINI_2_5_PRO: String = "google/gemini-2.5-pro"
     public const val MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE: String = "google/gemini-3.1-flash-lite"
+    @Deprecated(message = "Model 'google/gemini-3.1-pro' is retired.")
     public const val MODEL_GOOGLE_GEMINI_3_1_PRO: String = "google/gemini-3.1-pro"
     public const val MODEL_GOOGLE_GEMINI_3_5_FLASH: String = "google/gemini-3.5-flash"
     public const val MODEL_GOOGLE_GEMINI_3_7_FLASH: String = "google/gemini-3.7-flash"
@@ -416,9 +439,9 @@ public object NRouterModels {
     public const val MODEL_LLAMA_4_SCOUT_17B_16E_INSTRUCT: String = "Llama-4-Scout-17B-16E-Instruct"
     @Deprecated(message = "Model 'magistral-small-2509' is retired.")
     public const val MODEL_MAGISTRAL_SMALL_2509: String = "magistral-small-2509"
-    @Deprecated(message = "Model 'meta/llama-3.1-70b-instruct' is retired.")
+    public const val MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT: String = "meta/llama4-maverick-17b-instruct"
+    public const val MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT: String = "meta/llama4-scout-17b-instruct"
     public const val MODEL_META_LLAMA_3_1_70B_INSTRUCT: String = "meta/llama-3.1-70b-instruct"
-    @Deprecated(message = "Model 'meta/llama-3.1-8b-instruct' is retired.")
     public const val MODEL_META_LLAMA_3_1_8B_INSTRUCT: String = "meta/llama-3.1-8b-instruct"
     public const val MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO: String = "meta/llama-3.1-8b-instruct-turbo"
     @Deprecated(message = "Model 'meta/llama-3.2-11b-vision-instruct' is retired; compatibility alias for MODEL_META_LLAMA_3_2_11B_VISION_INSTRUCT.", replaceWith = ReplaceWith("NRouterModels.MODEL_META_LLAMA_3_2_11B_VISION_INSTRUCT"))
@@ -434,11 +457,16 @@ public object NRouterModels {
     @Deprecated(message = "Model 'meta/llama-3.2-90b-vision-instruct' is retired.")
     public const val MODEL_META_LLAMA_3_2_90B_VISION_INSTRUCT: String = "meta/llama-3.2-90b-vision-instruct"
     public const val MODEL_META_LLAMA_3_3_70B_INSTRUCT: String = "meta/llama-3.3-70b-instruct"
+    public const val MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO: String = "meta/llama-3.3-70b-instruct-turbo"
     public const val MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8: String = "meta/llama-4-maverick-17b-128e-instruct-fp8"
     public const val MODEL_META_LLAMA_4_SCOUT_17B_16E_INSTRUCT: String = "meta/llama-4-scout-17b-16e-instruct"
+    @Deprecated(message = "Model 'meta/llama-guard-4-12b' is retired.")
     public const val MODEL_META_LLAMA_GUARD_4_12B: String = "meta/llama-guard-4-12b"
+    @Deprecated(message = "Model 'meta/muse-ember-1.0' is retired.")
     public const val MODEL_META_MUSE_EMBER_1_0: String = "meta/muse-ember-1.0"
+    @Deprecated(message = "Model 'meta/muse-spark-1.1' is retired.")
     public const val MODEL_META_MUSE_SPARK_1_1: String = "meta/muse-spark-1.1"
+    @Deprecated(message = "Model 'meta/muse-wonder-1.0' is retired.")
     public const val MODEL_META_MUSE_WONDER_1_0: String = "meta/muse-wonder-1.0"
     public const val MODEL_MICROSOFT_PHI_4: String = "microsoft/phi-4"
     public const val MODEL_MICROSOFT_PHI_4_MINI_REASONING: String = "microsoft/phi-4-mini-reasoning"
@@ -452,6 +480,10 @@ public object NRouterModels {
     public const val MODEL_MINIMAX_M2_5: String = "minimax-m2.5"
     @Deprecated(message = "Model 'minimax-m2-maas' is retired.")
     public const val MODEL_MINIMAX_M2_MAAS: String = "minimax-m2-maas"
+    public const val MODEL_MINIMAX_MINIMAX_M2: String = "minimax/minimax-m2"
+    public const val MODEL_MINIMAX_MINIMAX_M2_1: String = "minimax/minimax-m2.1"
+    public const val MODEL_MINIMAX_MINIMAX_M2_5: String = "minimax/minimax-m2.5"
+    @Deprecated(message = "Model 'minimax/minimax-m3' is retired.")
     public const val MODEL_MINIMAX_MINIMAX_M3: String = "minimax/minimax-m3"
     @Deprecated(message = "Model 'ministral-3-14b-instruct' is retired.")
     public const val MODEL_MINISTRAL_3_14B_INSTRUCT: String = "ministral-3-14b-instruct"
@@ -459,19 +491,28 @@ public object NRouterModels {
     public const val MODEL_MINISTRAL_3_3B_INSTRUCT: String = "ministral-3-3b-instruct"
     @Deprecated(message = "Model 'ministral-3-8b-instruct' is retired.")
     public const val MODEL_MINISTRAL_3_8B_INSTRUCT: String = "ministral-3-8b-instruct"
+    public const val MODEL_MISTRAL_DEVSTRAL_2_123B: String = "mistral/devstral-2-123b"
     @Deprecated(message = "Model 'mistral-large-3-675b-instruct' is retired.")
     public const val MODEL_MISTRAL_LARGE_3_675B_INSTRUCT: String = "mistral-large-3-675b-instruct"
+    public const val MODEL_MISTRAL_MAGISTRAL_SMALL_2509: String = "mistral/magistral-small-2509"
     @Deprecated(message = "Model 'mistral-medium-2505' is retired.")
     public const val MODEL_MISTRAL_MEDIUM_2505: String = "mistral-medium-2505"
+    public const val MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT: String = "mistral/ministral-3-14b-instruct"
+    public const val MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT: String = "mistral/ministral-3-3b-instruct"
+    public const val MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT: String = "mistral/ministral-3-8b-instruct"
+    public const val MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT: String = "mistral/mistral-large-3-675b-instruct"
     public const val MODEL_MISTRAL_MISTRAL_MEDIUM_2505: String = "mistral/mistral-medium-2505"
     public const val MODEL_MISTRAL_MISTRAL_NEMO_INSTRUCT_2407: String = "mistral/mistral-nemo-instruct-2407"
     public const val MODEL_MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501: String = "mistral/mistral-small-24b-instruct-2501"
     public const val MODEL_MISTRAL_MISTRAL_SMALL_2503: String = "mistral/mistral-small-2503"
     public const val MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506: String = "mistral/mistral-small-3.2-24b-instruct-2506"
+    public const val MODEL_MISTRAL_PIXTRAL_LARGE_2502: String = "mistral/pixtral-large-2502"
     @Deprecated(message = "Model 'mistral-small-2503' is retired.")
     public const val MODEL_MISTRAL_SMALL_2503: String = "mistral-small-2503"
+    public const val MODEL_MOONSHOT_KIMI_K2_5: String = "moonshot/kimi-k2.5"
     public const val MODEL_MOONSHOT_KIMI_K2_6: String = "moonshot/kimi-k2.6"
     public const val MODEL_MOONSHOT_KIMI_K2_7_CODE: String = "moonshot/kimi-k2.7-code"
+    public const val MODEL_MOONSHOT_KIMI_K2_THINKING: String = "moonshot/kimi-k2-thinking"
     public const val MODEL_MOONSHOT_KIMI_K3: String = "moonshot/kimi-k3"
     public const val MODEL_MOONSHOT_KIMI_K3_1_PRO: String = "moonshot/kimi-k3.1-pro"
     @Deprecated(message = "Model 'nemotron-nano-12b-v2' is retired.")
@@ -490,7 +531,12 @@ public object NRouterModels {
     public const val MODEL_NVIDIA_NEMOTRON_3_5_SUPER_VL: String = "nvidia/nemotron-3.5-super-vl"
     public const val MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B: String = "nvidia/nemotron-3-super-120b-a12b"
     public const val MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B: String = "nvidia/nemotron-3-ultra-550b-a55b"
+    @Deprecated(message = "Model 'nvidia/nemotron-content-safety-3.5' is retired.")
     public const val MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5: String = "nvidia/nemotron-content-safety-3.5"
+    public const val MODEL_NVIDIA_NEMOTRON_NANO_12B_V2: String = "nvidia/nemotron-nano-12b-v2"
+    public const val MODEL_NVIDIA_NEMOTRON_NANO_3_30B: String = "nvidia/nemotron-nano-3-30b"
+    public const val MODEL_NVIDIA_NEMOTRON_NANO_9B_V2: String = "nvidia/nemotron-nano-9b-v2"
+    public const val MODEL_NVIDIA_NEMOTRON_SUPER_3_120B: String = "nvidia/nemotron-super-3-120b"
     @Deprecated(message = "Model 'o1' is retired.")
     public const val MODEL_O1: String = "o1"
     @Deprecated(message = "Model 'o1-2024-12-17' is retired.")
@@ -513,11 +559,17 @@ public object NRouterModels {
     public const val MODEL_O4_MINI_2025_04_16: String = "o4-mini-2025-04-16"
     public const val MODEL_OPENAI_GPT_4O: String = "openai/gpt-4o"
     public const val MODEL_OPENAI_GPT_4O_MINI: String = "openai/gpt-4o-mini"
+    public const val MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE: String = "openai/gpt-4o-mini-transcribe"
+    public const val MODEL_OPENAI_GPT_4O_MINI_TTS: String = "openai/gpt-4o-mini-tts"
+    public const val MODEL_OPENAI_GPT_4O_TRANSCRIBE: String = "openai/gpt-4o-transcribe"
+    public const val MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE: String = "openai/gpt-4o-transcribe-diarize"
     public const val MODEL_OPENAI_GPT_4_1: String = "openai/gpt-4.1"
     public const val MODEL_OPENAI_GPT_4_1_MINI: String = "openai/gpt-4.1-mini"
+    @Deprecated(message = "Model 'openai/gpt-5' is retired.")
     public const val MODEL_OPENAI_GPT_5: String = "openai/gpt-5"
     public const val MODEL_OPENAI_GPT_5_1: String = "openai/gpt-5.1"
     public const val MODEL_OPENAI_GPT_5_2: String = "openai/gpt-5.2"
+    public const val MODEL_OPENAI_GPT_5_2_PRO: String = "openai/gpt-5.2-pro"
     public const val MODEL_OPENAI_GPT_5_3_CODEX: String = "openai/gpt-5.3-codex"
     public const val MODEL_OPENAI_GPT_5_4: String = "openai/gpt-5.4"
     public const val MODEL_OPENAI_GPT_5_4_MINI: String = "openai/gpt-5.4-mini"
@@ -526,17 +578,38 @@ public object NRouterModels {
     public const val MODEL_OPENAI_GPT_5_5: String = "openai/gpt-5.5"
     public const val MODEL_OPENAI_GPT_5_5_PRO: String = "openai/gpt-5.5-pro"
     public const val MODEL_OPENAI_GPT_5_6_LUNA: String = "openai/gpt-5.6-luna"
+    public const val MODEL_OPENAI_GPT_5_6_SOL: String = "openai/gpt-5.6-sol"
     public const val MODEL_OPENAI_GPT_5_6_TERRA: String = "openai/gpt-5.6-terra"
     public const val MODEL_OPENAI_GPT_5_MINI: String = "openai/gpt-5-mini"
+    @Deprecated(message = "Model 'openai/gpt-5-nano' is retired.")
     public const val MODEL_OPENAI_GPT_5_NANO: String = "openai/gpt-5-nano"
+    public const val MODEL_OPENAI_GPT_5_PRO: String = "openai/gpt-5-pro"
     public const val MODEL_OPENAI_GPT_5_SEARCH_API: String = "openai/gpt-5-search-api"
+    public const val MODEL_OPENAI_GPT_6_1_SOL: String = "openai/gpt-6.1-sol"
+    public const val MODEL_OPENAI_GPT_6_1_TERRA: String = "openai/gpt-6.1-terra"
     public const val MODEL_OPENAI_GPT_6_2_ASTRA: String = "openai/gpt-6.2-astra"
     public const val MODEL_OPENAI_GPT_6_2_SOL: String = "openai/gpt-6.2-sol"
+    public const val MODEL_OPENAI_GPT_6_ASTRA: String = "openai/gpt-6-astra"
+    public const val MODEL_OPENAI_GPT_6_LUNA: String = "openai/gpt-6-luna"
     public const val MODEL_OPENAI_GPT_6_SOL: String = "openai/gpt-6-sol"
+    public const val MODEL_OPENAI_GPT_IMAGE_1_5: String = "openai/gpt-image-1.5"
+    public const val MODEL_OPENAI_GPT_IMAGE_1_MINI: String = "openai/gpt-image-1-mini"
+    public const val MODEL_OPENAI_GPT_IMAGE_2: String = "openai/gpt-image-2"
+    public const val MODEL_OPENAI_GPT_IMAGE_2_5_FLARE: String = "openai/gpt-image-2.5-flare"
+    public const val MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST: String = "openai/gpt-image-2.5-sunburst"
     public const val MODEL_OPENAI_GPT_OSS_120B: String = "openai/gpt-oss-120b"
     public const val MODEL_OPENAI_GPT_OSS_120B_ULTRA: String = "openai/gpt-oss-120b-ultra"
     public const val MODEL_OPENAI_GPT_OSS_20B: String = "openai/gpt-oss-20b"
+    public const val MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B: String = "openai/gpt-oss-safeguard-120b"
+    public const val MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B: String = "openai/gpt-oss-safeguard-20b"
+    @Deprecated(message = "Model 'openai/o3' is retired.")
     public const val MODEL_OPENAI_O3: String = "openai/o3"
+    public const val MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE: String = "openai/text-embedding-3-large"
+    public const val MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL: String = "openai/text-embedding-3-small"
+    public const val MODEL_OPENAI_TEXT_EMBEDDING_ADA_002: String = "openai/text-embedding-ada-002"
+    public const val MODEL_OPENAI_TTS_1: String = "openai/tts-1"
+    public const val MODEL_OPENAI_TTS_1_HD: String = "openai/tts-1-hd"
+    public const val MODEL_OPENAI_WHISPER_1: String = "openai/whisper-1"
     @Deprecated(message = "Model 'palmyra-vision-7b' is retired.")
     public const val MODEL_PALMYRA_VISION_7B: String = "palmyra-vision-7b"
     @Deprecated(message = "Model 'Phi-4' is retired.")
@@ -740,9 +813,14 @@ public object NRouterModels {
     public const val MODEL_XIAOMI_MIMO_V2_6_PRO: String = "xiaomi/mimo-v2.6-pro"
     public const val MODEL_ZAI_GLM_4_6: String = "zai/glm-4.6"
     public const val MODEL_ZAI_GLM_4_7: String = "zai/glm-4.7"
+    public const val MODEL_ZAI_GLM_4_7_FLASH: String = "zai/glm-4.7-flash"
+    public const val MODEL_ZAI_GLM_5: String = "zai/glm-5"
+    public const val MODEL_ZAI_GLM_5_1: String = "zai/glm-5.1"
     public const val MODEL_ZAI_GLM_5_2: String = "zai/glm-5.2"
+    public const val MODEL_ZAI_GLM_5_2_FAST_PREVIEW: String = "zai/glm-5.2-fast-preview"
     public const val MODEL_ZAI_GLM_5_3: String = "zai/glm-5.3"
     public const val MODEL_ZAI_GLM_5_3_FLASH: String = "zai/glm-5.3-flash"
+    public const val MODEL_ZAI_GLM_5_3_PRIME: String = "zai/glm-5.3-prime"
     @Deprecated(message = "Model 'ZHIPU/GLM-5.3' is retired.")
     public const val MODEL_ZHIPU_GLM_5_3: String = "ZHIPU/GLM-5.3"
 
@@ -751,6 +829,7 @@ public object NRouterModels {
     public val MODELS: Map<String, String> = mapOf(
         "ALIBABA_QWEN2_5_72B_INSTRUCT" to MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT,
         "ALIBABA_QWEN3_14B" to MODEL_ALIBABA_QWEN3_14B,
+        "ALIBABA_QWEN3_235B_A22B_2507" to MODEL_ALIBABA_QWEN3_235B_A22B_2507,
         "ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507" to MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507,
         "ALIBABA_QWEN3_30B_A3B" to MODEL_ALIBABA_QWEN3_30B_A3B,
         "ALIBABA_QWEN3_32B" to MODEL_ALIBABA_QWEN3_32B,
@@ -765,33 +844,53 @@ public object NRouterModels {
         "ALIBABA_QWEN3_6_35B_A3B" to MODEL_ALIBABA_QWEN3_6_35B_A3B,
         "ALIBABA_QWEN3_6_FLASH" to MODEL_ALIBABA_QWEN3_6_FLASH,
         "ALIBABA_QWEN3_6_PLUS" to MODEL_ALIBABA_QWEN3_6_PLUS,
+        "ALIBABA_QWEN3_7_FLASH" to MODEL_ALIBABA_QWEN3_7_FLASH,
         "ALIBABA_QWEN3_7_MAX" to MODEL_ALIBABA_QWEN3_7_MAX,
+        "ALIBABA_QWEN3_7_MAX_PREVIEW" to MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW,
+        "ALIBABA_QWEN3_7_PLUS" to MODEL_ALIBABA_QWEN3_7_PLUS,
         "ALIBABA_QWEN3_8_27B" to MODEL_ALIBABA_QWEN3_8_27B,
+        "ALIBABA_QWEN3_8_2_4T_A95B" to MODEL_ALIBABA_QWEN3_8_2_4T_A95B,
         "ALIBABA_QWEN3_8_FLASH" to MODEL_ALIBABA_QWEN3_8_FLASH,
         "ALIBABA_QWEN3_8_MAX" to MODEL_ALIBABA_QWEN3_8_MAX,
+        "ALIBABA_QWEN3_8_MAX_0902" to MODEL_ALIBABA_QWEN3_8_MAX_0902,
+        "ALIBABA_QWEN3_CODER_30B_A3B" to MODEL_ALIBABA_QWEN3_CODER_30B_A3B,
+        "ALIBABA_QWEN3_CODER_480B_A35B" to MODEL_ALIBABA_QWEN3_CODER_480B_A35B,
         "ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO" to MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO,
         "ALIBABA_QWEN3_CODER_FLASH" to MODEL_ALIBABA_QWEN3_CODER_FLASH,
+        "ALIBABA_QWEN3_NEXT_80B_A3B" to MODEL_ALIBABA_QWEN3_NEXT_80B_A3B,
         "ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT" to MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT,
+        "ALIBABA_QWEN3_VL_235B_A22B" to MODEL_ALIBABA_QWEN3_VL_235B_A22B,
         "ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT" to MODEL_ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT,
         "ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT" to MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT,
+        "ALIBABA_QWEN3_VL_PLUS" to MODEL_ALIBABA_QWEN3_VL_PLUS,
         "ALIBABA_QWEN4_MAX" to MODEL_ALIBABA_QWEN4_MAX,
         "ALIBABA_QWEN_FLASH" to MODEL_ALIBABA_QWEN_FLASH,
+        "ALIBABA_QWEN_FLASH_CHARACTER" to MODEL_ALIBABA_QWEN_FLASH_CHARACTER,
         "ALIBABA_QWEN_MAX" to MODEL_ALIBABA_QWEN_MAX,
+        "ALIBABA_QWEN_MT_FLASH" to MODEL_ALIBABA_QWEN_MT_FLASH,
+        "ALIBABA_QWEN_MT_LITE" to MODEL_ALIBABA_QWEN_MT_LITE,
+        "ALIBABA_QWEN_MT_PLUS" to MODEL_ALIBABA_QWEN_MT_PLUS,
         "ALIBABA_QWEN_PLUS" to MODEL_ALIBABA_QWEN_PLUS,
+        "ALIBABA_QWEN_PLUS_CHARACTER" to MODEL_ALIBABA_QWEN_PLUS_CHARACTER,
+        "ALIBABA_QWEN_PLUS_CHARACTER_JA" to MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA,
+        "ALIBABA_QWEN_VL_OCR" to MODEL_ALIBABA_QWEN_VL_OCR,
         "AMAZON_NOVA_2_LITE" to MODEL_AMAZON_NOVA_2_LITE,
         "AMAZON_NOVA_LITE_V1" to MODEL_AMAZON_NOVA_LITE_V1,
         "AMAZON_NOVA_MICRO_V1" to MODEL_AMAZON_NOVA_MICRO_V1,
         "AMAZON_NOVA_PRO_V1" to MODEL_AMAZON_NOVA_PRO_V1,
         "ANTHROPIC_CLAUDE_FABLE_5" to MODEL_ANTHROPIC_CLAUDE_FABLE_5,
+        "ANTHROPIC_CLAUDE_FABLE_5_1" to MODEL_ANTHROPIC_CLAUDE_FABLE_5_1,
         "ANTHROPIC_CLAUDE_FABLE_5_2" to MODEL_ANTHROPIC_CLAUDE_FABLE_5_2,
         "ANTHROPIC_CLAUDE_HAIKU_4_5" to MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5,
         "ANTHROPIC_CLAUDE_HAIKU_5_5" to MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5,
+        "ANTHROPIC_CLAUDE_OPUS_4_5" to MODEL_ANTHROPIC_CLAUDE_OPUS_4_5,
         "ANTHROPIC_CLAUDE_OPUS_4_6" to MODEL_ANTHROPIC_CLAUDE_OPUS_4_6,
         "ANTHROPIC_CLAUDE_OPUS_4_7" to MODEL_ANTHROPIC_CLAUDE_OPUS_4_7,
         "ANTHROPIC_CLAUDE_OPUS_4_8" to MODEL_ANTHROPIC_CLAUDE_OPUS_4_8,
         "ANTHROPIC_CLAUDE_OPUS_5" to MODEL_ANTHROPIC_CLAUDE_OPUS_5,
         "ANTHROPIC_CLAUDE_OPUS_5_5" to MODEL_ANTHROPIC_CLAUDE_OPUS_5_5,
         "ANTHROPIC_CLAUDE_SONNET_4_6" to MODEL_ANTHROPIC_CLAUDE_SONNET_4_6,
+        "ANTHROPIC_CLAUDE_SONNET_5" to MODEL_ANTHROPIC_CLAUDE_SONNET_5,
         "ANTHROPIC_CLAUDE_SONNET_5_5" to MODEL_ANTHROPIC_CLAUDE_SONNET_5_5,
         "BYTEDANCE_SEED_2_0_CODE" to MODEL_BYTEDANCE_SEED_2_0_CODE,
         "BYTEDANCE_SEED_2_0_PRO" to MODEL_BYTEDANCE_SEED_2_0_PRO,
@@ -991,6 +1090,8 @@ public object NRouterModels {
         "LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8" to MODEL_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8,
         "LLAMA_4_SCOUT_17B_16E_INSTRUCT" to MODEL_LLAMA_4_SCOUT_17B_16E_INSTRUCT,
         "MAGISTRAL_SMALL_2509" to MODEL_MAGISTRAL_SMALL_2509,
+        "META_LLAMA4_MAVERICK_17B_INSTRUCT" to MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT,
+        "META_LLAMA4_SCOUT_17B_INSTRUCT" to MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT,
         "META_LLAMA_3_1_70B_INSTRUCT" to MODEL_META_LLAMA_3_1_70B_INSTRUCT,
         "META_LLAMA_3_1_8B_INSTRUCT" to MODEL_META_LLAMA_3_1_8B_INSTRUCT,
         "META_LLAMA_3_1_8B_INSTRUCT_TURBO" to MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO,
@@ -1001,6 +1102,7 @@ public object NRouterModels {
         "META_LLAMA_3_2_90B_VISION" to MODEL_META_LLAMA_3_2_90B_VISION,
         "META_LLAMA_3_2_90B_VISION_INSTRUCT" to MODEL_META_LLAMA_3_2_90B_VISION_INSTRUCT,
         "META_LLAMA_3_3_70B_INSTRUCT" to MODEL_META_LLAMA_3_3_70B_INSTRUCT,
+        "META_LLAMA_3_3_70B_INSTRUCT_TURBO" to MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO,
         "META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8" to MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8,
         "META_LLAMA_4_SCOUT_17B_16E_INSTRUCT" to MODEL_META_LLAMA_4_SCOUT_17B_16E_INSTRUCT,
         "META_LLAMA_GUARD_4_12B" to MODEL_META_LLAMA_GUARD_4_12B,
@@ -1015,20 +1117,32 @@ public object NRouterModels {
         "MINIMAX_M2_1" to MODEL_MINIMAX_M2_1,
         "MINIMAX_M2_5" to MODEL_MINIMAX_M2_5,
         "MINIMAX_M2_MAAS" to MODEL_MINIMAX_M2_MAAS,
+        "MINIMAX_MINIMAX_M2" to MODEL_MINIMAX_MINIMAX_M2,
+        "MINIMAX_MINIMAX_M2_1" to MODEL_MINIMAX_MINIMAX_M2_1,
+        "MINIMAX_MINIMAX_M2_5" to MODEL_MINIMAX_MINIMAX_M2_5,
         "MINIMAX_MINIMAX_M3" to MODEL_MINIMAX_MINIMAX_M3,
         "MINISTRAL_3_14B_INSTRUCT" to MODEL_MINISTRAL_3_14B_INSTRUCT,
         "MINISTRAL_3_3B_INSTRUCT" to MODEL_MINISTRAL_3_3B_INSTRUCT,
         "MINISTRAL_3_8B_INSTRUCT" to MODEL_MINISTRAL_3_8B_INSTRUCT,
+        "MISTRAL_DEVSTRAL_2_123B" to MODEL_MISTRAL_DEVSTRAL_2_123B,
         "MISTRAL_LARGE_3_675B_INSTRUCT" to MODEL_MISTRAL_LARGE_3_675B_INSTRUCT,
+        "MISTRAL_MAGISTRAL_SMALL_2509" to MODEL_MISTRAL_MAGISTRAL_SMALL_2509,
         "MISTRAL_MEDIUM_2505" to MODEL_MISTRAL_MEDIUM_2505,
+        "MISTRAL_MINISTRAL_3_14B_INSTRUCT" to MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT,
+        "MISTRAL_MINISTRAL_3_3B_INSTRUCT" to MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT,
+        "MISTRAL_MINISTRAL_3_8B_INSTRUCT" to MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT,
+        "MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT" to MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT,
         "MISTRAL_MISTRAL_MEDIUM_2505" to MODEL_MISTRAL_MISTRAL_MEDIUM_2505,
         "MISTRAL_MISTRAL_NEMO_INSTRUCT_2407" to MODEL_MISTRAL_MISTRAL_NEMO_INSTRUCT_2407,
         "MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501" to MODEL_MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501,
         "MISTRAL_MISTRAL_SMALL_2503" to MODEL_MISTRAL_MISTRAL_SMALL_2503,
         "MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506" to MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506,
+        "MISTRAL_PIXTRAL_LARGE_2502" to MODEL_MISTRAL_PIXTRAL_LARGE_2502,
         "MISTRAL_SMALL_2503" to MODEL_MISTRAL_SMALL_2503,
+        "MOONSHOT_KIMI_K2_5" to MODEL_MOONSHOT_KIMI_K2_5,
         "MOONSHOT_KIMI_K2_6" to MODEL_MOONSHOT_KIMI_K2_6,
         "MOONSHOT_KIMI_K2_7_CODE" to MODEL_MOONSHOT_KIMI_K2_7_CODE,
+        "MOONSHOT_KIMI_K2_THINKING" to MODEL_MOONSHOT_KIMI_K2_THINKING,
         "MOONSHOT_KIMI_K3" to MODEL_MOONSHOT_KIMI_K3,
         "MOONSHOT_KIMI_K3_1_PRO" to MODEL_MOONSHOT_KIMI_K3_1_PRO,
         "NEMOTRON_NANO_12B_V2" to MODEL_NEMOTRON_NANO_12B_V2,
@@ -1042,6 +1156,10 @@ public object NRouterModels {
         "NVIDIA_NEMOTRON_3_SUPER_120B_A12B" to MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B,
         "NVIDIA_NEMOTRON_3_ULTRA_550B_A55B" to MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B,
         "NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5" to MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5,
+        "NVIDIA_NEMOTRON_NANO_12B_V2" to MODEL_NVIDIA_NEMOTRON_NANO_12B_V2,
+        "NVIDIA_NEMOTRON_NANO_3_30B" to MODEL_NVIDIA_NEMOTRON_NANO_3_30B,
+        "NVIDIA_NEMOTRON_NANO_9B_V2" to MODEL_NVIDIA_NEMOTRON_NANO_9B_V2,
+        "NVIDIA_NEMOTRON_SUPER_3_120B" to MODEL_NVIDIA_NEMOTRON_SUPER_3_120B,
         "O1" to MODEL_O1,
         "O1_2024_12_17" to MODEL_O1_2024_12_17,
         "O1_PRO" to MODEL_O1_PRO,
@@ -1054,11 +1172,16 @@ public object NRouterModels {
         "O4_MINI_2025_04_16" to MODEL_O4_MINI_2025_04_16,
         "OPENAI_GPT_4O" to MODEL_OPENAI_GPT_4O,
         "OPENAI_GPT_4O_MINI" to MODEL_OPENAI_GPT_4O_MINI,
+        "OPENAI_GPT_4O_MINI_TRANSCRIBE" to MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE,
+        "OPENAI_GPT_4O_MINI_TTS" to MODEL_OPENAI_GPT_4O_MINI_TTS,
+        "OPENAI_GPT_4O_TRANSCRIBE" to MODEL_OPENAI_GPT_4O_TRANSCRIBE,
+        "OPENAI_GPT_4O_TRANSCRIBE_DIARIZE" to MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE,
         "OPENAI_GPT_4_1" to MODEL_OPENAI_GPT_4_1,
         "OPENAI_GPT_4_1_MINI" to MODEL_OPENAI_GPT_4_1_MINI,
         "OPENAI_GPT_5" to MODEL_OPENAI_GPT_5,
         "OPENAI_GPT_5_1" to MODEL_OPENAI_GPT_5_1,
         "OPENAI_GPT_5_2" to MODEL_OPENAI_GPT_5_2,
+        "OPENAI_GPT_5_2_PRO" to MODEL_OPENAI_GPT_5_2_PRO,
         "OPENAI_GPT_5_3_CODEX" to MODEL_OPENAI_GPT_5_3_CODEX,
         "OPENAI_GPT_5_4" to MODEL_OPENAI_GPT_5_4,
         "OPENAI_GPT_5_4_MINI" to MODEL_OPENAI_GPT_5_4_MINI,
@@ -1067,17 +1190,36 @@ public object NRouterModels {
         "OPENAI_GPT_5_5" to MODEL_OPENAI_GPT_5_5,
         "OPENAI_GPT_5_5_PRO" to MODEL_OPENAI_GPT_5_5_PRO,
         "OPENAI_GPT_5_6_LUNA" to MODEL_OPENAI_GPT_5_6_LUNA,
+        "OPENAI_GPT_5_6_SOL" to MODEL_OPENAI_GPT_5_6_SOL,
         "OPENAI_GPT_5_6_TERRA" to MODEL_OPENAI_GPT_5_6_TERRA,
         "OPENAI_GPT_5_MINI" to MODEL_OPENAI_GPT_5_MINI,
         "OPENAI_GPT_5_NANO" to MODEL_OPENAI_GPT_5_NANO,
+        "OPENAI_GPT_5_PRO" to MODEL_OPENAI_GPT_5_PRO,
         "OPENAI_GPT_5_SEARCH_API" to MODEL_OPENAI_GPT_5_SEARCH_API,
+        "OPENAI_GPT_6_1_SOL" to MODEL_OPENAI_GPT_6_1_SOL,
+        "OPENAI_GPT_6_1_TERRA" to MODEL_OPENAI_GPT_6_1_TERRA,
         "OPENAI_GPT_6_2_ASTRA" to MODEL_OPENAI_GPT_6_2_ASTRA,
         "OPENAI_GPT_6_2_SOL" to MODEL_OPENAI_GPT_6_2_SOL,
+        "OPENAI_GPT_6_ASTRA" to MODEL_OPENAI_GPT_6_ASTRA,
+        "OPENAI_GPT_6_LUNA" to MODEL_OPENAI_GPT_6_LUNA,
         "OPENAI_GPT_6_SOL" to MODEL_OPENAI_GPT_6_SOL,
+        "OPENAI_GPT_IMAGE_1_5" to MODEL_OPENAI_GPT_IMAGE_1_5,
+        "OPENAI_GPT_IMAGE_1_MINI" to MODEL_OPENAI_GPT_IMAGE_1_MINI,
+        "OPENAI_GPT_IMAGE_2" to MODEL_OPENAI_GPT_IMAGE_2,
+        "OPENAI_GPT_IMAGE_2_5_FLARE" to MODEL_OPENAI_GPT_IMAGE_2_5_FLARE,
+        "OPENAI_GPT_IMAGE_2_5_SUNBURST" to MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST,
         "OPENAI_GPT_OSS_120B" to MODEL_OPENAI_GPT_OSS_120B,
         "OPENAI_GPT_OSS_120B_ULTRA" to MODEL_OPENAI_GPT_OSS_120B_ULTRA,
         "OPENAI_GPT_OSS_20B" to MODEL_OPENAI_GPT_OSS_20B,
+        "OPENAI_GPT_OSS_SAFEGUARD_120B" to MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B,
+        "OPENAI_GPT_OSS_SAFEGUARD_20B" to MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B,
         "OPENAI_O3" to MODEL_OPENAI_O3,
+        "OPENAI_TEXT_EMBEDDING_3_LARGE" to MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE,
+        "OPENAI_TEXT_EMBEDDING_3_SMALL" to MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL,
+        "OPENAI_TEXT_EMBEDDING_ADA_002" to MODEL_OPENAI_TEXT_EMBEDDING_ADA_002,
+        "OPENAI_TTS_1" to MODEL_OPENAI_TTS_1,
+        "OPENAI_TTS_1_HD" to MODEL_OPENAI_TTS_1_HD,
+        "OPENAI_WHISPER_1" to MODEL_OPENAI_WHISPER_1,
         "PALMYRA_VISION_7B" to MODEL_PALMYRA_VISION_7B,
         "PHI_4" to MODEL_PHI_4,
         "PHI_4_MINI_INSTRUCT" to MODEL_PHI_4_MINI_INSTRUCT,
@@ -1183,9 +1325,14 @@ public object NRouterModels {
         "XIAOMI_MIMO_V2_6_PRO" to MODEL_XIAOMI_MIMO_V2_6_PRO,
         "ZAI_GLM_4_6" to MODEL_ZAI_GLM_4_6,
         "ZAI_GLM_4_7" to MODEL_ZAI_GLM_4_7,
+        "ZAI_GLM_4_7_FLASH" to MODEL_ZAI_GLM_4_7_FLASH,
+        "ZAI_GLM_5" to MODEL_ZAI_GLM_5,
+        "ZAI_GLM_5_1" to MODEL_ZAI_GLM_5_1,
         "ZAI_GLM_5_2" to MODEL_ZAI_GLM_5_2,
+        "ZAI_GLM_5_2_FAST_PREVIEW" to MODEL_ZAI_GLM_5_2_FAST_PREVIEW,
         "ZAI_GLM_5_3" to MODEL_ZAI_GLM_5_3,
         "ZAI_GLM_5_3_FLASH" to MODEL_ZAI_GLM_5_3_FLASH,
+        "ZAI_GLM_5_3_PRIME" to MODEL_ZAI_GLM_5_3_PRIME,
         "ZHIPU_GLM_5_3" to MODEL_ZHIPU_GLM_5_3,
     )
 }

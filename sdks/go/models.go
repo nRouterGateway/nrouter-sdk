@@ -1,4 +1,4 @@
-// Code generated from spec/model-catalog-snapshot.json (snapshot version: 2026-11-26, schema_version: 1, catalog_revision: 1); DO NOT EDIT.
+// Code generated from spec/model-catalog-snapshot.json (snapshot version: 2026-12-14, schema_version: 1, catalog_revision: 1); DO NOT EDIT.
 // Run `node scripts/generate-model-constants.mjs` to regenerate.
 
 package nrouter
@@ -6,6 +6,7 @@ package nrouter
 const (
 	MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT                 = "alibaba/qwen2.5-72b-instruct"
 	MODEL_ALIBABA_QWEN3_14B                            = "alibaba/qwen3-14b"
+	MODEL_ALIBABA_QWEN3_235B_A22B_2507                 = "alibaba/qwen3-235b-a22b-2507"
 	MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507        = "alibaba/qwen3-235b-a22b-instruct-2507"
 	MODEL_ALIBABA_QWEN3_30B_A3B                        = "alibaba/qwen3-30b-a3b"
 	MODEL_ALIBABA_QWEN3_32B                            = "alibaba/qwen3-32b"
@@ -20,36 +21,59 @@ const (
 	MODEL_ALIBABA_QWEN3_6_35B_A3B                      = "alibaba/qwen3.6-35b-a3b"
 	MODEL_ALIBABA_QWEN3_6_FLASH                        = "alibaba/qwen3.6-flash"
 	MODEL_ALIBABA_QWEN3_6_PLUS                         = "alibaba/qwen3.6-plus"
+	MODEL_ALIBABA_QWEN3_7_FLASH                        = "alibaba/qwen3.7-flash"
 	MODEL_ALIBABA_QWEN3_7_MAX                          = "alibaba/qwen3.7-max"
+	MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW                  = "alibaba/qwen3.7-max-preview"
+	MODEL_ALIBABA_QWEN3_7_PLUS                         = "alibaba/qwen3.7-plus"
 	MODEL_ALIBABA_QWEN3_8_27B                          = "alibaba/qwen3.8-27b"
+	MODEL_ALIBABA_QWEN3_8_2_4T_A95B                    = "alibaba/qwen3.8-2.4t-a95b"
 	MODEL_ALIBABA_QWEN3_8_FLASH                        = "alibaba/qwen3.8-flash"
 	MODEL_ALIBABA_QWEN3_8_MAX                          = "alibaba/qwen3.8-max"
+	MODEL_ALIBABA_QWEN3_8_MAX_0902                     = "alibaba/qwen3.8-max-0902"
+	MODEL_ALIBABA_QWEN3_CODER_30B_A3B                  = "alibaba/qwen3-coder-30b-a3b"
+	MODEL_ALIBABA_QWEN3_CODER_480B_A35B                = "alibaba/qwen3-coder-480b-a35b"
 	MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO = "alibaba/qwen3-coder-480b-a35b-instruct-turbo"
 	MODEL_ALIBABA_QWEN3_CODER_FLASH                    = "alibaba/qwen3-coder-flash"
+	MODEL_ALIBABA_QWEN3_NEXT_80B_A3B                   = "alibaba/qwen3-next-80b-a3b"
 	MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT          = "alibaba/qwen3-next-80b-a3b-instruct"
+	MODEL_ALIBABA_QWEN3_VL_235B_A22B                   = "alibaba/qwen3-vl-235b-a22b"
 	MODEL_ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT          = "alibaba/qwen3-vl-235b-a22b-instruct"
 	MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT            = "alibaba/qwen3-vl-30b-a3b-instruct"
+	MODEL_ALIBABA_QWEN3_VL_PLUS                        = "alibaba/qwen3-vl-plus"
 	MODEL_ALIBABA_QWEN4_MAX                            = "alibaba/qwen4-max"
 	MODEL_ALIBABA_QWEN_FLASH                           = "alibaba/qwen-flash"
+	MODEL_ALIBABA_QWEN_FLASH_CHARACTER                 = "alibaba/qwen-flash-character"
 	MODEL_ALIBABA_QWEN_MAX                             = "alibaba/qwen-max"
-	MODEL_ALIBABA_QWEN_PLUS                            = "alibaba/qwen-plus"
-	MODEL_AMAZON_NOVA_2_LITE                           = "amazon/nova-2-lite"
-	MODEL_AMAZON_NOVA_LITE_V1                          = "amazon/nova-lite-v1"
-	MODEL_AMAZON_NOVA_MICRO_V1                         = "amazon/nova-micro-v1"
-	MODEL_AMAZON_NOVA_PRO_V1                           = "amazon/nova-pro-v1"
-	MODEL_ANTHROPIC_CLAUDE_FABLE_5                     = "anthropic/claude-fable-5"
-	MODEL_ANTHROPIC_CLAUDE_FABLE_5_2                   = "anthropic/claude-fable-5-2"
-	MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5                   = "anthropic/claude-haiku-4-5"
-	MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5                   = "anthropic/claude-haiku-5-5"
-	MODEL_ANTHROPIC_CLAUDE_OPUS_4_6                    = "anthropic/claude-opus-4-6"
-	MODEL_ANTHROPIC_CLAUDE_OPUS_4_7                    = "anthropic/claude-opus-4-7"
-	MODEL_ANTHROPIC_CLAUDE_OPUS_4_8                    = "anthropic/claude-opus-4-8"
-	MODEL_ANTHROPIC_CLAUDE_OPUS_5                      = "anthropic/claude-opus-5"
-	MODEL_ANTHROPIC_CLAUDE_OPUS_5_5                    = "anthropic/claude-opus-5-5"
-	MODEL_ANTHROPIC_CLAUDE_SONNET_4_6                  = "anthropic/claude-sonnet-4-6"
-	MODEL_ANTHROPIC_CLAUDE_SONNET_5_5                  = "anthropic/claude-sonnet-5-5"
-	MODEL_BYTEDANCE_SEED_2_0_CODE                      = "bytedance/seed-2.0-code"
-	MODEL_BYTEDANCE_SEED_2_0_PRO                       = "bytedance/seed-2.0-pro"
+	MODEL_ALIBABA_QWEN_MT_FLASH                        = "alibaba/qwen-mt-flash"
+	MODEL_ALIBABA_QWEN_MT_LITE                         = "alibaba/qwen-mt-lite"
+	MODEL_ALIBABA_QWEN_MT_PLUS                         = "alibaba/qwen-mt-plus"
+	// MODEL_ALIBABA_QWEN_PLUS is retained for compatibility.
+	//
+	// Deprecated: Model 'alibaba/qwen-plus' is retired.
+	MODEL_ALIBABA_QWEN_PLUS              = "alibaba/qwen-plus"
+	MODEL_ALIBABA_QWEN_PLUS_CHARACTER    = "alibaba/qwen-plus-character"
+	MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA = "alibaba/qwen-plus-character-ja"
+	MODEL_ALIBABA_QWEN_VL_OCR            = "alibaba/qwen-vl-ocr"
+	MODEL_AMAZON_NOVA_2_LITE             = "amazon/nova-2-lite"
+	MODEL_AMAZON_NOVA_LITE_V1            = "amazon/nova-lite-v1"
+	MODEL_AMAZON_NOVA_MICRO_V1           = "amazon/nova-micro-v1"
+	MODEL_AMAZON_NOVA_PRO_V1             = "amazon/nova-pro-v1"
+	MODEL_ANTHROPIC_CLAUDE_FABLE_5       = "anthropic/claude-fable-5"
+	MODEL_ANTHROPIC_CLAUDE_FABLE_5_1     = "anthropic/claude-fable-5-1"
+	MODEL_ANTHROPIC_CLAUDE_FABLE_5_2     = "anthropic/claude-fable-5-2"
+	MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5     = "anthropic/claude-haiku-4-5"
+	MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5     = "anthropic/claude-haiku-5-5"
+	MODEL_ANTHROPIC_CLAUDE_OPUS_4_5      = "anthropic/claude-opus-4-5"
+	MODEL_ANTHROPIC_CLAUDE_OPUS_4_6      = "anthropic/claude-opus-4-6"
+	MODEL_ANTHROPIC_CLAUDE_OPUS_4_7      = "anthropic/claude-opus-4-7"
+	MODEL_ANTHROPIC_CLAUDE_OPUS_4_8      = "anthropic/claude-opus-4-8"
+	MODEL_ANTHROPIC_CLAUDE_OPUS_5        = "anthropic/claude-opus-5"
+	MODEL_ANTHROPIC_CLAUDE_OPUS_5_5      = "anthropic/claude-opus-5-5"
+	MODEL_ANTHROPIC_CLAUDE_SONNET_4_6    = "anthropic/claude-sonnet-4-6"
+	MODEL_ANTHROPIC_CLAUDE_SONNET_5      = "anthropic/claude-sonnet-5"
+	MODEL_ANTHROPIC_CLAUDE_SONNET_5_5    = "anthropic/claude-sonnet-5-5"
+	MODEL_BYTEDANCE_SEED_2_0_CODE        = "bytedance/seed-2.0-code"
+	MODEL_BYTEDANCE_SEED_2_0_PRO         = "bytedance/seed-2.0-pro"
 	// MODEL_CHATGPT_IMAGE_LATEST is retained for compatibility.
 	//
 	// Deprecated: Model 'chatgpt-image-latest' is retired.
@@ -188,7 +212,7 @@ const (
 	MODEL_GEMINI_3_1_FLASH_LITE = "google/gemini-3.1-flash-lite"
 	// MODEL_GEMINI_3_1_PRO is retained for compatibility.
 	//
-	// Deprecated: Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_PRO instead.
+	// Deprecated: Model 'google/gemini-3.1-pro' is retired; compatibility alias for MODEL_GOOGLE_GEMINI_3_1_PRO.
 	MODEL_GEMINI_3_1_PRO = "google/gemini-3.1-pro"
 	// MODEL_GEMINI_3_1_PRO_PREVIEW is retained for compatibility.
 	//
@@ -301,9 +325,12 @@ const (
 	MODEL_GOOGLE_GEMINI_2_5_FLASH      = "google/gemini-2.5-flash"
 	MODEL_GOOGLE_GEMINI_2_5_PRO        = "google/gemini-2.5-pro"
 	MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE = "google/gemini-3.1-flash-lite"
-	MODEL_GOOGLE_GEMINI_3_1_PRO        = "google/gemini-3.1-pro"
-	MODEL_GOOGLE_GEMINI_3_5_FLASH      = "google/gemini-3.5-flash"
-	MODEL_GOOGLE_GEMINI_3_7_FLASH      = "google/gemini-3.7-flash"
+	// MODEL_GOOGLE_GEMINI_3_1_PRO is retained for compatibility.
+	//
+	// Deprecated: Model 'google/gemini-3.1-pro' is retired.
+	MODEL_GOOGLE_GEMINI_3_1_PRO   = "google/gemini-3.1-pro"
+	MODEL_GOOGLE_GEMINI_3_5_FLASH = "google/gemini-3.5-flash"
+	MODEL_GOOGLE_GEMINI_3_7_FLASH = "google/gemini-3.7-flash"
 	// MODEL_GOOGLE_GEMINI_3_8_FLASH is retained for compatibility.
 	//
 	// Deprecated: Model 'google/gemini-3.8-flash' is retired.
@@ -755,16 +782,12 @@ const (
 	// MODEL_MAGISTRAL_SMALL_2509 is retained for compatibility.
 	//
 	// Deprecated: Model 'magistral-small-2509' is retired.
-	MODEL_MAGISTRAL_SMALL_2509 = "magistral-small-2509"
-	// MODEL_META_LLAMA_3_1_70B_INSTRUCT is retained for compatibility.
-	//
-	// Deprecated: Model 'meta/llama-3.1-70b-instruct' is retired.
-	MODEL_META_LLAMA_3_1_70B_INSTRUCT = "meta/llama-3.1-70b-instruct"
-	// MODEL_META_LLAMA_3_1_8B_INSTRUCT is retained for compatibility.
-	//
-	// Deprecated: Model 'meta/llama-3.1-8b-instruct' is retired.
-	MODEL_META_LLAMA_3_1_8B_INSTRUCT       = "meta/llama-3.1-8b-instruct"
-	MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO = "meta/llama-3.1-8b-instruct-turbo"
+	MODEL_MAGISTRAL_SMALL_2509              = "magistral-small-2509"
+	MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT = "meta/llama4-maverick-17b-instruct"
+	MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT    = "meta/llama4-scout-17b-instruct"
+	MODEL_META_LLAMA_3_1_70B_INSTRUCT       = "meta/llama-3.1-70b-instruct"
+	MODEL_META_LLAMA_3_1_8B_INSTRUCT        = "meta/llama-3.1-8b-instruct"
+	MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO  = "meta/llama-3.1-8b-instruct-turbo"
 	// MODEL_META_LLAMA_3_2_11B_VISION is retained for compatibility.
 	//
 	// Deprecated: Model 'meta/llama-3.2-11b-vision-instruct' is retired; compatibility alias for MODEL_META_LLAMA_3_2_11B_VISION_INSTRUCT.
@@ -790,16 +813,29 @@ const (
 	// Deprecated: Model 'meta/llama-3.2-90b-vision-instruct' is retired.
 	MODEL_META_LLAMA_3_2_90B_VISION_INSTRUCT          = "meta/llama-3.2-90b-vision-instruct"
 	MODEL_META_LLAMA_3_3_70B_INSTRUCT                 = "meta/llama-3.3-70b-instruct"
+	MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO           = "meta/llama-3.3-70b-instruct-turbo"
 	MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8 = "meta/llama-4-maverick-17b-128e-instruct-fp8"
 	MODEL_META_LLAMA_4_SCOUT_17B_16E_INSTRUCT         = "meta/llama-4-scout-17b-16e-instruct"
-	MODEL_META_LLAMA_GUARD_4_12B                      = "meta/llama-guard-4-12b"
-	MODEL_META_MUSE_EMBER_1_0                         = "meta/muse-ember-1.0"
-	MODEL_META_MUSE_SPARK_1_1                         = "meta/muse-spark-1.1"
-	MODEL_META_MUSE_WONDER_1_0                        = "meta/muse-wonder-1.0"
-	MODEL_MICROSOFT_PHI_4                             = "microsoft/phi-4"
-	MODEL_MICROSOFT_PHI_4_MINI_REASONING              = "microsoft/phi-4-mini-reasoning"
-	MODEL_MICROSOFT_PHI_4_MULTIMODAL_INSTRUCT         = "microsoft/phi-4-multimodal-instruct"
-	MODEL_MICROSOFT_PHI_4_REASONING                   = "microsoft/phi-4-reasoning"
+	// MODEL_META_LLAMA_GUARD_4_12B is retained for compatibility.
+	//
+	// Deprecated: Model 'meta/llama-guard-4-12b' is retired.
+	MODEL_META_LLAMA_GUARD_4_12B = "meta/llama-guard-4-12b"
+	// MODEL_META_MUSE_EMBER_1_0 is retained for compatibility.
+	//
+	// Deprecated: Model 'meta/muse-ember-1.0' is retired.
+	MODEL_META_MUSE_EMBER_1_0 = "meta/muse-ember-1.0"
+	// MODEL_META_MUSE_SPARK_1_1 is retained for compatibility.
+	//
+	// Deprecated: Model 'meta/muse-spark-1.1' is retired.
+	MODEL_META_MUSE_SPARK_1_1 = "meta/muse-spark-1.1"
+	// MODEL_META_MUSE_WONDER_1_0 is retained for compatibility.
+	//
+	// Deprecated: Model 'meta/muse-wonder-1.0' is retired.
+	MODEL_META_MUSE_WONDER_1_0                = "meta/muse-wonder-1.0"
+	MODEL_MICROSOFT_PHI_4                     = "microsoft/phi-4"
+	MODEL_MICROSOFT_PHI_4_MINI_REASONING      = "microsoft/phi-4-mini-reasoning"
+	MODEL_MICROSOFT_PHI_4_MULTIMODAL_INSTRUCT = "microsoft/phi-4-multimodal-instruct"
+	MODEL_MICROSOFT_PHI_4_REASONING           = "microsoft/phi-4-reasoning"
 	// MODEL_MINIMAX_M2 is retained for compatibility.
 	//
 	// Deprecated: Model 'minimax-m2' is retired.
@@ -815,7 +851,13 @@ const (
 	// MODEL_MINIMAX_M2_MAAS is retained for compatibility.
 	//
 	// Deprecated: Model 'minimax-m2-maas' is retired.
-	MODEL_MINIMAX_M2_MAAS    = "minimax-m2-maas"
+	MODEL_MINIMAX_M2_MAAS      = "minimax-m2-maas"
+	MODEL_MINIMAX_MINIMAX_M2   = "minimax/minimax-m2"
+	MODEL_MINIMAX_MINIMAX_M2_1 = "minimax/minimax-m2.1"
+	MODEL_MINIMAX_MINIMAX_M2_5 = "minimax/minimax-m2.5"
+	// MODEL_MINIMAX_MINIMAX_M3 is retained for compatibility.
+	//
+	// Deprecated: Model 'minimax/minimax-m3' is retired.
 	MODEL_MINIMAX_MINIMAX_M3 = "minimax/minimax-m3"
 	// MODEL_MINISTRAL_3_14B_INSTRUCT is retained for compatibility.
 	//
@@ -829,27 +871,36 @@ const (
 	//
 	// Deprecated: Model 'ministral-3-8b-instruct' is retired.
 	MODEL_MINISTRAL_3_8B_INSTRUCT = "ministral-3-8b-instruct"
+	MODEL_MISTRAL_DEVSTRAL_2_123B = "mistral/devstral-2-123b"
 	// MODEL_MISTRAL_LARGE_3_675B_INSTRUCT is retained for compatibility.
 	//
 	// Deprecated: Model 'mistral-large-3-675b-instruct' is retired.
 	MODEL_MISTRAL_LARGE_3_675B_INSTRUCT = "mistral-large-3-675b-instruct"
+	MODEL_MISTRAL_MAGISTRAL_SMALL_2509  = "mistral/magistral-small-2509"
 	// MODEL_MISTRAL_MEDIUM_2505 is retained for compatibility.
 	//
 	// Deprecated: Model 'mistral-medium-2505' is retired.
 	MODEL_MISTRAL_MEDIUM_2505                         = "mistral-medium-2505"
+	MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT            = "mistral/ministral-3-14b-instruct"
+	MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT             = "mistral/ministral-3-3b-instruct"
+	MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT             = "mistral/ministral-3-8b-instruct"
+	MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT       = "mistral/mistral-large-3-675b-instruct"
 	MODEL_MISTRAL_MISTRAL_MEDIUM_2505                 = "mistral/mistral-medium-2505"
 	MODEL_MISTRAL_MISTRAL_NEMO_INSTRUCT_2407          = "mistral/mistral-nemo-instruct-2407"
 	MODEL_MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501     = "mistral/mistral-small-24b-instruct-2501"
 	MODEL_MISTRAL_MISTRAL_SMALL_2503                  = "mistral/mistral-small-2503"
 	MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506 = "mistral/mistral-small-3.2-24b-instruct-2506"
+	MODEL_MISTRAL_PIXTRAL_LARGE_2502                  = "mistral/pixtral-large-2502"
 	// MODEL_MISTRAL_SMALL_2503 is retained for compatibility.
 	//
 	// Deprecated: Model 'mistral-small-2503' is retired.
-	MODEL_MISTRAL_SMALL_2503      = "mistral-small-2503"
-	MODEL_MOONSHOT_KIMI_K2_6      = "moonshot/kimi-k2.6"
-	MODEL_MOONSHOT_KIMI_K2_7_CODE = "moonshot/kimi-k2.7-code"
-	MODEL_MOONSHOT_KIMI_K3        = "moonshot/kimi-k3"
-	MODEL_MOONSHOT_KIMI_K3_1_PRO  = "moonshot/kimi-k3.1-pro"
+	MODEL_MISTRAL_SMALL_2503        = "mistral-small-2503"
+	MODEL_MOONSHOT_KIMI_K2_5        = "moonshot/kimi-k2.5"
+	MODEL_MOONSHOT_KIMI_K2_6        = "moonshot/kimi-k2.6"
+	MODEL_MOONSHOT_KIMI_K2_7_CODE   = "moonshot/kimi-k2.7-code"
+	MODEL_MOONSHOT_KIMI_K2_THINKING = "moonshot/kimi-k2-thinking"
+	MODEL_MOONSHOT_KIMI_K3          = "moonshot/kimi-k3"
+	MODEL_MOONSHOT_KIMI_K3_1_PRO    = "moonshot/kimi-k3.1-pro"
 	// MODEL_NEMOTRON_NANO_12B_V2 is retained for compatibility.
 	//
 	// Deprecated: Model 'nemotron-nano-12b-v2' is retired.
@@ -873,12 +924,19 @@ const (
 	// MODEL_NOVA_LITE is retained for compatibility.
 	//
 	// Deprecated: Model 'nova-lite' is retired.
-	MODEL_NOVA_LITE                          = "nova-lite"
-	MODEL_NVIDIA_NEMOTRON_3_5_LIGHTNING      = "nvidia/nemotron-3.5-lightning"
-	MODEL_NVIDIA_NEMOTRON_3_5_SUPER_VL       = "nvidia/nemotron-3.5-super-vl"
-	MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B  = "nvidia/nemotron-3-super-120b-a12b"
-	MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B  = "nvidia/nemotron-3-ultra-550b-a55b"
+	MODEL_NOVA_LITE                         = "nova-lite"
+	MODEL_NVIDIA_NEMOTRON_3_5_LIGHTNING     = "nvidia/nemotron-3.5-lightning"
+	MODEL_NVIDIA_NEMOTRON_3_5_SUPER_VL      = "nvidia/nemotron-3.5-super-vl"
+	MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B = "nvidia/nemotron-3-super-120b-a12b"
+	MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B = "nvidia/nemotron-3-ultra-550b-a55b"
+	// MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5 is retained for compatibility.
+	//
+	// Deprecated: Model 'nvidia/nemotron-content-safety-3.5' is retired.
 	MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5 = "nvidia/nemotron-content-safety-3.5"
+	MODEL_NVIDIA_NEMOTRON_NANO_12B_V2        = "nvidia/nemotron-nano-12b-v2"
+	MODEL_NVIDIA_NEMOTRON_NANO_3_30B         = "nvidia/nemotron-nano-3-30b"
+	MODEL_NVIDIA_NEMOTRON_NANO_9B_V2         = "nvidia/nemotron-nano-9b-v2"
+	MODEL_NVIDIA_NEMOTRON_SUPER_3_120B       = "nvidia/nemotron-super-3-120b"
 	// MODEL_O1 is retained for compatibility.
 	//
 	// Deprecated: Model 'o1' is retired.
@@ -918,33 +976,66 @@ const (
 	// MODEL_O4_MINI_2025_04_16 is retained for compatibility.
 	//
 	// Deprecated: Model 'o4-mini-2025-04-16' is retired.
-	MODEL_O4_MINI_2025_04_16        = "o4-mini-2025-04-16"
-	MODEL_OPENAI_GPT_4O             = "openai/gpt-4o"
-	MODEL_OPENAI_GPT_4O_MINI        = "openai/gpt-4o-mini"
-	MODEL_OPENAI_GPT_4_1            = "openai/gpt-4.1"
-	MODEL_OPENAI_GPT_4_1_MINI       = "openai/gpt-4.1-mini"
-	MODEL_OPENAI_GPT_5              = "openai/gpt-5"
-	MODEL_OPENAI_GPT_5_1            = "openai/gpt-5.1"
-	MODEL_OPENAI_GPT_5_2            = "openai/gpt-5.2"
-	MODEL_OPENAI_GPT_5_3_CODEX      = "openai/gpt-5.3-codex"
-	MODEL_OPENAI_GPT_5_4            = "openai/gpt-5.4"
-	MODEL_OPENAI_GPT_5_4_MINI       = "openai/gpt-5.4-mini"
-	MODEL_OPENAI_GPT_5_4_NANO       = "openai/gpt-5.4-nano"
-	MODEL_OPENAI_GPT_5_4_PRO        = "openai/gpt-5.4-pro"
-	MODEL_OPENAI_GPT_5_5            = "openai/gpt-5.5"
-	MODEL_OPENAI_GPT_5_5_PRO        = "openai/gpt-5.5-pro"
-	MODEL_OPENAI_GPT_5_6_LUNA       = "openai/gpt-5.6-luna"
-	MODEL_OPENAI_GPT_5_6_TERRA      = "openai/gpt-5.6-terra"
-	MODEL_OPENAI_GPT_5_MINI         = "openai/gpt-5-mini"
-	MODEL_OPENAI_GPT_5_NANO         = "openai/gpt-5-nano"
-	MODEL_OPENAI_GPT_5_SEARCH_API   = "openai/gpt-5-search-api"
-	MODEL_OPENAI_GPT_6_2_ASTRA      = "openai/gpt-6.2-astra"
-	MODEL_OPENAI_GPT_6_2_SOL        = "openai/gpt-6.2-sol"
-	MODEL_OPENAI_GPT_6_SOL          = "openai/gpt-6-sol"
-	MODEL_OPENAI_GPT_OSS_120B       = "openai/gpt-oss-120b"
-	MODEL_OPENAI_GPT_OSS_120B_ULTRA = "openai/gpt-oss-120b-ultra"
-	MODEL_OPENAI_GPT_OSS_20B        = "openai/gpt-oss-20b"
-	MODEL_OPENAI_O3                 = "openai/o3"
+	MODEL_O4_MINI_2025_04_16               = "o4-mini-2025-04-16"
+	MODEL_OPENAI_GPT_4O                    = "openai/gpt-4o"
+	MODEL_OPENAI_GPT_4O_MINI               = "openai/gpt-4o-mini"
+	MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE    = "openai/gpt-4o-mini-transcribe"
+	MODEL_OPENAI_GPT_4O_MINI_TTS           = "openai/gpt-4o-mini-tts"
+	MODEL_OPENAI_GPT_4O_TRANSCRIBE         = "openai/gpt-4o-transcribe"
+	MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE = "openai/gpt-4o-transcribe-diarize"
+	MODEL_OPENAI_GPT_4_1                   = "openai/gpt-4.1"
+	MODEL_OPENAI_GPT_4_1_MINI              = "openai/gpt-4.1-mini"
+	// MODEL_OPENAI_GPT_5 is retained for compatibility.
+	//
+	// Deprecated: Model 'openai/gpt-5' is retired.
+	MODEL_OPENAI_GPT_5         = "openai/gpt-5"
+	MODEL_OPENAI_GPT_5_1       = "openai/gpt-5.1"
+	MODEL_OPENAI_GPT_5_2       = "openai/gpt-5.2"
+	MODEL_OPENAI_GPT_5_2_PRO   = "openai/gpt-5.2-pro"
+	MODEL_OPENAI_GPT_5_3_CODEX = "openai/gpt-5.3-codex"
+	MODEL_OPENAI_GPT_5_4       = "openai/gpt-5.4"
+	MODEL_OPENAI_GPT_5_4_MINI  = "openai/gpt-5.4-mini"
+	MODEL_OPENAI_GPT_5_4_NANO  = "openai/gpt-5.4-nano"
+	MODEL_OPENAI_GPT_5_4_PRO   = "openai/gpt-5.4-pro"
+	MODEL_OPENAI_GPT_5_5       = "openai/gpt-5.5"
+	MODEL_OPENAI_GPT_5_5_PRO   = "openai/gpt-5.5-pro"
+	MODEL_OPENAI_GPT_5_6_LUNA  = "openai/gpt-5.6-luna"
+	MODEL_OPENAI_GPT_5_6_SOL   = "openai/gpt-5.6-sol"
+	MODEL_OPENAI_GPT_5_6_TERRA = "openai/gpt-5.6-terra"
+	MODEL_OPENAI_GPT_5_MINI    = "openai/gpt-5-mini"
+	// MODEL_OPENAI_GPT_5_NANO is retained for compatibility.
+	//
+	// Deprecated: Model 'openai/gpt-5-nano' is retired.
+	MODEL_OPENAI_GPT_5_NANO             = "openai/gpt-5-nano"
+	MODEL_OPENAI_GPT_5_PRO              = "openai/gpt-5-pro"
+	MODEL_OPENAI_GPT_5_SEARCH_API       = "openai/gpt-5-search-api"
+	MODEL_OPENAI_GPT_6_1_SOL            = "openai/gpt-6.1-sol"
+	MODEL_OPENAI_GPT_6_1_TERRA          = "openai/gpt-6.1-terra"
+	MODEL_OPENAI_GPT_6_2_ASTRA          = "openai/gpt-6.2-astra"
+	MODEL_OPENAI_GPT_6_2_SOL            = "openai/gpt-6.2-sol"
+	MODEL_OPENAI_GPT_6_ASTRA            = "openai/gpt-6-astra"
+	MODEL_OPENAI_GPT_6_LUNA             = "openai/gpt-6-luna"
+	MODEL_OPENAI_GPT_6_SOL              = "openai/gpt-6-sol"
+	MODEL_OPENAI_GPT_IMAGE_1_5          = "openai/gpt-image-1.5"
+	MODEL_OPENAI_GPT_IMAGE_1_MINI       = "openai/gpt-image-1-mini"
+	MODEL_OPENAI_GPT_IMAGE_2            = "openai/gpt-image-2"
+	MODEL_OPENAI_GPT_IMAGE_2_5_FLARE    = "openai/gpt-image-2.5-flare"
+	MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST = "openai/gpt-image-2.5-sunburst"
+	MODEL_OPENAI_GPT_OSS_120B           = "openai/gpt-oss-120b"
+	MODEL_OPENAI_GPT_OSS_120B_ULTRA     = "openai/gpt-oss-120b-ultra"
+	MODEL_OPENAI_GPT_OSS_20B            = "openai/gpt-oss-20b"
+	MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B = "openai/gpt-oss-safeguard-120b"
+	MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B  = "openai/gpt-oss-safeguard-20b"
+	// MODEL_OPENAI_O3 is retained for compatibility.
+	//
+	// Deprecated: Model 'openai/o3' is retired.
+	MODEL_OPENAI_O3                     = "openai/o3"
+	MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE = "openai/text-embedding-3-large"
+	MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL = "openai/text-embedding-3-small"
+	MODEL_OPENAI_TEXT_EMBEDDING_ADA_002 = "openai/text-embedding-ada-002"
+	MODEL_OPENAI_TTS_1                  = "openai/tts-1"
+	MODEL_OPENAI_TTS_1_HD               = "openai/tts-1-hd"
+	MODEL_OPENAI_WHISPER_1              = "openai/whisper-1"
 	// MODEL_PALMYRA_VISION_7B is retained for compatibility.
 	//
 	// Deprecated: Model 'palmyra-vision-7b' is retired.
@@ -1344,9 +1435,14 @@ const (
 	MODEL_XIAOMI_MIMO_V2_6_PRO            = "xiaomi/mimo-v2.6-pro"
 	MODEL_ZAI_GLM_4_6                     = "zai/glm-4.6"
 	MODEL_ZAI_GLM_4_7                     = "zai/glm-4.7"
+	MODEL_ZAI_GLM_4_7_FLASH               = "zai/glm-4.7-flash"
+	MODEL_ZAI_GLM_5                       = "zai/glm-5"
+	MODEL_ZAI_GLM_5_1                     = "zai/glm-5.1"
 	MODEL_ZAI_GLM_5_2                     = "zai/glm-5.2"
+	MODEL_ZAI_GLM_5_2_FAST_PREVIEW        = "zai/glm-5.2-fast-preview"
 	MODEL_ZAI_GLM_5_3                     = "zai/glm-5.3"
 	MODEL_ZAI_GLM_5_3_FLASH               = "zai/glm-5.3-flash"
+	MODEL_ZAI_GLM_5_3_PRIME               = "zai/glm-5.3-prime"
 	// MODEL_ZHIPU_GLM_5_3 is retained for compatibility.
 	//
 	// Deprecated: Model 'ZHIPU/GLM-5.3' is retired.
@@ -1357,6 +1453,7 @@ const (
 var MODELS = map[string]string{
 	"ALIBABA_QWEN2_5_72B_INSTRUCT":                    "alibaba/qwen2.5-72b-instruct",
 	"ALIBABA_QWEN3_14B":                               "alibaba/qwen3-14b",
+	"ALIBABA_QWEN3_235B_A22B_2507":                    "alibaba/qwen3-235b-a22b-2507",
 	"ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507":           "alibaba/qwen3-235b-a22b-instruct-2507",
 	"ALIBABA_QWEN3_30B_A3B":                           "alibaba/qwen3-30b-a3b",
 	"ALIBABA_QWEN3_32B":                               "alibaba/qwen3-32b",
@@ -1371,33 +1468,53 @@ var MODELS = map[string]string{
 	"ALIBABA_QWEN3_6_35B_A3B":                         "alibaba/qwen3.6-35b-a3b",
 	"ALIBABA_QWEN3_6_FLASH":                           "alibaba/qwen3.6-flash",
 	"ALIBABA_QWEN3_6_PLUS":                            "alibaba/qwen3.6-plus",
+	"ALIBABA_QWEN3_7_FLASH":                           "alibaba/qwen3.7-flash",
 	"ALIBABA_QWEN3_7_MAX":                             "alibaba/qwen3.7-max",
+	"ALIBABA_QWEN3_7_MAX_PREVIEW":                     "alibaba/qwen3.7-max-preview",
+	"ALIBABA_QWEN3_7_PLUS":                            "alibaba/qwen3.7-plus",
 	"ALIBABA_QWEN3_8_27B":                             "alibaba/qwen3.8-27b",
+	"ALIBABA_QWEN3_8_2_4T_A95B":                       "alibaba/qwen3.8-2.4t-a95b",
 	"ALIBABA_QWEN3_8_FLASH":                           "alibaba/qwen3.8-flash",
 	"ALIBABA_QWEN3_8_MAX":                             "alibaba/qwen3.8-max",
+	"ALIBABA_QWEN3_8_MAX_0902":                        "alibaba/qwen3.8-max-0902",
+	"ALIBABA_QWEN3_CODER_30B_A3B":                     "alibaba/qwen3-coder-30b-a3b",
+	"ALIBABA_QWEN3_CODER_480B_A35B":                   "alibaba/qwen3-coder-480b-a35b",
 	"ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO":    "alibaba/qwen3-coder-480b-a35b-instruct-turbo",
 	"ALIBABA_QWEN3_CODER_FLASH":                       "alibaba/qwen3-coder-flash",
+	"ALIBABA_QWEN3_NEXT_80B_A3B":                      "alibaba/qwen3-next-80b-a3b",
 	"ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT":             "alibaba/qwen3-next-80b-a3b-instruct",
+	"ALIBABA_QWEN3_VL_235B_A22B":                      "alibaba/qwen3-vl-235b-a22b",
 	"ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT":             "alibaba/qwen3-vl-235b-a22b-instruct",
 	"ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT":               "alibaba/qwen3-vl-30b-a3b-instruct",
+	"ALIBABA_QWEN3_VL_PLUS":                           "alibaba/qwen3-vl-plus",
 	"ALIBABA_QWEN4_MAX":                               "alibaba/qwen4-max",
 	"ALIBABA_QWEN_FLASH":                              "alibaba/qwen-flash",
+	"ALIBABA_QWEN_FLASH_CHARACTER":                    "alibaba/qwen-flash-character",
 	"ALIBABA_QWEN_MAX":                                "alibaba/qwen-max",
+	"ALIBABA_QWEN_MT_FLASH":                           "alibaba/qwen-mt-flash",
+	"ALIBABA_QWEN_MT_LITE":                            "alibaba/qwen-mt-lite",
+	"ALIBABA_QWEN_MT_PLUS":                            "alibaba/qwen-mt-plus",
 	"ALIBABA_QWEN_PLUS":                               "alibaba/qwen-plus",
+	"ALIBABA_QWEN_PLUS_CHARACTER":                     "alibaba/qwen-plus-character",
+	"ALIBABA_QWEN_PLUS_CHARACTER_JA":                  "alibaba/qwen-plus-character-ja",
+	"ALIBABA_QWEN_VL_OCR":                             "alibaba/qwen-vl-ocr",
 	"AMAZON_NOVA_2_LITE":                              "amazon/nova-2-lite",
 	"AMAZON_NOVA_LITE_V1":                             "amazon/nova-lite-v1",
 	"AMAZON_NOVA_MICRO_V1":                            "amazon/nova-micro-v1",
 	"AMAZON_NOVA_PRO_V1":                              "amazon/nova-pro-v1",
 	"ANTHROPIC_CLAUDE_FABLE_5":                        "anthropic/claude-fable-5",
+	"ANTHROPIC_CLAUDE_FABLE_5_1":                      "anthropic/claude-fable-5-1",
 	"ANTHROPIC_CLAUDE_FABLE_5_2":                      "anthropic/claude-fable-5-2",
 	"ANTHROPIC_CLAUDE_HAIKU_4_5":                      "anthropic/claude-haiku-4-5",
 	"ANTHROPIC_CLAUDE_HAIKU_5_5":                      "anthropic/claude-haiku-5-5",
+	"ANTHROPIC_CLAUDE_OPUS_4_5":                       "anthropic/claude-opus-4-5",
 	"ANTHROPIC_CLAUDE_OPUS_4_6":                       "anthropic/claude-opus-4-6",
 	"ANTHROPIC_CLAUDE_OPUS_4_7":                       "anthropic/claude-opus-4-7",
 	"ANTHROPIC_CLAUDE_OPUS_4_8":                       "anthropic/claude-opus-4-8",
 	"ANTHROPIC_CLAUDE_OPUS_5":                         "anthropic/claude-opus-5",
 	"ANTHROPIC_CLAUDE_OPUS_5_5":                       "anthropic/claude-opus-5-5",
 	"ANTHROPIC_CLAUDE_SONNET_4_6":                     "anthropic/claude-sonnet-4-6",
+	"ANTHROPIC_CLAUDE_SONNET_5":                       "anthropic/claude-sonnet-5",
 	"ANTHROPIC_CLAUDE_SONNET_5_5":                     "anthropic/claude-sonnet-5-5",
 	"BYTEDANCE_SEED_2_0_CODE":                         "bytedance/seed-2.0-code",
 	"BYTEDANCE_SEED_2_0_PRO":                          "bytedance/seed-2.0-pro",
@@ -1597,6 +1714,8 @@ var MODELS = map[string]string{
 	"LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8":          "Llama-4-Maverick-17B-128E-Instruct-FP8",
 	"LLAMA_4_SCOUT_17B_16E_INSTRUCT":                  "Llama-4-Scout-17B-16E-Instruct",
 	"MAGISTRAL_SMALL_2509":                            "magistral-small-2509",
+	"META_LLAMA4_MAVERICK_17B_INSTRUCT":               "meta/llama4-maverick-17b-instruct",
+	"META_LLAMA4_SCOUT_17B_INSTRUCT":                  "meta/llama4-scout-17b-instruct",
 	"META_LLAMA_3_1_70B_INSTRUCT":                     "meta/llama-3.1-70b-instruct",
 	"META_LLAMA_3_1_8B_INSTRUCT":                      "meta/llama-3.1-8b-instruct",
 	"META_LLAMA_3_1_8B_INSTRUCT_TURBO":                "meta/llama-3.1-8b-instruct-turbo",
@@ -1607,6 +1726,7 @@ var MODELS = map[string]string{
 	"META_LLAMA_3_2_90B_VISION":                       "meta/llama-3.2-90b-vision-instruct",
 	"META_LLAMA_3_2_90B_VISION_INSTRUCT":              "meta/llama-3.2-90b-vision-instruct",
 	"META_LLAMA_3_3_70B_INSTRUCT":                     "meta/llama-3.3-70b-instruct",
+	"META_LLAMA_3_3_70B_INSTRUCT_TURBO":               "meta/llama-3.3-70b-instruct-turbo",
 	"META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8":     "meta/llama-4-maverick-17b-128e-instruct-fp8",
 	"META_LLAMA_4_SCOUT_17B_16E_INSTRUCT":             "meta/llama-4-scout-17b-16e-instruct",
 	"META_LLAMA_GUARD_4_12B":                          "meta/llama-guard-4-12b",
@@ -1621,20 +1741,32 @@ var MODELS = map[string]string{
 	"MINIMAX_M2_1":                                    "minimax-m2.1",
 	"MINIMAX_M2_5":                                    "minimax-m2.5",
 	"MINIMAX_M2_MAAS":                                 "minimax-m2-maas",
+	"MINIMAX_MINIMAX_M2":                              "minimax/minimax-m2",
+	"MINIMAX_MINIMAX_M2_1":                            "minimax/minimax-m2.1",
+	"MINIMAX_MINIMAX_M2_5":                            "minimax/minimax-m2.5",
 	"MINIMAX_MINIMAX_M3":                              "minimax/minimax-m3",
 	"MINISTRAL_3_14B_INSTRUCT":                        "ministral-3-14b-instruct",
 	"MINISTRAL_3_3B_INSTRUCT":                         "ministral-3-3b-instruct",
 	"MINISTRAL_3_8B_INSTRUCT":                         "ministral-3-8b-instruct",
+	"MISTRAL_DEVSTRAL_2_123B":                         "mistral/devstral-2-123b",
 	"MISTRAL_LARGE_3_675B_INSTRUCT":                   "mistral-large-3-675b-instruct",
+	"MISTRAL_MAGISTRAL_SMALL_2509":                    "mistral/magistral-small-2509",
 	"MISTRAL_MEDIUM_2505":                             "mistral-medium-2505",
+	"MISTRAL_MINISTRAL_3_14B_INSTRUCT":                "mistral/ministral-3-14b-instruct",
+	"MISTRAL_MINISTRAL_3_3B_INSTRUCT":                 "mistral/ministral-3-3b-instruct",
+	"MISTRAL_MINISTRAL_3_8B_INSTRUCT":                 "mistral/ministral-3-8b-instruct",
+	"MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT":           "mistral/mistral-large-3-675b-instruct",
 	"MISTRAL_MISTRAL_MEDIUM_2505":                     "mistral/mistral-medium-2505",
 	"MISTRAL_MISTRAL_NEMO_INSTRUCT_2407":              "mistral/mistral-nemo-instruct-2407",
 	"MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501":         "mistral/mistral-small-24b-instruct-2501",
 	"MISTRAL_MISTRAL_SMALL_2503":                      "mistral/mistral-small-2503",
 	"MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506":     "mistral/mistral-small-3.2-24b-instruct-2506",
+	"MISTRAL_PIXTRAL_LARGE_2502":                      "mistral/pixtral-large-2502",
 	"MISTRAL_SMALL_2503":                              "mistral-small-2503",
+	"MOONSHOT_KIMI_K2_5":                              "moonshot/kimi-k2.5",
 	"MOONSHOT_KIMI_K2_6":                              "moonshot/kimi-k2.6",
 	"MOONSHOT_KIMI_K2_7_CODE":                         "moonshot/kimi-k2.7-code",
+	"MOONSHOT_KIMI_K2_THINKING":                       "moonshot/kimi-k2-thinking",
 	"MOONSHOT_KIMI_K3":                                "moonshot/kimi-k3",
 	"MOONSHOT_KIMI_K3_1_PRO":                          "moonshot/kimi-k3.1-pro",
 	"NEMOTRON_NANO_12B_V2":                            "nemotron-nano-12b-v2",
@@ -1648,6 +1780,10 @@ var MODELS = map[string]string{
 	"NVIDIA_NEMOTRON_3_SUPER_120B_A12B":               "nvidia/nemotron-3-super-120b-a12b",
 	"NVIDIA_NEMOTRON_3_ULTRA_550B_A55B":               "nvidia/nemotron-3-ultra-550b-a55b",
 	"NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5":              "nvidia/nemotron-content-safety-3.5",
+	"NVIDIA_NEMOTRON_NANO_12B_V2":                     "nvidia/nemotron-nano-12b-v2",
+	"NVIDIA_NEMOTRON_NANO_3_30B":                      "nvidia/nemotron-nano-3-30b",
+	"NVIDIA_NEMOTRON_NANO_9B_V2":                      "nvidia/nemotron-nano-9b-v2",
+	"NVIDIA_NEMOTRON_SUPER_3_120B":                    "nvidia/nemotron-super-3-120b",
 	"O1":                                              "o1",
 	"O1_2024_12_17":                                   "o1-2024-12-17",
 	"O1_PRO":                                          "o1-pro",
@@ -1660,11 +1796,16 @@ var MODELS = map[string]string{
 	"O4_MINI_2025_04_16":                              "o4-mini-2025-04-16",
 	"OPENAI_GPT_4O":                                   "openai/gpt-4o",
 	"OPENAI_GPT_4O_MINI":                              "openai/gpt-4o-mini",
+	"OPENAI_GPT_4O_MINI_TRANSCRIBE":                   "openai/gpt-4o-mini-transcribe",
+	"OPENAI_GPT_4O_MINI_TTS":                          "openai/gpt-4o-mini-tts",
+	"OPENAI_GPT_4O_TRANSCRIBE":                        "openai/gpt-4o-transcribe",
+	"OPENAI_GPT_4O_TRANSCRIBE_DIARIZE":                "openai/gpt-4o-transcribe-diarize",
 	"OPENAI_GPT_4_1":                                  "openai/gpt-4.1",
 	"OPENAI_GPT_4_1_MINI":                             "openai/gpt-4.1-mini",
 	"OPENAI_GPT_5":                                    "openai/gpt-5",
 	"OPENAI_GPT_5_1":                                  "openai/gpt-5.1",
 	"OPENAI_GPT_5_2":                                  "openai/gpt-5.2",
+	"OPENAI_GPT_5_2_PRO":                              "openai/gpt-5.2-pro",
 	"OPENAI_GPT_5_3_CODEX":                            "openai/gpt-5.3-codex",
 	"OPENAI_GPT_5_4":                                  "openai/gpt-5.4",
 	"OPENAI_GPT_5_4_MINI":                             "openai/gpt-5.4-mini",
@@ -1673,17 +1814,36 @@ var MODELS = map[string]string{
 	"OPENAI_GPT_5_5":                                  "openai/gpt-5.5",
 	"OPENAI_GPT_5_5_PRO":                              "openai/gpt-5.5-pro",
 	"OPENAI_GPT_5_6_LUNA":                             "openai/gpt-5.6-luna",
+	"OPENAI_GPT_5_6_SOL":                              "openai/gpt-5.6-sol",
 	"OPENAI_GPT_5_6_TERRA":                            "openai/gpt-5.6-terra",
 	"OPENAI_GPT_5_MINI":                               "openai/gpt-5-mini",
 	"OPENAI_GPT_5_NANO":                               "openai/gpt-5-nano",
+	"OPENAI_GPT_5_PRO":                                "openai/gpt-5-pro",
 	"OPENAI_GPT_5_SEARCH_API":                         "openai/gpt-5-search-api",
+	"OPENAI_GPT_6_1_SOL":                              "openai/gpt-6.1-sol",
+	"OPENAI_GPT_6_1_TERRA":                            "openai/gpt-6.1-terra",
 	"OPENAI_GPT_6_2_ASTRA":                            "openai/gpt-6.2-astra",
 	"OPENAI_GPT_6_2_SOL":                              "openai/gpt-6.2-sol",
+	"OPENAI_GPT_6_ASTRA":                              "openai/gpt-6-astra",
+	"OPENAI_GPT_6_LUNA":                               "openai/gpt-6-luna",
 	"OPENAI_GPT_6_SOL":                                "openai/gpt-6-sol",
+	"OPENAI_GPT_IMAGE_1_5":                            "openai/gpt-image-1.5",
+	"OPENAI_GPT_IMAGE_1_MINI":                         "openai/gpt-image-1-mini",
+	"OPENAI_GPT_IMAGE_2":                              "openai/gpt-image-2",
+	"OPENAI_GPT_IMAGE_2_5_FLARE":                      "openai/gpt-image-2.5-flare",
+	"OPENAI_GPT_IMAGE_2_5_SUNBURST":                   "openai/gpt-image-2.5-sunburst",
 	"OPENAI_GPT_OSS_120B":                             "openai/gpt-oss-120b",
 	"OPENAI_GPT_OSS_120B_ULTRA":                       "openai/gpt-oss-120b-ultra",
 	"OPENAI_GPT_OSS_20B":                              "openai/gpt-oss-20b",
+	"OPENAI_GPT_OSS_SAFEGUARD_120B":                   "openai/gpt-oss-safeguard-120b",
+	"OPENAI_GPT_OSS_SAFEGUARD_20B":                    "openai/gpt-oss-safeguard-20b",
 	"OPENAI_O3":                                       "openai/o3",
+	"OPENAI_TEXT_EMBEDDING_3_LARGE":                   "openai/text-embedding-3-large",
+	"OPENAI_TEXT_EMBEDDING_3_SMALL":                   "openai/text-embedding-3-small",
+	"OPENAI_TEXT_EMBEDDING_ADA_002":                   "openai/text-embedding-ada-002",
+	"OPENAI_TTS_1":                                    "openai/tts-1",
+	"OPENAI_TTS_1_HD":                                 "openai/tts-1-hd",
+	"OPENAI_WHISPER_1":                                "openai/whisper-1",
 	"PALMYRA_VISION_7B":                               "palmyra-vision-7b",
 	"PHI_4":                                           "Phi-4",
 	"PHI_4_MINI_INSTRUCT":                             "Phi-4-mini-instruct",
@@ -1789,8 +1949,13 @@ var MODELS = map[string]string{
 	"XIAOMI_MIMO_V2_6_PRO":                            "xiaomi/mimo-v2.6-pro",
 	"ZAI_GLM_4_6":                                     "zai/glm-4.6",
 	"ZAI_GLM_4_7":                                     "zai/glm-4.7",
+	"ZAI_GLM_4_7_FLASH":                               "zai/glm-4.7-flash",
+	"ZAI_GLM_5":                                       "zai/glm-5",
+	"ZAI_GLM_5_1":                                     "zai/glm-5.1",
 	"ZAI_GLM_5_2":                                     "zai/glm-5.2",
+	"ZAI_GLM_5_2_FAST_PREVIEW":                        "zai/glm-5.2-fast-preview",
 	"ZAI_GLM_5_3":                                     "zai/glm-5.3",
 	"ZAI_GLM_5_3_FLASH":                               "zai/glm-5.3-flash",
+	"ZAI_GLM_5_3_PRIME":                               "zai/glm-5.3-prime",
 	"ZHIPU_GLM_5_3":                                   "ZHIPU/GLM-5.3",
 }
