@@ -163,7 +163,7 @@ after the HTTP status has already been sent:
 
 ```go
 stream, err := client.MessagesStream(ctx, map[string]any{
-	"model": "claude-sonnet-4-6",
+	"model": "claude-sonnet-5-5",
 	"max_tokens": 256,
 	"messages": []any{
 		map[string]any{"role": "user", "content": "Hello!"},
@@ -195,7 +195,7 @@ for a request you were billed for. Use `Bytes` for `/audio/speech` and
 
 ```go
 audio, err := client.AudioSpeech(ctx, map[string]any{
-	"model": "tts-1", "voice": "alloy", "input": "Hello",
+	"model": "gpt-4o-mini-tts", "voice": "alloy", "input": "Hello",
 })
 ```
 
@@ -233,7 +233,7 @@ completions, messages and responses only (legacy completions answers `404`).
 
 ```go
 extra, err := nrouter.BuildExtraBody(nrouter.FeatureOptions{
-    Fallbacks:  []string{"gpt-4o-mini"},
+    Fallbacks:  []string{"gpt-5.4-mini"},
     Guardrails: []string{"pii-strict"},
 })
 ```

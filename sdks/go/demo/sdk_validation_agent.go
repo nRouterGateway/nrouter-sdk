@@ -24,13 +24,13 @@ func main() {
 	live := flag.Bool("live", false, "send requests to the configured gateway")
 	flag.Parse()
 
-	chatModel := envOr("NROUTER_VALIDATION_CHAT_MODEL", "gpt-4o-mini")
-	claudeModel := envOr("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-4-5")
+	chatModel := envOr("NROUTER_VALIDATION_CHAT_MODEL", "gpt-5.4-mini")
+	claudeModel := envOr("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-5-5")
 	embeddingModel := envOr("NROUTER_VALIDATION_EMBEDDING_MODEL", "text-embedding-3-small")
 	imageModel := os.Getenv("NROUTER_VALIDATION_IMAGE_MODEL")
 	videoModel := os.Getenv("NROUTER_VALIDATION_VIDEO_MODEL")
-	speechModel := envOr("NROUTER_VALIDATION_SPEECH_MODEL", "tts-1")
-	transcriptionModel := envOr("NROUTER_VALIDATION_TRANSCRIPTION_MODEL", "whisper-1")
+	speechModel := envOr("NROUTER_VALIDATION_SPEECH_MODEL", "gpt-4o-mini-tts")
+	transcriptionModel := envOr("NROUTER_VALIDATION_TRANSCRIPTION_MODEL", "gpt-4o-mini-transcribe")
 
 	coreScenarios := []scenario{
 		{name: "chat", model: chatModel, body: map[string]any{"model": chatModel, "messages": []any{map[string]any{"role": "user", "content": "SDK-CROSS-001 Reply exactly OK"}}, "max_tokens": 16}},
@@ -51,8 +51,7 @@ func main() {
 		{name: "cache-first", model: chatModel, body: map[string]any{"model": chatModel, "messages": []any{map[string]any{"role": "user", "content": "SDK-CACHE-001 Reply exactly CACHE OK"}}, "temperature": 0, "max_tokens": 16}},
 		{name: "cache-repeat", model: chatModel, body: map[string]any{"model": chatModel, "messages": []any{map[string]any{"role": "user", "content": "SDK-CACHE-001 Reply exactly CACHE OK"}}, "temperature": 0, "max_tokens": 16}},
 		{name: "cache-bypass", model: chatModel, body: map[string]any{"model": chatModel, "messages": []any{map[string]any{"role": "user", "content": "SDK-CACHE-001 Reply exactly CACHE OK"}}, "temperature": 0, "max_tokens": 16, "nrouter_cache": false}},
-		{name: "router-nrsmart", model: "nrsmart", body: map[string]any{"model": "nrsmart", "messages": []any{map[string]any{"role": "user", "content": "SDK-ROUTER-001 Reply exactly ROUTER OK"}}, "max_tokens": 16}},
-		{name: "router-auto", model: "nrouter-auto", body: map[string]any{"model": "nrouter-auto", "messages": []any{map[string]any{"role": "user", "content": "SDK-ROUTER-002 Reply exactly AUTO OK"}}, "max_tokens": 16}},
+		{name: "router-auto", model: "nrouter/auto", body: map[string]any{"model": "nrouter/auto", "messages": []any{map[string]any{"role": "user", "content": "SDK-ROUTER-002 Reply exactly AUTO OK"}}, "max_tokens": 16}},
 	}
 
 	fmt.Println("SCENARIO | MODE | MODEL | STATUS | REQUEST_ID | COST | TOKENS | META | ERROR")
@@ -83,7 +82,7 @@ func main() {
 		var res *nrouter.Response[map[string]any]
 		start := time.Now()
 		switch s.name {
-		case "chat", "invalid-model-404", "guardrail-control", "guardrail-pii", "guardrail-jailbreak", "cache-first", "cache-repeat", "cache-bypass", "router-nrsmart", "router-auto":
+		case "chat", "invalid-model-404", "guardrail-control", "guardrail-pii", "guardrail-jailbreak", "cache-first", "cache-repeat", "cache-bypass", "router-auto":
 			res, err = client.ChatCompletions(ctx, s.body)
 		case "messages":
 			res, err = client.Messages(ctx, s.body)

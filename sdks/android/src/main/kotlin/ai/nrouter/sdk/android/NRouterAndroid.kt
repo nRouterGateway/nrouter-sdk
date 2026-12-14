@@ -25,7 +25,7 @@ import okhttp3.OkHttpClient
  * viewModelScope.launch {
  *     val result = client.chatCompletions(
  *         JSONObject()
- *             .put("model", "claude-sonnet-4-5")
+ *             .put("model", "gpt-5.5")
  *             .put("messages", listOf(mapOf("role" to "user", "content" to "Hello!")))
  *     )
  *     // The SDK already hops to Dispatchers.IO, so this is main-thread safe.

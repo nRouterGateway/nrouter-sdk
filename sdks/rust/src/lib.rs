@@ -16,7 +16,7 @@
 //!
 //! let client = nrouter::client()?; // reads NROUTER_API_KEY
 //! let request = CreateChatCompletionRequestArgs::default()
-//!     .model("claude-sonnet-4-5")
+//!     .model("gpt-5.5")
 //!     .messages(vec![ChatCompletionRequestUserMessageArgs::default()
 //!         .content("Hello!")
 //!         .build()?
@@ -37,7 +37,7 @@
 //! let client = nrouter::http::Client::from_env()?;
 //! let out = client
 //!     .chat_completions(&json!({
-//!         "model": "claude-sonnet-4-5",
+//!         "model": "gpt-5.5",
 //!         "messages": [{"role": "user", "content": "Hello!"}]
 //!     }))
 //!     .await?;
