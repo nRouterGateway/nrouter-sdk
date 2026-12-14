@@ -26,7 +26,7 @@ import { nRouter } from '@nrouter_ai/sdk';
 
 const client = new nRouter();                 // reads NROUTER_API_KEY
 const res = await client.nr.chat({
-  model: 'claude-sonnet-4-6',
+  model: 'claude-sonnet-5-5',
   prompt: 'Hello!',
 });
 

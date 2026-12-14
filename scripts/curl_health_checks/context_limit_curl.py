@@ -76,8 +76,8 @@ from _curl_common import (  # noqa: E402
 )
 
 FEATURE = "context_limit"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
-DEFAULT_ANTHROPIC_MODEL = "anthropic/claude-3-5-haiku"
+DEFAULT_MODEL = "openai/gpt-4.1-mini"
+DEFAULT_ANTHROPIC_MODEL = "anthropic/claude-haiku-5-5"
 # ~1.4M characters is far past every context window the catalogue serves,
 # while staying cheap to build and to send.
 OVERSIZE_WORD_COUNT = 280_000

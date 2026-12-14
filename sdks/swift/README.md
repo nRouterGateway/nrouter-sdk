@@ -72,7 +72,7 @@ the untouched provider-native JSON bytes:
 
 ```swift
 let response = try await client.messagesStream([
-    "model": "claude-haiku-4-5",
+    "model": "claude-haiku-5-5",
     "max_tokens": 256,
     "messages": [["role": "user", "content": "Hello!"]],
 ])

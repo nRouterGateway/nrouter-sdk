@@ -72,7 +72,7 @@ from _curl_common import (  # noqa: E402
 )
 
 FEATURE = "guardrails_request"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+DEFAULT_MODEL = "openai/gpt-4.1-mini"
 MAX_REQUEST_GUARDRAILS = 8
 UNKNOWN_GUARDRAIL_ID = "00000000-0000-0000-0000-000000000000"
 EXPLICIT_FLOOR_PROMPT = "sex porn"

@@ -32,7 +32,7 @@ const client = new nRouter({
   ...(NROUTER_BASE_URL ? { baseURL: NROUTER_BASE_URL } : {}),
 });
 
-const model = NROUTER_MODEL || 'claude-fable-5';
+const model = NROUTER_MODEL || 'claude-fable-5-2';
 
 console.log(`→ ${model} via ${NROUTER_BASE_URL || 'https://api.nrouter.ai/v1'}\n`);
 

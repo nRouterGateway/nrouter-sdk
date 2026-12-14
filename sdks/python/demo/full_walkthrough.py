@@ -75,7 +75,7 @@ print()
 # ━━━ 5. THE ANTHROPIC WIRE, SAME KEY ━━━━━━━━━━━━━━━━━━━━━━━
 # `/v1/messages` speaks Anthropic's format. Use it with an Anthropic model.
 message = client.messages.create(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     messages=[{"role": "user", "content": "Hello!"}],
     max_tokens=512,
 )
@@ -83,7 +83,7 @@ print(message["content"][0]["text"])
 
 # Count input tokens without generating anything.
 print(client.messages.count_tokens(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     messages=[{"role": "user", "content": "Hello!"}],
 ))
 

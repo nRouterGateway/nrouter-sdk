@@ -50,7 +50,7 @@ typedef NRouterBinaryResponse = ({
 /// ```dart
 /// final client = NRouter(apiKey: myKey);
 /// final result = await client.chatCompletions({
-///   'model': 'claude-sonnet-4-5',
+///   'model': 'gpt-5.5',
 ///   'messages': [{'role': 'user', 'content': 'Hello!'}],
 /// });
 /// // Unpriced is unknown, not free. Never render a null cost as 0.

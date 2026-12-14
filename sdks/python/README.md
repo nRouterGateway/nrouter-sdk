@@ -162,14 +162,14 @@ from nroutersdk import nRouter
 with nRouter() as client:
     # Pre-call token counting (Free route)
     count = client.messages.count_tokens(
-        model="claude-sonnet-4-6",
+        model="claude-sonnet-5-5",
         messages=[{"role": "user", "content": "Hello!"}],
     )
     print(f"Token count: {count['input_tokens']}")
 
     # Create message
     message = client.messages.create(
-        model="claude-sonnet-4-6",
+        model="claude-sonnet-5-5",
         messages=[{"role": "user", "content": "Hello via Anthropic Messages!"}],
         max_tokens=256,
     )
@@ -419,7 +419,7 @@ completions, messages and responses only (legacy completions answers `404`).
 result = client.nrouter.chat(
     messages=[{"role": "user", "content": "Summarize this ticket."}],
     model="gpt-5.4-mini",
-    fallbacks=["gpt-4o-mini"],
+    fallbacks=["gpt-5.4-nano"],
     guardrails=["pii-strict"],
 )
 ```

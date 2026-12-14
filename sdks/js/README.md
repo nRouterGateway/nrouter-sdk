@@ -37,7 +37,7 @@ import { nRouter } from "@nrouter_ai/sdk";
 const client = new nRouter(); // reads NROUTER_API_KEY from env
 
 const response = await client.nr.chat({
-  model: "claude-sonnet-4-6",
+  model: "claude-sonnet-5-5",
   prompt: "Hello!",
   maxTokens: 32,
 });
@@ -119,13 +119,13 @@ one call:
 
 ```typescript
 const result = await client.nr.chat({
-  model: "claude-sonnet-4-6",
+  model: "claude-sonnet-5-5",
   prompt: "Summarize this ticket.",
   systemPrompt: "Be concise.",
   promptTemplateId: "<prompt-template-id>",
   promptVariables: { customer: "Acme" },
   cache: false, // force provider egress; omit or true uses the gateway default
-  fallbacks: ["gpt-4o-mini"], // up to 4; replaces the org policy for this call
+  fallbacks: ["gpt-5.4-nano"], // up to 4; replaces the org policy for this call
   guardrails: ["pii-strict"], // up to 8; ADD-ONLY, never removes an assigned one
 });
 
@@ -299,7 +299,7 @@ import {
 } from "@nrouter_ai/sdk";
 
 try {
-  await client.nr.chat({ model: "claude-sonnet-4-6", prompt: "Hello!" });
+  await client.nr.chat({ model: "claude-sonnet-5-5", prompt: "Hello!" });
 } catch (err) {
   if (err instanceof nRouterGuardrailBlockedError) {
     // a rule denied it — changing the request is the fix

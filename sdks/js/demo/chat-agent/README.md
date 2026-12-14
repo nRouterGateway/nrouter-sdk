@@ -236,8 +236,8 @@ node --env-file=.env chat-agent.mjs
 | `NROUTER_API_KEY` | — | **required**; your `sk-nrouter-…` virtual key |
 | `NROUTER_BASE_URL` | `https://api.nrouter.ai/v1` | |
 | `NROUTER_MESSAGES_MODEL` | a Claude Haiku id | takes `/v1/messages`, chosen by the id |
-| `NROUTER_CHAT_MODEL` | `gpt-4.1-mini` | takes `/v1/chat/completions`, buffered and streamed |
-| `NROUTER_RESPONSES_MODEL` | `gpt-4.1-mini` | takes `/v1/responses` |
+| `NROUTER_CHAT_MODEL` | `gpt-5.4-mini` | takes `/v1/chat/completions`, buffered and streamed |
+| `NROUTER_RESPONSES_MODEL` | `gpt-5.4-mini` | takes `/v1/responses` |
 | `NROUTER_TURNS` | `2` | five billed calls + one free call per turn |
 | `NROUTER_MAX_TOKENS` | `120` | |
 | `NROUTER_COMPLETIONS_N` | `1` | above 1 is refused locally on the Messages wire, at no cost |

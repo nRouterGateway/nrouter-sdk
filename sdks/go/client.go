@@ -10,7 +10,7 @@
 //		return err
 //	}
 //	res, err := client.ChatCompletions(ctx, map[string]any{
-//		"model":    "claude-sonnet-4-5",
+//		"model":    "gpt-5.5",
 //		"messages": []any{map[string]any{"role": "user", "content": "Hello!"}},
 //	})
 //	if err != nil {

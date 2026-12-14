@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Model constants generated from {@code spec/model-catalog-snapshot.json} (snapshot version: 2026-11-26, schema_version: 1, catalog_revision: 1).
+ * Model constants generated from {@code spec/model-catalog-snapshot.json} (snapshot version: 2026-12-14, schema_version: 1, catalog_revision: 1).
  *
  * <p>Do not edit by hand; run {@code node scripts/generate-model-constants.mjs} to regenerate.
  * Naming rule: {@code MODEL_} + uppercase model id with non-alphanumeric runs replaced by {@code _}.
@@ -17,6 +17,7 @@ public final class NRouterModels {
 
     public static final String MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT = "alibaba/qwen2.5-72b-instruct";
     public static final String MODEL_ALIBABA_QWEN3_14B = "alibaba/qwen3-14b";
+    public static final String MODEL_ALIBABA_QWEN3_235B_A22B_2507 = "alibaba/qwen3-235b-a22b-2507";
     public static final String MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507 = "alibaba/qwen3-235b-a22b-instruct-2507";
     public static final String MODEL_ALIBABA_QWEN3_30B_A3B = "alibaba/qwen3-30b-a3b";
     public static final String MODEL_ALIBABA_QWEN3_32B = "alibaba/qwen3-32b";
@@ -31,33 +32,55 @@ public final class NRouterModels {
     public static final String MODEL_ALIBABA_QWEN3_6_35B_A3B = "alibaba/qwen3.6-35b-a3b";
     public static final String MODEL_ALIBABA_QWEN3_6_FLASH = "alibaba/qwen3.6-flash";
     public static final String MODEL_ALIBABA_QWEN3_6_PLUS = "alibaba/qwen3.6-plus";
+    public static final String MODEL_ALIBABA_QWEN3_7_FLASH = "alibaba/qwen3.7-flash";
     public static final String MODEL_ALIBABA_QWEN3_7_MAX = "alibaba/qwen3.7-max";
+    public static final String MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW = "alibaba/qwen3.7-max-preview";
+    public static final String MODEL_ALIBABA_QWEN3_7_PLUS = "alibaba/qwen3.7-plus";
     public static final String MODEL_ALIBABA_QWEN3_8_27B = "alibaba/qwen3.8-27b";
+    public static final String MODEL_ALIBABA_QWEN3_8_2_4T_A95B = "alibaba/qwen3.8-2.4t-a95b";
     public static final String MODEL_ALIBABA_QWEN3_8_FLASH = "alibaba/qwen3.8-flash";
     public static final String MODEL_ALIBABA_QWEN3_8_MAX = "alibaba/qwen3.8-max";
+    public static final String MODEL_ALIBABA_QWEN3_8_MAX_0902 = "alibaba/qwen3.8-max-0902";
+    public static final String MODEL_ALIBABA_QWEN3_CODER_30B_A3B = "alibaba/qwen3-coder-30b-a3b";
+    public static final String MODEL_ALIBABA_QWEN3_CODER_480B_A35B = "alibaba/qwen3-coder-480b-a35b";
     public static final String MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO = "alibaba/qwen3-coder-480b-a35b-instruct-turbo";
     public static final String MODEL_ALIBABA_QWEN3_CODER_FLASH = "alibaba/qwen3-coder-flash";
+    public static final String MODEL_ALIBABA_QWEN3_NEXT_80B_A3B = "alibaba/qwen3-next-80b-a3b";
     public static final String MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT = "alibaba/qwen3-next-80b-a3b-instruct";
+    public static final String MODEL_ALIBABA_QWEN3_VL_235B_A22B = "alibaba/qwen3-vl-235b-a22b";
     public static final String MODEL_ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT = "alibaba/qwen3-vl-235b-a22b-instruct";
     public static final String MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT = "alibaba/qwen3-vl-30b-a3b-instruct";
+    public static final String MODEL_ALIBABA_QWEN3_VL_PLUS = "alibaba/qwen3-vl-plus";
     public static final String MODEL_ALIBABA_QWEN4_MAX = "alibaba/qwen4-max";
     public static final String MODEL_ALIBABA_QWEN_FLASH = "alibaba/qwen-flash";
+    public static final String MODEL_ALIBABA_QWEN_FLASH_CHARACTER = "alibaba/qwen-flash-character";
     public static final String MODEL_ALIBABA_QWEN_MAX = "alibaba/qwen-max";
+    public static final String MODEL_ALIBABA_QWEN_MT_FLASH = "alibaba/qwen-mt-flash";
+    public static final String MODEL_ALIBABA_QWEN_MT_LITE = "alibaba/qwen-mt-lite";
+    public static final String MODEL_ALIBABA_QWEN_MT_PLUS = "alibaba/qwen-mt-plus";
+    /** @deprecated Model 'alibaba/qwen-plus' is retired. */
+    @Deprecated
     public static final String MODEL_ALIBABA_QWEN_PLUS = "alibaba/qwen-plus";
+    public static final String MODEL_ALIBABA_QWEN_PLUS_CHARACTER = "alibaba/qwen-plus-character";
+    public static final String MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA = "alibaba/qwen-plus-character-ja";
+    public static final String MODEL_ALIBABA_QWEN_VL_OCR = "alibaba/qwen-vl-ocr";
     public static final String MODEL_AMAZON_NOVA_2_LITE = "amazon/nova-2-lite";
     public static final String MODEL_AMAZON_NOVA_LITE_V1 = "amazon/nova-lite-v1";
     public static final String MODEL_AMAZON_NOVA_MICRO_V1 = "amazon/nova-micro-v1";
     public static final String MODEL_AMAZON_NOVA_PRO_V1 = "amazon/nova-pro-v1";
     public static final String MODEL_ANTHROPIC_CLAUDE_FABLE_5 = "anthropic/claude-fable-5";
+    public static final String MODEL_ANTHROPIC_CLAUDE_FABLE_5_1 = "anthropic/claude-fable-5-1";
     public static final String MODEL_ANTHROPIC_CLAUDE_FABLE_5_2 = "anthropic/claude-fable-5-2";
     public static final String MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5 = "anthropic/claude-haiku-4-5";
     public static final String MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5 = "anthropic/claude-haiku-5-5";
+    public static final String MODEL_ANTHROPIC_CLAUDE_OPUS_4_5 = "anthropic/claude-opus-4-5";
     public static final String MODEL_ANTHROPIC_CLAUDE_OPUS_4_6 = "anthropic/claude-opus-4-6";
     public static final String MODEL_ANTHROPIC_CLAUDE_OPUS_4_7 = "anthropic/claude-opus-4-7";
     public static final String MODEL_ANTHROPIC_CLAUDE_OPUS_4_8 = "anthropic/claude-opus-4-8";
     public static final String MODEL_ANTHROPIC_CLAUDE_OPUS_5 = "anthropic/claude-opus-5";
     public static final String MODEL_ANTHROPIC_CLAUDE_OPUS_5_5 = "anthropic/claude-opus-5-5";
     public static final String MODEL_ANTHROPIC_CLAUDE_SONNET_4_6 = "anthropic/claude-sonnet-4-6";
+    public static final String MODEL_ANTHROPIC_CLAUDE_SONNET_5 = "anthropic/claude-sonnet-5";
     public static final String MODEL_ANTHROPIC_CLAUDE_SONNET_5_5 = "anthropic/claude-sonnet-5-5";
     public static final String MODEL_BYTEDANCE_SEED_2_0_CODE = "bytedance/seed-2.0-code";
     public static final String MODEL_BYTEDANCE_SEED_2_0_PRO = "bytedance/seed-2.0-pro";
@@ -166,7 +189,7 @@ public final class NRouterModels {
     /** @deprecated Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE instead. */
     @Deprecated
     public static final String MODEL_GEMINI_3_1_FLASH_LITE = "google/gemini-3.1-flash-lite";
-    /** @deprecated Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_PRO instead. */
+    /** @deprecated Model 'google/gemini-3.1-pro' is retired; compatibility alias for MODEL_GOOGLE_GEMINI_3_1_PRO. */
     @Deprecated
     public static final String MODEL_GEMINI_3_1_PRO = "google/gemini-3.1-pro";
     /** @deprecated Model 'gemini-3.1-pro-preview' is retired. */
@@ -253,6 +276,8 @@ public final class NRouterModels {
     public static final String MODEL_GOOGLE_GEMINI_2_5_FLASH = "google/gemini-2.5-flash";
     public static final String MODEL_GOOGLE_GEMINI_2_5_PRO = "google/gemini-2.5-pro";
     public static final String MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE = "google/gemini-3.1-flash-lite";
+    /** @deprecated Model 'google/gemini-3.1-pro' is retired. */
+    @Deprecated
     public static final String MODEL_GOOGLE_GEMINI_3_1_PRO = "google/gemini-3.1-pro";
     public static final String MODEL_GOOGLE_GEMINI_3_5_FLASH = "google/gemini-3.5-flash";
     public static final String MODEL_GOOGLE_GEMINI_3_7_FLASH = "google/gemini-3.7-flash";
@@ -597,11 +622,9 @@ public final class NRouterModels {
     /** @deprecated Model 'magistral-small-2509' is retired. */
     @Deprecated
     public static final String MODEL_MAGISTRAL_SMALL_2509 = "magistral-small-2509";
-    /** @deprecated Model 'meta/llama-3.1-70b-instruct' is retired. */
-    @Deprecated
+    public static final String MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT = "meta/llama4-maverick-17b-instruct";
+    public static final String MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT = "meta/llama4-scout-17b-instruct";
     public static final String MODEL_META_LLAMA_3_1_70B_INSTRUCT = "meta/llama-3.1-70b-instruct";
-    /** @deprecated Model 'meta/llama-3.1-8b-instruct' is retired. */
-    @Deprecated
     public static final String MODEL_META_LLAMA_3_1_8B_INSTRUCT = "meta/llama-3.1-8b-instruct";
     public static final String MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO = "meta/llama-3.1-8b-instruct-turbo";
     /** @deprecated Model 'meta/llama-3.2-11b-vision-instruct' is retired; compatibility alias for MODEL_META_LLAMA_3_2_11B_VISION_INSTRUCT. */
@@ -623,11 +646,20 @@ public final class NRouterModels {
     @Deprecated
     public static final String MODEL_META_LLAMA_3_2_90B_VISION_INSTRUCT = "meta/llama-3.2-90b-vision-instruct";
     public static final String MODEL_META_LLAMA_3_3_70B_INSTRUCT = "meta/llama-3.3-70b-instruct";
+    public static final String MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO = "meta/llama-3.3-70b-instruct-turbo";
     public static final String MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8 = "meta/llama-4-maverick-17b-128e-instruct-fp8";
     public static final String MODEL_META_LLAMA_4_SCOUT_17B_16E_INSTRUCT = "meta/llama-4-scout-17b-16e-instruct";
+    /** @deprecated Model 'meta/llama-guard-4-12b' is retired. */
+    @Deprecated
     public static final String MODEL_META_LLAMA_GUARD_4_12B = "meta/llama-guard-4-12b";
+    /** @deprecated Model 'meta/muse-ember-1.0' is retired. */
+    @Deprecated
     public static final String MODEL_META_MUSE_EMBER_1_0 = "meta/muse-ember-1.0";
+    /** @deprecated Model 'meta/muse-spark-1.1' is retired. */
+    @Deprecated
     public static final String MODEL_META_MUSE_SPARK_1_1 = "meta/muse-spark-1.1";
+    /** @deprecated Model 'meta/muse-wonder-1.0' is retired. */
+    @Deprecated
     public static final String MODEL_META_MUSE_WONDER_1_0 = "meta/muse-wonder-1.0";
     public static final String MODEL_MICROSOFT_PHI_4 = "microsoft/phi-4";
     public static final String MODEL_MICROSOFT_PHI_4_MINI_REASONING = "microsoft/phi-4-mini-reasoning";
@@ -645,6 +677,11 @@ public final class NRouterModels {
     /** @deprecated Model 'minimax-m2-maas' is retired. */
     @Deprecated
     public static final String MODEL_MINIMAX_M2_MAAS = "minimax-m2-maas";
+    public static final String MODEL_MINIMAX_MINIMAX_M2 = "minimax/minimax-m2";
+    public static final String MODEL_MINIMAX_MINIMAX_M2_1 = "minimax/minimax-m2.1";
+    public static final String MODEL_MINIMAX_MINIMAX_M2_5 = "minimax/minimax-m2.5";
+    /** @deprecated Model 'minimax/minimax-m3' is retired. */
+    @Deprecated
     public static final String MODEL_MINIMAX_MINIMAX_M3 = "minimax/minimax-m3";
     /** @deprecated Model 'ministral-3-14b-instruct' is retired. */
     @Deprecated
@@ -655,22 +692,31 @@ public final class NRouterModels {
     /** @deprecated Model 'ministral-3-8b-instruct' is retired. */
     @Deprecated
     public static final String MODEL_MINISTRAL_3_8B_INSTRUCT = "ministral-3-8b-instruct";
+    public static final String MODEL_MISTRAL_DEVSTRAL_2_123B = "mistral/devstral-2-123b";
     /** @deprecated Model 'mistral-large-3-675b-instruct' is retired. */
     @Deprecated
     public static final String MODEL_MISTRAL_LARGE_3_675B_INSTRUCT = "mistral-large-3-675b-instruct";
+    public static final String MODEL_MISTRAL_MAGISTRAL_SMALL_2509 = "mistral/magistral-small-2509";
     /** @deprecated Model 'mistral-medium-2505' is retired. */
     @Deprecated
     public static final String MODEL_MISTRAL_MEDIUM_2505 = "mistral-medium-2505";
+    public static final String MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT = "mistral/ministral-3-14b-instruct";
+    public static final String MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT = "mistral/ministral-3-3b-instruct";
+    public static final String MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT = "mistral/ministral-3-8b-instruct";
+    public static final String MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT = "mistral/mistral-large-3-675b-instruct";
     public static final String MODEL_MISTRAL_MISTRAL_MEDIUM_2505 = "mistral/mistral-medium-2505";
     public static final String MODEL_MISTRAL_MISTRAL_NEMO_INSTRUCT_2407 = "mistral/mistral-nemo-instruct-2407";
     public static final String MODEL_MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501 = "mistral/mistral-small-24b-instruct-2501";
     public static final String MODEL_MISTRAL_MISTRAL_SMALL_2503 = "mistral/mistral-small-2503";
     public static final String MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506 = "mistral/mistral-small-3.2-24b-instruct-2506";
+    public static final String MODEL_MISTRAL_PIXTRAL_LARGE_2502 = "mistral/pixtral-large-2502";
     /** @deprecated Model 'mistral-small-2503' is retired. */
     @Deprecated
     public static final String MODEL_MISTRAL_SMALL_2503 = "mistral-small-2503";
+    public static final String MODEL_MOONSHOT_KIMI_K2_5 = "moonshot/kimi-k2.5";
     public static final String MODEL_MOONSHOT_KIMI_K2_6 = "moonshot/kimi-k2.6";
     public static final String MODEL_MOONSHOT_KIMI_K2_7_CODE = "moonshot/kimi-k2.7-code";
+    public static final String MODEL_MOONSHOT_KIMI_K2_THINKING = "moonshot/kimi-k2-thinking";
     public static final String MODEL_MOONSHOT_KIMI_K3 = "moonshot/kimi-k3";
     public static final String MODEL_MOONSHOT_KIMI_K3_1_PRO = "moonshot/kimi-k3.1-pro";
     /** @deprecated Model 'nemotron-nano-12b-v2' is retired. */
@@ -695,7 +741,13 @@ public final class NRouterModels {
     public static final String MODEL_NVIDIA_NEMOTRON_3_5_SUPER_VL = "nvidia/nemotron-3.5-super-vl";
     public static final String MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B = "nvidia/nemotron-3-super-120b-a12b";
     public static final String MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B = "nvidia/nemotron-3-ultra-550b-a55b";
+    /** @deprecated Model 'nvidia/nemotron-content-safety-3.5' is retired. */
+    @Deprecated
     public static final String MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5 = "nvidia/nemotron-content-safety-3.5";
+    public static final String MODEL_NVIDIA_NEMOTRON_NANO_12B_V2 = "nvidia/nemotron-nano-12b-v2";
+    public static final String MODEL_NVIDIA_NEMOTRON_NANO_3_30B = "nvidia/nemotron-nano-3-30b";
+    public static final String MODEL_NVIDIA_NEMOTRON_NANO_9B_V2 = "nvidia/nemotron-nano-9b-v2";
+    public static final String MODEL_NVIDIA_NEMOTRON_SUPER_3_120B = "nvidia/nemotron-super-3-120b";
     /** @deprecated Model 'o1' is retired. */
     @Deprecated
     public static final String MODEL_O1 = "o1";
@@ -728,11 +780,18 @@ public final class NRouterModels {
     public static final String MODEL_O4_MINI_2025_04_16 = "o4-mini-2025-04-16";
     public static final String MODEL_OPENAI_GPT_4O = "openai/gpt-4o";
     public static final String MODEL_OPENAI_GPT_4O_MINI = "openai/gpt-4o-mini";
+    public static final String MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE = "openai/gpt-4o-mini-transcribe";
+    public static final String MODEL_OPENAI_GPT_4O_MINI_TTS = "openai/gpt-4o-mini-tts";
+    public static final String MODEL_OPENAI_GPT_4O_TRANSCRIBE = "openai/gpt-4o-transcribe";
+    public static final String MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE = "openai/gpt-4o-transcribe-diarize";
     public static final String MODEL_OPENAI_GPT_4_1 = "openai/gpt-4.1";
     public static final String MODEL_OPENAI_GPT_4_1_MINI = "openai/gpt-4.1-mini";
+    /** @deprecated Model 'openai/gpt-5' is retired. */
+    @Deprecated
     public static final String MODEL_OPENAI_GPT_5 = "openai/gpt-5";
     public static final String MODEL_OPENAI_GPT_5_1 = "openai/gpt-5.1";
     public static final String MODEL_OPENAI_GPT_5_2 = "openai/gpt-5.2";
+    public static final String MODEL_OPENAI_GPT_5_2_PRO = "openai/gpt-5.2-pro";
     public static final String MODEL_OPENAI_GPT_5_3_CODEX = "openai/gpt-5.3-codex";
     public static final String MODEL_OPENAI_GPT_5_4 = "openai/gpt-5.4";
     public static final String MODEL_OPENAI_GPT_5_4_MINI = "openai/gpt-5.4-mini";
@@ -741,17 +800,40 @@ public final class NRouterModels {
     public static final String MODEL_OPENAI_GPT_5_5 = "openai/gpt-5.5";
     public static final String MODEL_OPENAI_GPT_5_5_PRO = "openai/gpt-5.5-pro";
     public static final String MODEL_OPENAI_GPT_5_6_LUNA = "openai/gpt-5.6-luna";
+    public static final String MODEL_OPENAI_GPT_5_6_SOL = "openai/gpt-5.6-sol";
     public static final String MODEL_OPENAI_GPT_5_6_TERRA = "openai/gpt-5.6-terra";
     public static final String MODEL_OPENAI_GPT_5_MINI = "openai/gpt-5-mini";
+    /** @deprecated Model 'openai/gpt-5-nano' is retired. */
+    @Deprecated
     public static final String MODEL_OPENAI_GPT_5_NANO = "openai/gpt-5-nano";
+    public static final String MODEL_OPENAI_GPT_5_PRO = "openai/gpt-5-pro";
     public static final String MODEL_OPENAI_GPT_5_SEARCH_API = "openai/gpt-5-search-api";
+    public static final String MODEL_OPENAI_GPT_6_1_SOL = "openai/gpt-6.1-sol";
+    public static final String MODEL_OPENAI_GPT_6_1_TERRA = "openai/gpt-6.1-terra";
     public static final String MODEL_OPENAI_GPT_6_2_ASTRA = "openai/gpt-6.2-astra";
     public static final String MODEL_OPENAI_GPT_6_2_SOL = "openai/gpt-6.2-sol";
+    public static final String MODEL_OPENAI_GPT_6_ASTRA = "openai/gpt-6-astra";
+    public static final String MODEL_OPENAI_GPT_6_LUNA = "openai/gpt-6-luna";
     public static final String MODEL_OPENAI_GPT_6_SOL = "openai/gpt-6-sol";
+    public static final String MODEL_OPENAI_GPT_IMAGE_1_5 = "openai/gpt-image-1.5";
+    public static final String MODEL_OPENAI_GPT_IMAGE_1_MINI = "openai/gpt-image-1-mini";
+    public static final String MODEL_OPENAI_GPT_IMAGE_2 = "openai/gpt-image-2";
+    public static final String MODEL_OPENAI_GPT_IMAGE_2_5_FLARE = "openai/gpt-image-2.5-flare";
+    public static final String MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST = "openai/gpt-image-2.5-sunburst";
     public static final String MODEL_OPENAI_GPT_OSS_120B = "openai/gpt-oss-120b";
     public static final String MODEL_OPENAI_GPT_OSS_120B_ULTRA = "openai/gpt-oss-120b-ultra";
     public static final String MODEL_OPENAI_GPT_OSS_20B = "openai/gpt-oss-20b";
+    public static final String MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B = "openai/gpt-oss-safeguard-120b";
+    public static final String MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B = "openai/gpt-oss-safeguard-20b";
+    /** @deprecated Model 'openai/o3' is retired. */
+    @Deprecated
     public static final String MODEL_OPENAI_O3 = "openai/o3";
+    public static final String MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE = "openai/text-embedding-3-large";
+    public static final String MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL = "openai/text-embedding-3-small";
+    public static final String MODEL_OPENAI_TEXT_EMBEDDING_ADA_002 = "openai/text-embedding-ada-002";
+    public static final String MODEL_OPENAI_TTS_1 = "openai/tts-1";
+    public static final String MODEL_OPENAI_TTS_1_HD = "openai/tts-1-hd";
+    public static final String MODEL_OPENAI_WHISPER_1 = "openai/whisper-1";
     /** @deprecated Model 'palmyra-vision-7b' is retired. */
     @Deprecated
     public static final String MODEL_PALMYRA_VISION_7B = "palmyra-vision-7b";
@@ -1053,9 +1135,14 @@ public final class NRouterModels {
     public static final String MODEL_XIAOMI_MIMO_V2_6_PRO = "xiaomi/mimo-v2.6-pro";
     public static final String MODEL_ZAI_GLM_4_6 = "zai/glm-4.6";
     public static final String MODEL_ZAI_GLM_4_7 = "zai/glm-4.7";
+    public static final String MODEL_ZAI_GLM_4_7_FLASH = "zai/glm-4.7-flash";
+    public static final String MODEL_ZAI_GLM_5 = "zai/glm-5";
+    public static final String MODEL_ZAI_GLM_5_1 = "zai/glm-5.1";
     public static final String MODEL_ZAI_GLM_5_2 = "zai/glm-5.2";
+    public static final String MODEL_ZAI_GLM_5_2_FAST_PREVIEW = "zai/glm-5.2-fast-preview";
     public static final String MODEL_ZAI_GLM_5_3 = "zai/glm-5.3";
     public static final String MODEL_ZAI_GLM_5_3_FLASH = "zai/glm-5.3-flash";
+    public static final String MODEL_ZAI_GLM_5_3_PRIME = "zai/glm-5.3-prime";
     /** @deprecated Model 'ZHIPU/GLM-5.3' is retired. */
     @Deprecated
     public static final String MODEL_ZHIPU_GLM_5_3 = "ZHIPU/GLM-5.3";
@@ -1068,6 +1155,7 @@ public final class NRouterModels {
         Map<String, String> map = new LinkedHashMap<>();
         map.put("ALIBABA_QWEN2_5_72B_INSTRUCT", MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT);
         map.put("ALIBABA_QWEN3_14B", MODEL_ALIBABA_QWEN3_14B);
+        map.put("ALIBABA_QWEN3_235B_A22B_2507", MODEL_ALIBABA_QWEN3_235B_A22B_2507);
         map.put("ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507", MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507);
         map.put("ALIBABA_QWEN3_30B_A3B", MODEL_ALIBABA_QWEN3_30B_A3B);
         map.put("ALIBABA_QWEN3_32B", MODEL_ALIBABA_QWEN3_32B);
@@ -1082,33 +1170,53 @@ public final class NRouterModels {
         map.put("ALIBABA_QWEN3_6_35B_A3B", MODEL_ALIBABA_QWEN3_6_35B_A3B);
         map.put("ALIBABA_QWEN3_6_FLASH", MODEL_ALIBABA_QWEN3_6_FLASH);
         map.put("ALIBABA_QWEN3_6_PLUS", MODEL_ALIBABA_QWEN3_6_PLUS);
+        map.put("ALIBABA_QWEN3_7_FLASH", MODEL_ALIBABA_QWEN3_7_FLASH);
         map.put("ALIBABA_QWEN3_7_MAX", MODEL_ALIBABA_QWEN3_7_MAX);
+        map.put("ALIBABA_QWEN3_7_MAX_PREVIEW", MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW);
+        map.put("ALIBABA_QWEN3_7_PLUS", MODEL_ALIBABA_QWEN3_7_PLUS);
         map.put("ALIBABA_QWEN3_8_27B", MODEL_ALIBABA_QWEN3_8_27B);
+        map.put("ALIBABA_QWEN3_8_2_4T_A95B", MODEL_ALIBABA_QWEN3_8_2_4T_A95B);
         map.put("ALIBABA_QWEN3_8_FLASH", MODEL_ALIBABA_QWEN3_8_FLASH);
         map.put("ALIBABA_QWEN3_8_MAX", MODEL_ALIBABA_QWEN3_8_MAX);
+        map.put("ALIBABA_QWEN3_8_MAX_0902", MODEL_ALIBABA_QWEN3_8_MAX_0902);
+        map.put("ALIBABA_QWEN3_CODER_30B_A3B", MODEL_ALIBABA_QWEN3_CODER_30B_A3B);
+        map.put("ALIBABA_QWEN3_CODER_480B_A35B", MODEL_ALIBABA_QWEN3_CODER_480B_A35B);
         map.put("ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO", MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO);
         map.put("ALIBABA_QWEN3_CODER_FLASH", MODEL_ALIBABA_QWEN3_CODER_FLASH);
+        map.put("ALIBABA_QWEN3_NEXT_80B_A3B", MODEL_ALIBABA_QWEN3_NEXT_80B_A3B);
         map.put("ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT", MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT);
+        map.put("ALIBABA_QWEN3_VL_235B_A22B", MODEL_ALIBABA_QWEN3_VL_235B_A22B);
         map.put("ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT", MODEL_ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT);
         map.put("ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT", MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT);
+        map.put("ALIBABA_QWEN3_VL_PLUS", MODEL_ALIBABA_QWEN3_VL_PLUS);
         map.put("ALIBABA_QWEN4_MAX", MODEL_ALIBABA_QWEN4_MAX);
         map.put("ALIBABA_QWEN_FLASH", MODEL_ALIBABA_QWEN_FLASH);
+        map.put("ALIBABA_QWEN_FLASH_CHARACTER", MODEL_ALIBABA_QWEN_FLASH_CHARACTER);
         map.put("ALIBABA_QWEN_MAX", MODEL_ALIBABA_QWEN_MAX);
+        map.put("ALIBABA_QWEN_MT_FLASH", MODEL_ALIBABA_QWEN_MT_FLASH);
+        map.put("ALIBABA_QWEN_MT_LITE", MODEL_ALIBABA_QWEN_MT_LITE);
+        map.put("ALIBABA_QWEN_MT_PLUS", MODEL_ALIBABA_QWEN_MT_PLUS);
         map.put("ALIBABA_QWEN_PLUS", MODEL_ALIBABA_QWEN_PLUS);
+        map.put("ALIBABA_QWEN_PLUS_CHARACTER", MODEL_ALIBABA_QWEN_PLUS_CHARACTER);
+        map.put("ALIBABA_QWEN_PLUS_CHARACTER_JA", MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA);
+        map.put("ALIBABA_QWEN_VL_OCR", MODEL_ALIBABA_QWEN_VL_OCR);
         map.put("AMAZON_NOVA_2_LITE", MODEL_AMAZON_NOVA_2_LITE);
         map.put("AMAZON_NOVA_LITE_V1", MODEL_AMAZON_NOVA_LITE_V1);
         map.put("AMAZON_NOVA_MICRO_V1", MODEL_AMAZON_NOVA_MICRO_V1);
         map.put("AMAZON_NOVA_PRO_V1", MODEL_AMAZON_NOVA_PRO_V1);
         map.put("ANTHROPIC_CLAUDE_FABLE_5", MODEL_ANTHROPIC_CLAUDE_FABLE_5);
+        map.put("ANTHROPIC_CLAUDE_FABLE_5_1", MODEL_ANTHROPIC_CLAUDE_FABLE_5_1);
         map.put("ANTHROPIC_CLAUDE_FABLE_5_2", MODEL_ANTHROPIC_CLAUDE_FABLE_5_2);
         map.put("ANTHROPIC_CLAUDE_HAIKU_4_5", MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5);
         map.put("ANTHROPIC_CLAUDE_HAIKU_5_5", MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5);
+        map.put("ANTHROPIC_CLAUDE_OPUS_4_5", MODEL_ANTHROPIC_CLAUDE_OPUS_4_5);
         map.put("ANTHROPIC_CLAUDE_OPUS_4_6", MODEL_ANTHROPIC_CLAUDE_OPUS_4_6);
         map.put("ANTHROPIC_CLAUDE_OPUS_4_7", MODEL_ANTHROPIC_CLAUDE_OPUS_4_7);
         map.put("ANTHROPIC_CLAUDE_OPUS_4_8", MODEL_ANTHROPIC_CLAUDE_OPUS_4_8);
         map.put("ANTHROPIC_CLAUDE_OPUS_5", MODEL_ANTHROPIC_CLAUDE_OPUS_5);
         map.put("ANTHROPIC_CLAUDE_OPUS_5_5", MODEL_ANTHROPIC_CLAUDE_OPUS_5_5);
         map.put("ANTHROPIC_CLAUDE_SONNET_4_6", MODEL_ANTHROPIC_CLAUDE_SONNET_4_6);
+        map.put("ANTHROPIC_CLAUDE_SONNET_5", MODEL_ANTHROPIC_CLAUDE_SONNET_5);
         map.put("ANTHROPIC_CLAUDE_SONNET_5_5", MODEL_ANTHROPIC_CLAUDE_SONNET_5_5);
         map.put("BYTEDANCE_SEED_2_0_CODE", MODEL_BYTEDANCE_SEED_2_0_CODE);
         map.put("BYTEDANCE_SEED_2_0_PRO", MODEL_BYTEDANCE_SEED_2_0_PRO);
@@ -1308,6 +1416,8 @@ public final class NRouterModels {
         map.put("LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8", MODEL_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8);
         map.put("LLAMA_4_SCOUT_17B_16E_INSTRUCT", MODEL_LLAMA_4_SCOUT_17B_16E_INSTRUCT);
         map.put("MAGISTRAL_SMALL_2509", MODEL_MAGISTRAL_SMALL_2509);
+        map.put("META_LLAMA4_MAVERICK_17B_INSTRUCT", MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT);
+        map.put("META_LLAMA4_SCOUT_17B_INSTRUCT", MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT);
         map.put("META_LLAMA_3_1_70B_INSTRUCT", MODEL_META_LLAMA_3_1_70B_INSTRUCT);
         map.put("META_LLAMA_3_1_8B_INSTRUCT", MODEL_META_LLAMA_3_1_8B_INSTRUCT);
         map.put("META_LLAMA_3_1_8B_INSTRUCT_TURBO", MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO);
@@ -1318,6 +1428,7 @@ public final class NRouterModels {
         map.put("META_LLAMA_3_2_90B_VISION", MODEL_META_LLAMA_3_2_90B_VISION);
         map.put("META_LLAMA_3_2_90B_VISION_INSTRUCT", MODEL_META_LLAMA_3_2_90B_VISION_INSTRUCT);
         map.put("META_LLAMA_3_3_70B_INSTRUCT", MODEL_META_LLAMA_3_3_70B_INSTRUCT);
+        map.put("META_LLAMA_3_3_70B_INSTRUCT_TURBO", MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO);
         map.put("META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8", MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8);
         map.put("META_LLAMA_4_SCOUT_17B_16E_INSTRUCT", MODEL_META_LLAMA_4_SCOUT_17B_16E_INSTRUCT);
         map.put("META_LLAMA_GUARD_4_12B", MODEL_META_LLAMA_GUARD_4_12B);
@@ -1332,20 +1443,32 @@ public final class NRouterModels {
         map.put("MINIMAX_M2_1", MODEL_MINIMAX_M2_1);
         map.put("MINIMAX_M2_5", MODEL_MINIMAX_M2_5);
         map.put("MINIMAX_M2_MAAS", MODEL_MINIMAX_M2_MAAS);
+        map.put("MINIMAX_MINIMAX_M2", MODEL_MINIMAX_MINIMAX_M2);
+        map.put("MINIMAX_MINIMAX_M2_1", MODEL_MINIMAX_MINIMAX_M2_1);
+        map.put("MINIMAX_MINIMAX_M2_5", MODEL_MINIMAX_MINIMAX_M2_5);
         map.put("MINIMAX_MINIMAX_M3", MODEL_MINIMAX_MINIMAX_M3);
         map.put("MINISTRAL_3_14B_INSTRUCT", MODEL_MINISTRAL_3_14B_INSTRUCT);
         map.put("MINISTRAL_3_3B_INSTRUCT", MODEL_MINISTRAL_3_3B_INSTRUCT);
         map.put("MINISTRAL_3_8B_INSTRUCT", MODEL_MINISTRAL_3_8B_INSTRUCT);
+        map.put("MISTRAL_DEVSTRAL_2_123B", MODEL_MISTRAL_DEVSTRAL_2_123B);
         map.put("MISTRAL_LARGE_3_675B_INSTRUCT", MODEL_MISTRAL_LARGE_3_675B_INSTRUCT);
+        map.put("MISTRAL_MAGISTRAL_SMALL_2509", MODEL_MISTRAL_MAGISTRAL_SMALL_2509);
         map.put("MISTRAL_MEDIUM_2505", MODEL_MISTRAL_MEDIUM_2505);
+        map.put("MISTRAL_MINISTRAL_3_14B_INSTRUCT", MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT);
+        map.put("MISTRAL_MINISTRAL_3_3B_INSTRUCT", MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT);
+        map.put("MISTRAL_MINISTRAL_3_8B_INSTRUCT", MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT);
+        map.put("MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT", MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT);
         map.put("MISTRAL_MISTRAL_MEDIUM_2505", MODEL_MISTRAL_MISTRAL_MEDIUM_2505);
         map.put("MISTRAL_MISTRAL_NEMO_INSTRUCT_2407", MODEL_MISTRAL_MISTRAL_NEMO_INSTRUCT_2407);
         map.put("MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501", MODEL_MISTRAL_MISTRAL_SMALL_24B_INSTRUCT_2501);
         map.put("MISTRAL_MISTRAL_SMALL_2503", MODEL_MISTRAL_MISTRAL_SMALL_2503);
         map.put("MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506", MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506);
+        map.put("MISTRAL_PIXTRAL_LARGE_2502", MODEL_MISTRAL_PIXTRAL_LARGE_2502);
         map.put("MISTRAL_SMALL_2503", MODEL_MISTRAL_SMALL_2503);
+        map.put("MOONSHOT_KIMI_K2_5", MODEL_MOONSHOT_KIMI_K2_5);
         map.put("MOONSHOT_KIMI_K2_6", MODEL_MOONSHOT_KIMI_K2_6);
         map.put("MOONSHOT_KIMI_K2_7_CODE", MODEL_MOONSHOT_KIMI_K2_7_CODE);
+        map.put("MOONSHOT_KIMI_K2_THINKING", MODEL_MOONSHOT_KIMI_K2_THINKING);
         map.put("MOONSHOT_KIMI_K3", MODEL_MOONSHOT_KIMI_K3);
         map.put("MOONSHOT_KIMI_K3_1_PRO", MODEL_MOONSHOT_KIMI_K3_1_PRO);
         map.put("NEMOTRON_NANO_12B_V2", MODEL_NEMOTRON_NANO_12B_V2);
@@ -1359,6 +1482,10 @@ public final class NRouterModels {
         map.put("NVIDIA_NEMOTRON_3_SUPER_120B_A12B", MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B);
         map.put("NVIDIA_NEMOTRON_3_ULTRA_550B_A55B", MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B);
         map.put("NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5", MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5);
+        map.put("NVIDIA_NEMOTRON_NANO_12B_V2", MODEL_NVIDIA_NEMOTRON_NANO_12B_V2);
+        map.put("NVIDIA_NEMOTRON_NANO_3_30B", MODEL_NVIDIA_NEMOTRON_NANO_3_30B);
+        map.put("NVIDIA_NEMOTRON_NANO_9B_V2", MODEL_NVIDIA_NEMOTRON_NANO_9B_V2);
+        map.put("NVIDIA_NEMOTRON_SUPER_3_120B", MODEL_NVIDIA_NEMOTRON_SUPER_3_120B);
         map.put("O1", MODEL_O1);
         map.put("O1_2024_12_17", MODEL_O1_2024_12_17);
         map.put("O1_PRO", MODEL_O1_PRO);
@@ -1371,11 +1498,16 @@ public final class NRouterModels {
         map.put("O4_MINI_2025_04_16", MODEL_O4_MINI_2025_04_16);
         map.put("OPENAI_GPT_4O", MODEL_OPENAI_GPT_4O);
         map.put("OPENAI_GPT_4O_MINI", MODEL_OPENAI_GPT_4O_MINI);
+        map.put("OPENAI_GPT_4O_MINI_TRANSCRIBE", MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE);
+        map.put("OPENAI_GPT_4O_MINI_TTS", MODEL_OPENAI_GPT_4O_MINI_TTS);
+        map.put("OPENAI_GPT_4O_TRANSCRIBE", MODEL_OPENAI_GPT_4O_TRANSCRIBE);
+        map.put("OPENAI_GPT_4O_TRANSCRIBE_DIARIZE", MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE);
         map.put("OPENAI_GPT_4_1", MODEL_OPENAI_GPT_4_1);
         map.put("OPENAI_GPT_4_1_MINI", MODEL_OPENAI_GPT_4_1_MINI);
         map.put("OPENAI_GPT_5", MODEL_OPENAI_GPT_5);
         map.put("OPENAI_GPT_5_1", MODEL_OPENAI_GPT_5_1);
         map.put("OPENAI_GPT_5_2", MODEL_OPENAI_GPT_5_2);
+        map.put("OPENAI_GPT_5_2_PRO", MODEL_OPENAI_GPT_5_2_PRO);
         map.put("OPENAI_GPT_5_3_CODEX", MODEL_OPENAI_GPT_5_3_CODEX);
         map.put("OPENAI_GPT_5_4", MODEL_OPENAI_GPT_5_4);
         map.put("OPENAI_GPT_5_4_MINI", MODEL_OPENAI_GPT_5_4_MINI);
@@ -1384,17 +1516,36 @@ public final class NRouterModels {
         map.put("OPENAI_GPT_5_5", MODEL_OPENAI_GPT_5_5);
         map.put("OPENAI_GPT_5_5_PRO", MODEL_OPENAI_GPT_5_5_PRO);
         map.put("OPENAI_GPT_5_6_LUNA", MODEL_OPENAI_GPT_5_6_LUNA);
+        map.put("OPENAI_GPT_5_6_SOL", MODEL_OPENAI_GPT_5_6_SOL);
         map.put("OPENAI_GPT_5_6_TERRA", MODEL_OPENAI_GPT_5_6_TERRA);
         map.put("OPENAI_GPT_5_MINI", MODEL_OPENAI_GPT_5_MINI);
         map.put("OPENAI_GPT_5_NANO", MODEL_OPENAI_GPT_5_NANO);
+        map.put("OPENAI_GPT_5_PRO", MODEL_OPENAI_GPT_5_PRO);
         map.put("OPENAI_GPT_5_SEARCH_API", MODEL_OPENAI_GPT_5_SEARCH_API);
+        map.put("OPENAI_GPT_6_1_SOL", MODEL_OPENAI_GPT_6_1_SOL);
+        map.put("OPENAI_GPT_6_1_TERRA", MODEL_OPENAI_GPT_6_1_TERRA);
         map.put("OPENAI_GPT_6_2_ASTRA", MODEL_OPENAI_GPT_6_2_ASTRA);
         map.put("OPENAI_GPT_6_2_SOL", MODEL_OPENAI_GPT_6_2_SOL);
+        map.put("OPENAI_GPT_6_ASTRA", MODEL_OPENAI_GPT_6_ASTRA);
+        map.put("OPENAI_GPT_6_LUNA", MODEL_OPENAI_GPT_6_LUNA);
         map.put("OPENAI_GPT_6_SOL", MODEL_OPENAI_GPT_6_SOL);
+        map.put("OPENAI_GPT_IMAGE_1_5", MODEL_OPENAI_GPT_IMAGE_1_5);
+        map.put("OPENAI_GPT_IMAGE_1_MINI", MODEL_OPENAI_GPT_IMAGE_1_MINI);
+        map.put("OPENAI_GPT_IMAGE_2", MODEL_OPENAI_GPT_IMAGE_2);
+        map.put("OPENAI_GPT_IMAGE_2_5_FLARE", MODEL_OPENAI_GPT_IMAGE_2_5_FLARE);
+        map.put("OPENAI_GPT_IMAGE_2_5_SUNBURST", MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST);
         map.put("OPENAI_GPT_OSS_120B", MODEL_OPENAI_GPT_OSS_120B);
         map.put("OPENAI_GPT_OSS_120B_ULTRA", MODEL_OPENAI_GPT_OSS_120B_ULTRA);
         map.put("OPENAI_GPT_OSS_20B", MODEL_OPENAI_GPT_OSS_20B);
+        map.put("OPENAI_GPT_OSS_SAFEGUARD_120B", MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B);
+        map.put("OPENAI_GPT_OSS_SAFEGUARD_20B", MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B);
         map.put("OPENAI_O3", MODEL_OPENAI_O3);
+        map.put("OPENAI_TEXT_EMBEDDING_3_LARGE", MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE);
+        map.put("OPENAI_TEXT_EMBEDDING_3_SMALL", MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL);
+        map.put("OPENAI_TEXT_EMBEDDING_ADA_002", MODEL_OPENAI_TEXT_EMBEDDING_ADA_002);
+        map.put("OPENAI_TTS_1", MODEL_OPENAI_TTS_1);
+        map.put("OPENAI_TTS_1_HD", MODEL_OPENAI_TTS_1_HD);
+        map.put("OPENAI_WHISPER_1", MODEL_OPENAI_WHISPER_1);
         map.put("PALMYRA_VISION_7B", MODEL_PALMYRA_VISION_7B);
         map.put("PHI_4", MODEL_PHI_4);
         map.put("PHI_4_MINI_INSTRUCT", MODEL_PHI_4_MINI_INSTRUCT);
@@ -1500,9 +1651,14 @@ public final class NRouterModels {
         map.put("XIAOMI_MIMO_V2_6_PRO", MODEL_XIAOMI_MIMO_V2_6_PRO);
         map.put("ZAI_GLM_4_6", MODEL_ZAI_GLM_4_6);
         map.put("ZAI_GLM_4_7", MODEL_ZAI_GLM_4_7);
+        map.put("ZAI_GLM_4_7_FLASH", MODEL_ZAI_GLM_4_7_FLASH);
+        map.put("ZAI_GLM_5", MODEL_ZAI_GLM_5);
+        map.put("ZAI_GLM_5_1", MODEL_ZAI_GLM_5_1);
         map.put("ZAI_GLM_5_2", MODEL_ZAI_GLM_5_2);
+        map.put("ZAI_GLM_5_2_FAST_PREVIEW", MODEL_ZAI_GLM_5_2_FAST_PREVIEW);
         map.put("ZAI_GLM_5_3", MODEL_ZAI_GLM_5_3);
         map.put("ZAI_GLM_5_3_FLASH", MODEL_ZAI_GLM_5_3_FLASH);
+        map.put("ZAI_GLM_5_3_PRIME", MODEL_ZAI_GLM_5_3_PRIME);
         map.put("ZHIPU_GLM_5_3", MODEL_ZHIPU_GLM_5_3);
         return Collections.unmodifiableMap(map);
     }

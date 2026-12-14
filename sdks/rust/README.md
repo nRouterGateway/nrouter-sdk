@@ -100,7 +100,7 @@ unread generation:
 
 ```rust
 let mut stream = client.messages_stream(&serde_json::json!({
-    "model": "claude-haiku-4-5",
+    "model": "claude-haiku-5-5",
     "max_tokens": 256,
     "messages": [{"role": "user", "content": "Hello!"}]
 })).await?;

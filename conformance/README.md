@@ -120,7 +120,7 @@ And its second half recognises two declaration shapes — a name containing
 `default` and `model`, and a `model = "…"` parameter default (the form R
 shipped). A default hidden behind some third spelling, say a bare `MODEL`
 constant, would pass. Both shapes are deliberately narrow so that the
-`"model": "claude-sonnet-4-5"` map literal every SDK carries in its package doc
+`"model": "claude-…"` map literal every SDK carries in its package doc
 comment does not trip it; widening them until doc comments matched would produce
 a gate nobody could keep green, which is the same as no gate.
 

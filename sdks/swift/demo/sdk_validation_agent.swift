@@ -17,8 +17,8 @@ func errorText(_ error: Error) -> String {
     error.localizedDescription.replacingOccurrences(of: "\n", with: " ")
 }
 
-let chatModel = env("NROUTER_VALIDATION_CHAT_MODEL", "gpt-4o-mini")
-let messagesModel = env("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-4-5")
+let chatModel = env("NROUTER_VALIDATION_CHAT_MODEL", "gpt-5.4-mini")
+let messagesModel = env("NROUTER_VALIDATION_MESSAGES_MODEL", "claude-haiku-5-5")
 let embeddingModel = env("NROUTER_VALIDATION_EMBEDDING_MODEL", "text-embedding-3-small")
 let imageModel = env("NROUTER_VALIDATION_IMAGE_MODEL")
 let videoModel = env("NROUTER_VALIDATION_VIDEO_MODEL")

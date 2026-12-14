@@ -101,7 +101,7 @@ class LiveTest {
     @Test
     fun `live Claude stream reaches the configured gateway`() = runBlocking {
         val client = liveClient()
-        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-4-5"
+        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-5-5"
         val chunks = withTimeout(60_000) {
             client.messagesStream(
                 JSONObject()
@@ -158,7 +158,7 @@ class LiveTest {
     @Test
     fun `live Claude buffered messages reaches the configured gateway`() = runBlocking {
         val client = liveClient()
-        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-4-5"
+        val model = System.getenv("NROUTER_LIVE_MESSAGES_MODEL") ?: "claude-haiku-5-5"
         val response = withTimeout(60_000) {
             client.messages(
                 JSONObject()
@@ -318,7 +318,7 @@ class LiveTest {
     @Test
     fun `live audio transcription wire answers`() = runBlocking {
         val fixturePath = System.getenv("NROUTER_LIVE_AUDIO_FILE") ?: return@runBlocking
-        val model = System.getenv("NROUTER_LIVE_TRANSCRIPTION_MODEL") ?: "whisper-1"
+        val model = System.getenv("NROUTER_LIVE_TRANSCRIPTION_MODEL") ?: "gpt-4o-mini-transcribe"
         val client = liveClient()
         val fileBytes = java.io.File(fixturePath).readBytes()
         val response = withTimeout(60_000) {

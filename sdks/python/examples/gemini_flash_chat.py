@@ -1,11 +1,11 @@
-"""Google Gemini 2.0 Flash Chat Completion Example.
+"""Google Gemini 3.7 Flash Chat Completion Example.
 
 Demonstrates:
 1. Setting and reading NROUTER_API_KEY
 2. Initializing the nRouter Python client
-3. Calling chat completion on Google Gemini 2.0 Flash (google/gemini-2.0-flash)
+3. Calling chat completion on Google Gemini 3.7 Flash (google/gemini-3.7-flash)
 4. Fast response latency and exact list-price FinOps tracking via client.last_response
-5. Referencing Gemini 2.0 Flash Lite and Gemini 1.5 model family constants
+5. Referencing other served Gemini model constants
 
 Usage:
     export NROUTER_API_KEY="sk-nrouter-your-key-here"
@@ -20,12 +20,12 @@ import sys
 # Ensure local package is discoverable when run directly from directory
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from nroutersdk import (
-    MODEL_GOOGLE_GEMINI_2_0_FLASH,
-    MODEL_GOOGLE_GEMINI_2_0_FLASH_LITE,
-    MODEL_GOOGLE_GEMINI_1_5_PRO_002,
-    MODEL_GOOGLE_GEMINI_1_5_FLASH_002,
-    nRouter,
+from nroutersdk import nRouter
+from nroutersdk.models import (
+    MODEL_GOOGLE_GEMINI_2_5_PRO,
+    MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE,
+    MODEL_GOOGLE_GEMINI_3_5_FLASH,
+    MODEL_GOOGLE_GEMINI_3_7_FLASH,
 )
 
 
@@ -37,12 +37,11 @@ def main() -> None:
         print("To run against the live gateway: export NROUTER_API_KEY='sk-nrouter-...'\n")
 
     print("======================================================")
-    print(f"Model: {MODEL_GOOGLE_GEMINI_2_0_FLASH}")
-    print("Available Gemini 2.0 / 1.5 Family:")
-    print(f" - {MODEL_GOOGLE_GEMINI_2_0_FLASH}")
-    print(f" - {MODEL_GOOGLE_GEMINI_2_0_FLASH_LITE}")
-    print(f" - {MODEL_GOOGLE_GEMINI_1_5_PRO_002}")
-    print(f" - {MODEL_GOOGLE_GEMINI_1_5_FLASH_002}")
+    print(f"Model: {MODEL_GOOGLE_GEMINI_3_7_FLASH}")
+    print("Other served Gemini models:")
+    print(f" - {MODEL_GOOGLE_GEMINI_3_5_FLASH}")
+    print(f" - {MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE}")
+    print(f" - {MODEL_GOOGLE_GEMINI_2_5_PRO}")
     print("======================================================\n")
 
     # 2. Initializing nRouter client (reads NROUTER_API_KEY automatically if unset)
@@ -51,10 +50,10 @@ def main() -> None:
         base_url=os.environ.get("NROUTER_BASE_URL", "https://api.nrouter.ai/v1"),
     ) as client:
         try:
-            # 3. Calling chat completion on Google Gemini 2.0 Flash
-            print("Sending chat request to Google Gemini 2.0 Flash...")
+            # 3. Calling chat completion on Google Gemini 3.7 Flash
+            print("Sending chat request to Google Gemini 3.7 Flash...")
             response = client.chat.completions.create(
-                model=MODEL_GOOGLE_GEMINI_2_0_FLASH,
+                model=MODEL_GOOGLE_GEMINI_3_7_FLASH,
                 messages=[
                     {
                         "role": "system",
@@ -78,7 +77,7 @@ def main() -> None:
             if meta:
                 print("\n--- Request Observability & FinOps ---")
                 print(f"Request ID:      {meta.request_id}")
-                print(f"Served Model:    {meta.model or MODEL_GOOGLE_GEMINI_2_0_FLASH}")
+                print(f"Served Model:    {meta.model or MODEL_GOOGLE_GEMINI_3_7_FLASH}")
                 print(f"Gateway Latency: {meta.latency_ms} ms")
                 print(
                     f"Tokens:          {meta.input_tokens} prompt + "

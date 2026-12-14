@@ -96,7 +96,7 @@ import { nRouter } from "@nrouter_ai/sdk";
 
 const client = new nRouter(); // reads NROUTER_API_KEY from environment
 const res = await client.nr.chat({
-  model: "claude-sonnet-4-6",
+  model: "claude-sonnet-5-5",
   prompt: "Hello from TypeScript!",
 });
 console.log(client.nr.text(res));

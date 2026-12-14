@@ -13,7 +13,7 @@ import FoundationNetworking
 /// ```swift
 /// let client = try NRouter()                 // reads NROUTER_API_KEY
 /// let result = try await client.chatCompletions([
-///     "model": "claude-sonnet-4-5",
+///     "model": "gpt-5.5",
 ///     "messages": [["role": "user", "content": "Hello!"]],
 /// ])
 /// if let cost = result.meta.cost {

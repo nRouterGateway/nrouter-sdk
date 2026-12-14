@@ -1,4 +1,4 @@
-//! Model constants generated from `spec/model-catalog-snapshot.json` (snapshot version: 2026-11-26, schema_version: 1, catalog_revision: 1).
+//! Model constants generated from `spec/model-catalog-snapshot.json` (snapshot version: 2026-12-14, schema_version: 1, catalog_revision: 1).
 //!
 //! Do not edit by hand; run `node scripts/generate-model-constants.mjs` to regenerate.
 //! Naming rule: `MODEL_` + uppercase model id with non-alphanumeric runs replaced by `_`.
@@ -7,6 +7,8 @@
 pub const MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT: &str = "alibaba/qwen2.5-72b-instruct";
 /// Canonical identifier `alibaba/qwen3-14b`.
 pub const MODEL_ALIBABA_QWEN3_14B: &str = "alibaba/qwen3-14b";
+/// Canonical identifier `alibaba/qwen3-235b-a22b-2507`.
+pub const MODEL_ALIBABA_QWEN3_235B_A22B_2507: &str = "alibaba/qwen3-235b-a22b-2507";
 /// Canonical identifier `alibaba/qwen3-235b-a22b-instruct-2507`.
 pub const MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507: &str =
     "alibaba/qwen3-235b-a22b-instruct-2507";
@@ -36,33 +38,68 @@ pub const MODEL_ALIBABA_QWEN3_6_35B_A3B: &str = "alibaba/qwen3.6-35b-a3b";
 pub const MODEL_ALIBABA_QWEN3_6_FLASH: &str = "alibaba/qwen3.6-flash";
 /// Canonical identifier `alibaba/qwen3.6-plus`.
 pub const MODEL_ALIBABA_QWEN3_6_PLUS: &str = "alibaba/qwen3.6-plus";
+/// Canonical identifier `alibaba/qwen3.7-flash`.
+pub const MODEL_ALIBABA_QWEN3_7_FLASH: &str = "alibaba/qwen3.7-flash";
 /// Canonical identifier `alibaba/qwen3.7-max`.
 pub const MODEL_ALIBABA_QWEN3_7_MAX: &str = "alibaba/qwen3.7-max";
+/// Canonical identifier `alibaba/qwen3.7-max-preview`.
+pub const MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW: &str = "alibaba/qwen3.7-max-preview";
+/// Canonical identifier `alibaba/qwen3.7-plus`.
+pub const MODEL_ALIBABA_QWEN3_7_PLUS: &str = "alibaba/qwen3.7-plus";
 /// Canonical identifier `alibaba/qwen3.8-27b`.
 pub const MODEL_ALIBABA_QWEN3_8_27B: &str = "alibaba/qwen3.8-27b";
+/// Canonical identifier `alibaba/qwen3.8-2.4t-a95b`.
+pub const MODEL_ALIBABA_QWEN3_8_2_4T_A95B: &str = "alibaba/qwen3.8-2.4t-a95b";
 /// Canonical identifier `alibaba/qwen3.8-flash`.
 pub const MODEL_ALIBABA_QWEN3_8_FLASH: &str = "alibaba/qwen3.8-flash";
 /// Canonical identifier `alibaba/qwen3.8-max`.
 pub const MODEL_ALIBABA_QWEN3_8_MAX: &str = "alibaba/qwen3.8-max";
+/// Canonical identifier `alibaba/qwen3.8-max-0902`.
+pub const MODEL_ALIBABA_QWEN3_8_MAX_0902: &str = "alibaba/qwen3.8-max-0902";
+/// Canonical identifier `alibaba/qwen3-coder-30b-a3b`.
+pub const MODEL_ALIBABA_QWEN3_CODER_30B_A3B: &str = "alibaba/qwen3-coder-30b-a3b";
+/// Canonical identifier `alibaba/qwen3-coder-480b-a35b`.
+pub const MODEL_ALIBABA_QWEN3_CODER_480B_A35B: &str = "alibaba/qwen3-coder-480b-a35b";
 /// Canonical identifier `alibaba/qwen3-coder-480b-a35b-instruct-turbo`.
 pub const MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO: &str =
     "alibaba/qwen3-coder-480b-a35b-instruct-turbo";
 /// Canonical identifier `alibaba/qwen3-coder-flash`.
 pub const MODEL_ALIBABA_QWEN3_CODER_FLASH: &str = "alibaba/qwen3-coder-flash";
+/// Canonical identifier `alibaba/qwen3-next-80b-a3b`.
+pub const MODEL_ALIBABA_QWEN3_NEXT_80B_A3B: &str = "alibaba/qwen3-next-80b-a3b";
 /// Canonical identifier `alibaba/qwen3-next-80b-a3b-instruct`.
 pub const MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT: &str = "alibaba/qwen3-next-80b-a3b-instruct";
+/// Canonical identifier `alibaba/qwen3-vl-235b-a22b`.
+pub const MODEL_ALIBABA_QWEN3_VL_235B_A22B: &str = "alibaba/qwen3-vl-235b-a22b";
 /// Canonical identifier `alibaba/qwen3-vl-235b-a22b-instruct`.
 pub const MODEL_ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT: &str = "alibaba/qwen3-vl-235b-a22b-instruct";
 /// Canonical identifier `alibaba/qwen3-vl-30b-a3b-instruct`.
 pub const MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT: &str = "alibaba/qwen3-vl-30b-a3b-instruct";
+/// Canonical identifier `alibaba/qwen3-vl-plus`.
+pub const MODEL_ALIBABA_QWEN3_VL_PLUS: &str = "alibaba/qwen3-vl-plus";
 /// Canonical identifier `alibaba/qwen4-max`.
 pub const MODEL_ALIBABA_QWEN4_MAX: &str = "alibaba/qwen4-max";
 /// Canonical identifier `alibaba/qwen-flash`.
 pub const MODEL_ALIBABA_QWEN_FLASH: &str = "alibaba/qwen-flash";
+/// Canonical identifier `alibaba/qwen-flash-character`.
+pub const MODEL_ALIBABA_QWEN_FLASH_CHARACTER: &str = "alibaba/qwen-flash-character";
 /// Canonical identifier `alibaba/qwen-max`.
 pub const MODEL_ALIBABA_QWEN_MAX: &str = "alibaba/qwen-max";
-/// Canonical identifier `alibaba/qwen-plus`.
+/// Canonical identifier `alibaba/qwen-mt-flash`.
+pub const MODEL_ALIBABA_QWEN_MT_FLASH: &str = "alibaba/qwen-mt-flash";
+/// Canonical identifier `alibaba/qwen-mt-lite`.
+pub const MODEL_ALIBABA_QWEN_MT_LITE: &str = "alibaba/qwen-mt-lite";
+/// Canonical identifier `alibaba/qwen-mt-plus`.
+pub const MODEL_ALIBABA_QWEN_MT_PLUS: &str = "alibaba/qwen-mt-plus";
+/// Deprecated: Model 'alibaba/qwen-plus' is retired.
+#[deprecated(note = "Model 'alibaba/qwen-plus' is retired.")]
 pub const MODEL_ALIBABA_QWEN_PLUS: &str = "alibaba/qwen-plus";
+/// Canonical identifier `alibaba/qwen-plus-character`.
+pub const MODEL_ALIBABA_QWEN_PLUS_CHARACTER: &str = "alibaba/qwen-plus-character";
+/// Canonical identifier `alibaba/qwen-plus-character-ja`.
+pub const MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA: &str = "alibaba/qwen-plus-character-ja";
+/// Canonical identifier `alibaba/qwen-vl-ocr`.
+pub const MODEL_ALIBABA_QWEN_VL_OCR: &str = "alibaba/qwen-vl-ocr";
 /// Canonical identifier `amazon/nova-2-lite`.
 pub const MODEL_AMAZON_NOVA_2_LITE: &str = "amazon/nova-2-lite";
 /// Canonical identifier `amazon/nova-lite-v1`.
@@ -73,12 +110,16 @@ pub const MODEL_AMAZON_NOVA_MICRO_V1: &str = "amazon/nova-micro-v1";
 pub const MODEL_AMAZON_NOVA_PRO_V1: &str = "amazon/nova-pro-v1";
 /// Canonical identifier `anthropic/claude-fable-5`.
 pub const MODEL_ANTHROPIC_CLAUDE_FABLE_5: &str = "anthropic/claude-fable-5";
+/// Canonical identifier `anthropic/claude-fable-5-1`.
+pub const MODEL_ANTHROPIC_CLAUDE_FABLE_5_1: &str = "anthropic/claude-fable-5-1";
 /// Canonical identifier `anthropic/claude-fable-5-2`.
 pub const MODEL_ANTHROPIC_CLAUDE_FABLE_5_2: &str = "anthropic/claude-fable-5-2";
 /// Canonical identifier `anthropic/claude-haiku-4-5`.
 pub const MODEL_ANTHROPIC_CLAUDE_HAIKU_4_5: &str = "anthropic/claude-haiku-4-5";
 /// Canonical identifier `anthropic/claude-haiku-5-5`.
 pub const MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5: &str = "anthropic/claude-haiku-5-5";
+/// Canonical identifier `anthropic/claude-opus-4-5`.
+pub const MODEL_ANTHROPIC_CLAUDE_OPUS_4_5: &str = "anthropic/claude-opus-4-5";
 /// Canonical identifier `anthropic/claude-opus-4-6`.
 pub const MODEL_ANTHROPIC_CLAUDE_OPUS_4_6: &str = "anthropic/claude-opus-4-6";
 /// Canonical identifier `anthropic/claude-opus-4-7`.
@@ -91,6 +132,8 @@ pub const MODEL_ANTHROPIC_CLAUDE_OPUS_5: &str = "anthropic/claude-opus-5";
 pub const MODEL_ANTHROPIC_CLAUDE_OPUS_5_5: &str = "anthropic/claude-opus-5-5";
 /// Canonical identifier `anthropic/claude-sonnet-4-6`.
 pub const MODEL_ANTHROPIC_CLAUDE_SONNET_4_6: &str = "anthropic/claude-sonnet-4-6";
+/// Canonical identifier `anthropic/claude-sonnet-5`.
+pub const MODEL_ANTHROPIC_CLAUDE_SONNET_5: &str = "anthropic/claude-sonnet-5";
 /// Canonical identifier `anthropic/claude-sonnet-5-5`.
 pub const MODEL_ANTHROPIC_CLAUDE_SONNET_5_5: &str = "anthropic/claude-sonnet-5-5";
 /// Canonical identifier `bytedance/seed-2.0-code`.
@@ -225,8 +268,10 @@ pub const MODEL_GEMINI_2_5_PRO: &str = "google/gemini-2.5-pro";
 /// Deprecated: Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE instead.
 #[deprecated(note = "Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE instead.")]
 pub const MODEL_GEMINI_3_1_FLASH_LITE: &str = "google/gemini-3.1-flash-lite";
-/// Deprecated: Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_PRO instead.
-#[deprecated(note = "Compatibility alias; use MODEL_GOOGLE_GEMINI_3_1_PRO instead.")]
+/// Deprecated: Model 'google/gemini-3.1-pro' is retired; compatibility alias for MODEL_GOOGLE_GEMINI_3_1_PRO.
+#[deprecated(
+    note = "Model 'google/gemini-3.1-pro' is retired; compatibility alias for MODEL_GOOGLE_GEMINI_3_1_PRO."
+)]
 pub const MODEL_GEMINI_3_1_PRO: &str = "google/gemini-3.1-pro";
 /// Deprecated: Model 'gemini-3.1-pro-preview' is retired.
 #[deprecated(note = "Model 'gemini-3.1-pro-preview' is retired.")]
@@ -317,7 +362,8 @@ pub const MODEL_GOOGLE_GEMINI_2_5_FLASH: &str = "google/gemini-2.5-flash";
 pub const MODEL_GOOGLE_GEMINI_2_5_PRO: &str = "google/gemini-2.5-pro";
 /// Canonical identifier `google/gemini-3.1-flash-lite`.
 pub const MODEL_GOOGLE_GEMINI_3_1_FLASH_LITE: &str = "google/gemini-3.1-flash-lite";
-/// Canonical identifier `google/gemini-3.1-pro`.
+/// Deprecated: Model 'google/gemini-3.1-pro' is retired.
+#[deprecated(note = "Model 'google/gemini-3.1-pro' is retired.")]
 pub const MODEL_GOOGLE_GEMINI_3_1_PRO: &str = "google/gemini-3.1-pro";
 /// Canonical identifier `google/gemini-3.5-flash`.
 pub const MODEL_GOOGLE_GEMINI_3_5_FLASH: &str = "google/gemini-3.5-flash";
@@ -674,11 +720,13 @@ pub const MODEL_LLAMA_4_SCOUT_17B_16E_INSTRUCT: &str = "Llama-4-Scout-17B-16E-In
 /// Deprecated: Model 'magistral-small-2509' is retired.
 #[deprecated(note = "Model 'magistral-small-2509' is retired.")]
 pub const MODEL_MAGISTRAL_SMALL_2509: &str = "magistral-small-2509";
-/// Deprecated: Model 'meta/llama-3.1-70b-instruct' is retired.
-#[deprecated(note = "Model 'meta/llama-3.1-70b-instruct' is retired.")]
+/// Canonical identifier `meta/llama4-maverick-17b-instruct`.
+pub const MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT: &str = "meta/llama4-maverick-17b-instruct";
+/// Canonical identifier `meta/llama4-scout-17b-instruct`.
+pub const MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT: &str = "meta/llama4-scout-17b-instruct";
+/// Canonical identifier `meta/llama-3.1-70b-instruct`.
 pub const MODEL_META_LLAMA_3_1_70B_INSTRUCT: &str = "meta/llama-3.1-70b-instruct";
-/// Deprecated: Model 'meta/llama-3.1-8b-instruct' is retired.
-#[deprecated(note = "Model 'meta/llama-3.1-8b-instruct' is retired.")]
+/// Canonical identifier `meta/llama-3.1-8b-instruct`.
 pub const MODEL_META_LLAMA_3_1_8B_INSTRUCT: &str = "meta/llama-3.1-8b-instruct";
 /// Canonical identifier `meta/llama-3.1-8b-instruct-turbo`.
 pub const MODEL_META_LLAMA_3_1_8B_INSTRUCT_TURBO: &str = "meta/llama-3.1-8b-instruct-turbo";
@@ -706,18 +754,24 @@ pub const MODEL_META_LLAMA_3_2_90B_VISION: &str = "meta/llama-3.2-90b-vision-ins
 pub const MODEL_META_LLAMA_3_2_90B_VISION_INSTRUCT: &str = "meta/llama-3.2-90b-vision-instruct";
 /// Canonical identifier `meta/llama-3.3-70b-instruct`.
 pub const MODEL_META_LLAMA_3_3_70B_INSTRUCT: &str = "meta/llama-3.3-70b-instruct";
+/// Canonical identifier `meta/llama-3.3-70b-instruct-turbo`.
+pub const MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO: &str = "meta/llama-3.3-70b-instruct-turbo";
 /// Canonical identifier `meta/llama-4-maverick-17b-128e-instruct-fp8`.
 pub const MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8: &str =
     "meta/llama-4-maverick-17b-128e-instruct-fp8";
 /// Canonical identifier `meta/llama-4-scout-17b-16e-instruct`.
 pub const MODEL_META_LLAMA_4_SCOUT_17B_16E_INSTRUCT: &str = "meta/llama-4-scout-17b-16e-instruct";
-/// Canonical identifier `meta/llama-guard-4-12b`.
+/// Deprecated: Model 'meta/llama-guard-4-12b' is retired.
+#[deprecated(note = "Model 'meta/llama-guard-4-12b' is retired.")]
 pub const MODEL_META_LLAMA_GUARD_4_12B: &str = "meta/llama-guard-4-12b";
-/// Canonical identifier `meta/muse-ember-1.0`.
+/// Deprecated: Model 'meta/muse-ember-1.0' is retired.
+#[deprecated(note = "Model 'meta/muse-ember-1.0' is retired.")]
 pub const MODEL_META_MUSE_EMBER_1_0: &str = "meta/muse-ember-1.0";
-/// Canonical identifier `meta/muse-spark-1.1`.
+/// Deprecated: Model 'meta/muse-spark-1.1' is retired.
+#[deprecated(note = "Model 'meta/muse-spark-1.1' is retired.")]
 pub const MODEL_META_MUSE_SPARK_1_1: &str = "meta/muse-spark-1.1";
-/// Canonical identifier `meta/muse-wonder-1.0`.
+/// Deprecated: Model 'meta/muse-wonder-1.0' is retired.
+#[deprecated(note = "Model 'meta/muse-wonder-1.0' is retired.")]
 pub const MODEL_META_MUSE_WONDER_1_0: &str = "meta/muse-wonder-1.0";
 /// Canonical identifier `microsoft/phi-4`.
 pub const MODEL_MICROSOFT_PHI_4: &str = "microsoft/phi-4";
@@ -739,7 +793,14 @@ pub const MODEL_MINIMAX_M2_5: &str = "minimax-m2.5";
 /// Deprecated: Model 'minimax-m2-maas' is retired.
 #[deprecated(note = "Model 'minimax-m2-maas' is retired.")]
 pub const MODEL_MINIMAX_M2_MAAS: &str = "minimax-m2-maas";
-/// Canonical identifier `minimax/minimax-m3`.
+/// Canonical identifier `minimax/minimax-m2`.
+pub const MODEL_MINIMAX_MINIMAX_M2: &str = "minimax/minimax-m2";
+/// Canonical identifier `minimax/minimax-m2.1`.
+pub const MODEL_MINIMAX_MINIMAX_M2_1: &str = "minimax/minimax-m2.1";
+/// Canonical identifier `minimax/minimax-m2.5`.
+pub const MODEL_MINIMAX_MINIMAX_M2_5: &str = "minimax/minimax-m2.5";
+/// Deprecated: Model 'minimax/minimax-m3' is retired.
+#[deprecated(note = "Model 'minimax/minimax-m3' is retired.")]
 pub const MODEL_MINIMAX_MINIMAX_M3: &str = "minimax/minimax-m3";
 /// Deprecated: Model 'ministral-3-14b-instruct' is retired.
 #[deprecated(note = "Model 'ministral-3-14b-instruct' is retired.")]
@@ -750,12 +811,25 @@ pub const MODEL_MINISTRAL_3_3B_INSTRUCT: &str = "ministral-3-3b-instruct";
 /// Deprecated: Model 'ministral-3-8b-instruct' is retired.
 #[deprecated(note = "Model 'ministral-3-8b-instruct' is retired.")]
 pub const MODEL_MINISTRAL_3_8B_INSTRUCT: &str = "ministral-3-8b-instruct";
+/// Canonical identifier `mistral/devstral-2-123b`.
+pub const MODEL_MISTRAL_DEVSTRAL_2_123B: &str = "mistral/devstral-2-123b";
 /// Deprecated: Model 'mistral-large-3-675b-instruct' is retired.
 #[deprecated(note = "Model 'mistral-large-3-675b-instruct' is retired.")]
 pub const MODEL_MISTRAL_LARGE_3_675B_INSTRUCT: &str = "mistral-large-3-675b-instruct";
+/// Canonical identifier `mistral/magistral-small-2509`.
+pub const MODEL_MISTRAL_MAGISTRAL_SMALL_2509: &str = "mistral/magistral-small-2509";
 /// Deprecated: Model 'mistral-medium-2505' is retired.
 #[deprecated(note = "Model 'mistral-medium-2505' is retired.")]
 pub const MODEL_MISTRAL_MEDIUM_2505: &str = "mistral-medium-2505";
+/// Canonical identifier `mistral/ministral-3-14b-instruct`.
+pub const MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT: &str = "mistral/ministral-3-14b-instruct";
+/// Canonical identifier `mistral/ministral-3-3b-instruct`.
+pub const MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT: &str = "mistral/ministral-3-3b-instruct";
+/// Canonical identifier `mistral/ministral-3-8b-instruct`.
+pub const MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT: &str = "mistral/ministral-3-8b-instruct";
+/// Canonical identifier `mistral/mistral-large-3-675b-instruct`.
+pub const MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT: &str =
+    "mistral/mistral-large-3-675b-instruct";
 /// Canonical identifier `mistral/mistral-medium-2505`.
 pub const MODEL_MISTRAL_MISTRAL_MEDIUM_2505: &str = "mistral/mistral-medium-2505";
 /// Canonical identifier `mistral/mistral-nemo-instruct-2407`.
@@ -768,13 +842,19 @@ pub const MODEL_MISTRAL_MISTRAL_SMALL_2503: &str = "mistral/mistral-small-2503";
 /// Canonical identifier `mistral/mistral-small-3.2-24b-instruct-2506`.
 pub const MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506: &str =
     "mistral/mistral-small-3.2-24b-instruct-2506";
+/// Canonical identifier `mistral/pixtral-large-2502`.
+pub const MODEL_MISTRAL_PIXTRAL_LARGE_2502: &str = "mistral/pixtral-large-2502";
 /// Deprecated: Model 'mistral-small-2503' is retired.
 #[deprecated(note = "Model 'mistral-small-2503' is retired.")]
 pub const MODEL_MISTRAL_SMALL_2503: &str = "mistral-small-2503";
+/// Canonical identifier `moonshot/kimi-k2.5`.
+pub const MODEL_MOONSHOT_KIMI_K2_5: &str = "moonshot/kimi-k2.5";
 /// Canonical identifier `moonshot/kimi-k2.6`.
 pub const MODEL_MOONSHOT_KIMI_K2_6: &str = "moonshot/kimi-k2.6";
 /// Canonical identifier `moonshot/kimi-k2.7-code`.
 pub const MODEL_MOONSHOT_KIMI_K2_7_CODE: &str = "moonshot/kimi-k2.7-code";
+/// Canonical identifier `moonshot/kimi-k2-thinking`.
+pub const MODEL_MOONSHOT_KIMI_K2_THINKING: &str = "moonshot/kimi-k2-thinking";
 /// Canonical identifier `moonshot/kimi-k3`.
 pub const MODEL_MOONSHOT_KIMI_K3: &str = "moonshot/kimi-k3";
 /// Canonical identifier `moonshot/kimi-k3.1-pro`.
@@ -805,8 +885,17 @@ pub const MODEL_NVIDIA_NEMOTRON_3_5_SUPER_VL: &str = "nvidia/nemotron-3.5-super-
 pub const MODEL_NVIDIA_NEMOTRON_3_SUPER_120B_A12B: &str = "nvidia/nemotron-3-super-120b-a12b";
 /// Canonical identifier `nvidia/nemotron-3-ultra-550b-a55b`.
 pub const MODEL_NVIDIA_NEMOTRON_3_ULTRA_550B_A55B: &str = "nvidia/nemotron-3-ultra-550b-a55b";
-/// Canonical identifier `nvidia/nemotron-content-safety-3.5`.
+/// Deprecated: Model 'nvidia/nemotron-content-safety-3.5' is retired.
+#[deprecated(note = "Model 'nvidia/nemotron-content-safety-3.5' is retired.")]
 pub const MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5: &str = "nvidia/nemotron-content-safety-3.5";
+/// Canonical identifier `nvidia/nemotron-nano-12b-v2`.
+pub const MODEL_NVIDIA_NEMOTRON_NANO_12B_V2: &str = "nvidia/nemotron-nano-12b-v2";
+/// Canonical identifier `nvidia/nemotron-nano-3-30b`.
+pub const MODEL_NVIDIA_NEMOTRON_NANO_3_30B: &str = "nvidia/nemotron-nano-3-30b";
+/// Canonical identifier `nvidia/nemotron-nano-9b-v2`.
+pub const MODEL_NVIDIA_NEMOTRON_NANO_9B_V2: &str = "nvidia/nemotron-nano-9b-v2";
+/// Canonical identifier `nvidia/nemotron-super-3-120b`.
+pub const MODEL_NVIDIA_NEMOTRON_SUPER_3_120B: &str = "nvidia/nemotron-super-3-120b";
 /// Deprecated: Model 'o1' is retired.
 #[deprecated(note = "Model 'o1' is retired.")]
 pub const MODEL_O1: &str = "o1";
@@ -841,16 +930,27 @@ pub const MODEL_O4_MINI_2025_04_16: &str = "o4-mini-2025-04-16";
 pub const MODEL_OPENAI_GPT_4O: &str = "openai/gpt-4o";
 /// Canonical identifier `openai/gpt-4o-mini`.
 pub const MODEL_OPENAI_GPT_4O_MINI: &str = "openai/gpt-4o-mini";
+/// Canonical identifier `openai/gpt-4o-mini-transcribe`.
+pub const MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE: &str = "openai/gpt-4o-mini-transcribe";
+/// Canonical identifier `openai/gpt-4o-mini-tts`.
+pub const MODEL_OPENAI_GPT_4O_MINI_TTS: &str = "openai/gpt-4o-mini-tts";
+/// Canonical identifier `openai/gpt-4o-transcribe`.
+pub const MODEL_OPENAI_GPT_4O_TRANSCRIBE: &str = "openai/gpt-4o-transcribe";
+/// Canonical identifier `openai/gpt-4o-transcribe-diarize`.
+pub const MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE: &str = "openai/gpt-4o-transcribe-diarize";
 /// Canonical identifier `openai/gpt-4.1`.
 pub const MODEL_OPENAI_GPT_4_1: &str = "openai/gpt-4.1";
 /// Canonical identifier `openai/gpt-4.1-mini`.
 pub const MODEL_OPENAI_GPT_4_1_MINI: &str = "openai/gpt-4.1-mini";
-/// Canonical identifier `openai/gpt-5`.
+/// Deprecated: Model 'openai/gpt-5' is retired.
+#[deprecated(note = "Model 'openai/gpt-5' is retired.")]
 pub const MODEL_OPENAI_GPT_5: &str = "openai/gpt-5";
 /// Canonical identifier `openai/gpt-5.1`.
 pub const MODEL_OPENAI_GPT_5_1: &str = "openai/gpt-5.1";
 /// Canonical identifier `openai/gpt-5.2`.
 pub const MODEL_OPENAI_GPT_5_2: &str = "openai/gpt-5.2";
+/// Canonical identifier `openai/gpt-5.2-pro`.
+pub const MODEL_OPENAI_GPT_5_2_PRO: &str = "openai/gpt-5.2-pro";
 /// Canonical identifier `openai/gpt-5.3-codex`.
 pub const MODEL_OPENAI_GPT_5_3_CODEX: &str = "openai/gpt-5.3-codex";
 /// Canonical identifier `openai/gpt-5.4`.
@@ -867,28 +967,68 @@ pub const MODEL_OPENAI_GPT_5_5: &str = "openai/gpt-5.5";
 pub const MODEL_OPENAI_GPT_5_5_PRO: &str = "openai/gpt-5.5-pro";
 /// Canonical identifier `openai/gpt-5.6-luna`.
 pub const MODEL_OPENAI_GPT_5_6_LUNA: &str = "openai/gpt-5.6-luna";
+/// Canonical identifier `openai/gpt-5.6-sol`.
+pub const MODEL_OPENAI_GPT_5_6_SOL: &str = "openai/gpt-5.6-sol";
 /// Canonical identifier `openai/gpt-5.6-terra`.
 pub const MODEL_OPENAI_GPT_5_6_TERRA: &str = "openai/gpt-5.6-terra";
 /// Canonical identifier `openai/gpt-5-mini`.
 pub const MODEL_OPENAI_GPT_5_MINI: &str = "openai/gpt-5-mini";
-/// Canonical identifier `openai/gpt-5-nano`.
+/// Deprecated: Model 'openai/gpt-5-nano' is retired.
+#[deprecated(note = "Model 'openai/gpt-5-nano' is retired.")]
 pub const MODEL_OPENAI_GPT_5_NANO: &str = "openai/gpt-5-nano";
+/// Canonical identifier `openai/gpt-5-pro`.
+pub const MODEL_OPENAI_GPT_5_PRO: &str = "openai/gpt-5-pro";
 /// Canonical identifier `openai/gpt-5-search-api`.
 pub const MODEL_OPENAI_GPT_5_SEARCH_API: &str = "openai/gpt-5-search-api";
+/// Canonical identifier `openai/gpt-6.1-sol`.
+pub const MODEL_OPENAI_GPT_6_1_SOL: &str = "openai/gpt-6.1-sol";
+/// Canonical identifier `openai/gpt-6.1-terra`.
+pub const MODEL_OPENAI_GPT_6_1_TERRA: &str = "openai/gpt-6.1-terra";
 /// Canonical identifier `openai/gpt-6.2-astra`.
 pub const MODEL_OPENAI_GPT_6_2_ASTRA: &str = "openai/gpt-6.2-astra";
 /// Canonical identifier `openai/gpt-6.2-sol`.
 pub const MODEL_OPENAI_GPT_6_2_SOL: &str = "openai/gpt-6.2-sol";
+/// Canonical identifier `openai/gpt-6-astra`.
+pub const MODEL_OPENAI_GPT_6_ASTRA: &str = "openai/gpt-6-astra";
+/// Canonical identifier `openai/gpt-6-luna`.
+pub const MODEL_OPENAI_GPT_6_LUNA: &str = "openai/gpt-6-luna";
 /// Canonical identifier `openai/gpt-6-sol`.
 pub const MODEL_OPENAI_GPT_6_SOL: &str = "openai/gpt-6-sol";
+/// Canonical identifier `openai/gpt-image-1.5`.
+pub const MODEL_OPENAI_GPT_IMAGE_1_5: &str = "openai/gpt-image-1.5";
+/// Canonical identifier `openai/gpt-image-1-mini`.
+pub const MODEL_OPENAI_GPT_IMAGE_1_MINI: &str = "openai/gpt-image-1-mini";
+/// Canonical identifier `openai/gpt-image-2`.
+pub const MODEL_OPENAI_GPT_IMAGE_2: &str = "openai/gpt-image-2";
+/// Canonical identifier `openai/gpt-image-2.5-flare`.
+pub const MODEL_OPENAI_GPT_IMAGE_2_5_FLARE: &str = "openai/gpt-image-2.5-flare";
+/// Canonical identifier `openai/gpt-image-2.5-sunburst`.
+pub const MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST: &str = "openai/gpt-image-2.5-sunburst";
 /// Canonical identifier `openai/gpt-oss-120b`.
 pub const MODEL_OPENAI_GPT_OSS_120B: &str = "openai/gpt-oss-120b";
 /// Canonical identifier `openai/gpt-oss-120b-ultra`.
 pub const MODEL_OPENAI_GPT_OSS_120B_ULTRA: &str = "openai/gpt-oss-120b-ultra";
 /// Canonical identifier `openai/gpt-oss-20b`.
 pub const MODEL_OPENAI_GPT_OSS_20B: &str = "openai/gpt-oss-20b";
-/// Canonical identifier `openai/o3`.
+/// Canonical identifier `openai/gpt-oss-safeguard-120b`.
+pub const MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B: &str = "openai/gpt-oss-safeguard-120b";
+/// Canonical identifier `openai/gpt-oss-safeguard-20b`.
+pub const MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B: &str = "openai/gpt-oss-safeguard-20b";
+/// Deprecated: Model 'openai/o3' is retired.
+#[deprecated(note = "Model 'openai/o3' is retired.")]
 pub const MODEL_OPENAI_O3: &str = "openai/o3";
+/// Canonical identifier `openai/text-embedding-3-large`.
+pub const MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE: &str = "openai/text-embedding-3-large";
+/// Canonical identifier `openai/text-embedding-3-small`.
+pub const MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL: &str = "openai/text-embedding-3-small";
+/// Canonical identifier `openai/text-embedding-ada-002`.
+pub const MODEL_OPENAI_TEXT_EMBEDDING_ADA_002: &str = "openai/text-embedding-ada-002";
+/// Canonical identifier `openai/tts-1`.
+pub const MODEL_OPENAI_TTS_1: &str = "openai/tts-1";
+/// Canonical identifier `openai/tts-1-hd`.
+pub const MODEL_OPENAI_TTS_1_HD: &str = "openai/tts-1-hd";
+/// Canonical identifier `openai/whisper-1`.
+pub const MODEL_OPENAI_WHISPER_1: &str = "openai/whisper-1";
 /// Deprecated: Model 'palmyra-vision-7b' is retired.
 #[deprecated(note = "Model 'palmyra-vision-7b' is retired.")]
 pub const MODEL_PALMYRA_VISION_7B: &str = "palmyra-vision-7b";
@@ -1200,12 +1340,22 @@ pub const MODEL_XIAOMI_MIMO_V2_6_PRO: &str = "xiaomi/mimo-v2.6-pro";
 pub const MODEL_ZAI_GLM_4_6: &str = "zai/glm-4.6";
 /// Canonical identifier `zai/glm-4.7`.
 pub const MODEL_ZAI_GLM_4_7: &str = "zai/glm-4.7";
+/// Canonical identifier `zai/glm-4.7-flash`.
+pub const MODEL_ZAI_GLM_4_7_FLASH: &str = "zai/glm-4.7-flash";
+/// Canonical identifier `zai/glm-5`.
+pub const MODEL_ZAI_GLM_5: &str = "zai/glm-5";
+/// Canonical identifier `zai/glm-5.1`.
+pub const MODEL_ZAI_GLM_5_1: &str = "zai/glm-5.1";
 /// Canonical identifier `zai/glm-5.2`.
 pub const MODEL_ZAI_GLM_5_2: &str = "zai/glm-5.2";
+/// Canonical identifier `zai/glm-5.2-fast-preview`.
+pub const MODEL_ZAI_GLM_5_2_FAST_PREVIEW: &str = "zai/glm-5.2-fast-preview";
 /// Canonical identifier `zai/glm-5.3`.
 pub const MODEL_ZAI_GLM_5_3: &str = "zai/glm-5.3";
 /// Canonical identifier `zai/glm-5.3-flash`.
 pub const MODEL_ZAI_GLM_5_3_FLASH: &str = "zai/glm-5.3-flash";
+/// Canonical identifier `zai/glm-5.3-prime`.
+pub const MODEL_ZAI_GLM_5_3_PRIME: &str = "zai/glm-5.3-prime";
 /// Deprecated: Model 'ZHIPU/GLM-5.3' is retired.
 #[deprecated(note = "Model 'ZHIPU/GLM-5.3' is retired.")]
 pub const MODEL_ZHIPU_GLM_5_3: &str = "ZHIPU/GLM-5.3";
@@ -1218,6 +1368,10 @@ pub const MODELS: &[(&str, &str)] = &[
         MODEL_ALIBABA_QWEN2_5_72B_INSTRUCT,
     ),
     ("ALIBABA_QWEN3_14B", MODEL_ALIBABA_QWEN3_14B),
+    (
+        "ALIBABA_QWEN3_235B_A22B_2507",
+        MODEL_ALIBABA_QWEN3_235B_A22B_2507,
+    ),
     (
         "ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507",
         MODEL_ALIBABA_QWEN3_235B_A22B_INSTRUCT_2507,
@@ -1235,18 +1389,42 @@ pub const MODELS: &[(&str, &str)] = &[
     ("ALIBABA_QWEN3_6_35B_A3B", MODEL_ALIBABA_QWEN3_6_35B_A3B),
     ("ALIBABA_QWEN3_6_FLASH", MODEL_ALIBABA_QWEN3_6_FLASH),
     ("ALIBABA_QWEN3_6_PLUS", MODEL_ALIBABA_QWEN3_6_PLUS),
+    ("ALIBABA_QWEN3_7_FLASH", MODEL_ALIBABA_QWEN3_7_FLASH),
     ("ALIBABA_QWEN3_7_MAX", MODEL_ALIBABA_QWEN3_7_MAX),
+    (
+        "ALIBABA_QWEN3_7_MAX_PREVIEW",
+        MODEL_ALIBABA_QWEN3_7_MAX_PREVIEW,
+    ),
+    ("ALIBABA_QWEN3_7_PLUS", MODEL_ALIBABA_QWEN3_7_PLUS),
     ("ALIBABA_QWEN3_8_27B", MODEL_ALIBABA_QWEN3_8_27B),
+    ("ALIBABA_QWEN3_8_2_4T_A95B", MODEL_ALIBABA_QWEN3_8_2_4T_A95B),
     ("ALIBABA_QWEN3_8_FLASH", MODEL_ALIBABA_QWEN3_8_FLASH),
     ("ALIBABA_QWEN3_8_MAX", MODEL_ALIBABA_QWEN3_8_MAX),
+    ("ALIBABA_QWEN3_8_MAX_0902", MODEL_ALIBABA_QWEN3_8_MAX_0902),
+    (
+        "ALIBABA_QWEN3_CODER_30B_A3B",
+        MODEL_ALIBABA_QWEN3_CODER_30B_A3B,
+    ),
+    (
+        "ALIBABA_QWEN3_CODER_480B_A35B",
+        MODEL_ALIBABA_QWEN3_CODER_480B_A35B,
+    ),
     (
         "ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO",
         MODEL_ALIBABA_QWEN3_CODER_480B_A35B_INSTRUCT_TURBO,
     ),
     ("ALIBABA_QWEN3_CODER_FLASH", MODEL_ALIBABA_QWEN3_CODER_FLASH),
     (
+        "ALIBABA_QWEN3_NEXT_80B_A3B",
+        MODEL_ALIBABA_QWEN3_NEXT_80B_A3B,
+    ),
+    (
         "ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT",
         MODEL_ALIBABA_QWEN3_NEXT_80B_A3B_INSTRUCT,
+    ),
+    (
+        "ALIBABA_QWEN3_VL_235B_A22B",
+        MODEL_ALIBABA_QWEN3_VL_235B_A22B,
     ),
     (
         "ALIBABA_QWEN3_VL_235B_A22B_INSTRUCT",
@@ -1256,15 +1434,36 @@ pub const MODELS: &[(&str, &str)] = &[
         "ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT",
         MODEL_ALIBABA_QWEN3_VL_30B_A3B_INSTRUCT,
     ),
+    ("ALIBABA_QWEN3_VL_PLUS", MODEL_ALIBABA_QWEN3_VL_PLUS),
     ("ALIBABA_QWEN4_MAX", MODEL_ALIBABA_QWEN4_MAX),
     ("ALIBABA_QWEN_FLASH", MODEL_ALIBABA_QWEN_FLASH),
+    (
+        "ALIBABA_QWEN_FLASH_CHARACTER",
+        MODEL_ALIBABA_QWEN_FLASH_CHARACTER,
+    ),
     ("ALIBABA_QWEN_MAX", MODEL_ALIBABA_QWEN_MAX),
+    ("ALIBABA_QWEN_MT_FLASH", MODEL_ALIBABA_QWEN_MT_FLASH),
+    ("ALIBABA_QWEN_MT_LITE", MODEL_ALIBABA_QWEN_MT_LITE),
+    ("ALIBABA_QWEN_MT_PLUS", MODEL_ALIBABA_QWEN_MT_PLUS),
     ("ALIBABA_QWEN_PLUS", MODEL_ALIBABA_QWEN_PLUS),
+    (
+        "ALIBABA_QWEN_PLUS_CHARACTER",
+        MODEL_ALIBABA_QWEN_PLUS_CHARACTER,
+    ),
+    (
+        "ALIBABA_QWEN_PLUS_CHARACTER_JA",
+        MODEL_ALIBABA_QWEN_PLUS_CHARACTER_JA,
+    ),
+    ("ALIBABA_QWEN_VL_OCR", MODEL_ALIBABA_QWEN_VL_OCR),
     ("AMAZON_NOVA_2_LITE", MODEL_AMAZON_NOVA_2_LITE),
     ("AMAZON_NOVA_LITE_V1", MODEL_AMAZON_NOVA_LITE_V1),
     ("AMAZON_NOVA_MICRO_V1", MODEL_AMAZON_NOVA_MICRO_V1),
     ("AMAZON_NOVA_PRO_V1", MODEL_AMAZON_NOVA_PRO_V1),
     ("ANTHROPIC_CLAUDE_FABLE_5", MODEL_ANTHROPIC_CLAUDE_FABLE_5),
+    (
+        "ANTHROPIC_CLAUDE_FABLE_5_1",
+        MODEL_ANTHROPIC_CLAUDE_FABLE_5_1,
+    ),
     (
         "ANTHROPIC_CLAUDE_FABLE_5_2",
         MODEL_ANTHROPIC_CLAUDE_FABLE_5_2,
@@ -1277,6 +1476,7 @@ pub const MODELS: &[(&str, &str)] = &[
         "ANTHROPIC_CLAUDE_HAIKU_5_5",
         MODEL_ANTHROPIC_CLAUDE_HAIKU_5_5,
     ),
+    ("ANTHROPIC_CLAUDE_OPUS_4_5", MODEL_ANTHROPIC_CLAUDE_OPUS_4_5),
     ("ANTHROPIC_CLAUDE_OPUS_4_6", MODEL_ANTHROPIC_CLAUDE_OPUS_4_6),
     ("ANTHROPIC_CLAUDE_OPUS_4_7", MODEL_ANTHROPIC_CLAUDE_OPUS_4_7),
     ("ANTHROPIC_CLAUDE_OPUS_4_8", MODEL_ANTHROPIC_CLAUDE_OPUS_4_8),
@@ -1286,6 +1486,7 @@ pub const MODELS: &[(&str, &str)] = &[
         "ANTHROPIC_CLAUDE_SONNET_4_6",
         MODEL_ANTHROPIC_CLAUDE_SONNET_4_6,
     ),
+    ("ANTHROPIC_CLAUDE_SONNET_5", MODEL_ANTHROPIC_CLAUDE_SONNET_5),
     (
         "ANTHROPIC_CLAUDE_SONNET_5_5",
         MODEL_ANTHROPIC_CLAUDE_SONNET_5_5,
@@ -1576,6 +1777,14 @@ pub const MODELS: &[(&str, &str)] = &[
     ),
     ("MAGISTRAL_SMALL_2509", MODEL_MAGISTRAL_SMALL_2509),
     (
+        "META_LLAMA4_MAVERICK_17B_INSTRUCT",
+        MODEL_META_LLAMA4_MAVERICK_17B_INSTRUCT,
+    ),
+    (
+        "META_LLAMA4_SCOUT_17B_INSTRUCT",
+        MODEL_META_LLAMA4_SCOUT_17B_INSTRUCT,
+    ),
+    (
         "META_LLAMA_3_1_70B_INSTRUCT",
         MODEL_META_LLAMA_3_1_70B_INSTRUCT,
     ),
@@ -1610,6 +1819,10 @@ pub const MODELS: &[(&str, &str)] = &[
         MODEL_META_LLAMA_3_3_70B_INSTRUCT,
     ),
     (
+        "META_LLAMA_3_3_70B_INSTRUCT_TURBO",
+        MODEL_META_LLAMA_3_3_70B_INSTRUCT_TURBO,
+    ),
+    (
         "META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8",
         MODEL_META_LLAMA_4_MAVERICK_17B_128E_INSTRUCT_FP8,
     ),
@@ -1635,15 +1848,39 @@ pub const MODELS: &[(&str, &str)] = &[
     ("MINIMAX_M2_1", MODEL_MINIMAX_M2_1),
     ("MINIMAX_M2_5", MODEL_MINIMAX_M2_5),
     ("MINIMAX_M2_MAAS", MODEL_MINIMAX_M2_MAAS),
+    ("MINIMAX_MINIMAX_M2", MODEL_MINIMAX_MINIMAX_M2),
+    ("MINIMAX_MINIMAX_M2_1", MODEL_MINIMAX_MINIMAX_M2_1),
+    ("MINIMAX_MINIMAX_M2_5", MODEL_MINIMAX_MINIMAX_M2_5),
     ("MINIMAX_MINIMAX_M3", MODEL_MINIMAX_MINIMAX_M3),
     ("MINISTRAL_3_14B_INSTRUCT", MODEL_MINISTRAL_3_14B_INSTRUCT),
     ("MINISTRAL_3_3B_INSTRUCT", MODEL_MINISTRAL_3_3B_INSTRUCT),
     ("MINISTRAL_3_8B_INSTRUCT", MODEL_MINISTRAL_3_8B_INSTRUCT),
+    ("MISTRAL_DEVSTRAL_2_123B", MODEL_MISTRAL_DEVSTRAL_2_123B),
     (
         "MISTRAL_LARGE_3_675B_INSTRUCT",
         MODEL_MISTRAL_LARGE_3_675B_INSTRUCT,
     ),
+    (
+        "MISTRAL_MAGISTRAL_SMALL_2509",
+        MODEL_MISTRAL_MAGISTRAL_SMALL_2509,
+    ),
     ("MISTRAL_MEDIUM_2505", MODEL_MISTRAL_MEDIUM_2505),
+    (
+        "MISTRAL_MINISTRAL_3_14B_INSTRUCT",
+        MODEL_MISTRAL_MINISTRAL_3_14B_INSTRUCT,
+    ),
+    (
+        "MISTRAL_MINISTRAL_3_3B_INSTRUCT",
+        MODEL_MISTRAL_MINISTRAL_3_3B_INSTRUCT,
+    ),
+    (
+        "MISTRAL_MINISTRAL_3_8B_INSTRUCT",
+        MODEL_MISTRAL_MINISTRAL_3_8B_INSTRUCT,
+    ),
+    (
+        "MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT",
+        MODEL_MISTRAL_MISTRAL_LARGE_3_675B_INSTRUCT,
+    ),
     (
         "MISTRAL_MISTRAL_MEDIUM_2505",
         MODEL_MISTRAL_MISTRAL_MEDIUM_2505,
@@ -1664,9 +1901,15 @@ pub const MODELS: &[(&str, &str)] = &[
         "MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506",
         MODEL_MISTRAL_MISTRAL_SMALL_3_2_24B_INSTRUCT_2506,
     ),
+    (
+        "MISTRAL_PIXTRAL_LARGE_2502",
+        MODEL_MISTRAL_PIXTRAL_LARGE_2502,
+    ),
     ("MISTRAL_SMALL_2503", MODEL_MISTRAL_SMALL_2503),
+    ("MOONSHOT_KIMI_K2_5", MODEL_MOONSHOT_KIMI_K2_5),
     ("MOONSHOT_KIMI_K2_6", MODEL_MOONSHOT_KIMI_K2_6),
     ("MOONSHOT_KIMI_K2_7_CODE", MODEL_MOONSHOT_KIMI_K2_7_CODE),
+    ("MOONSHOT_KIMI_K2_THINKING", MODEL_MOONSHOT_KIMI_K2_THINKING),
     ("MOONSHOT_KIMI_K3", MODEL_MOONSHOT_KIMI_K3),
     ("MOONSHOT_KIMI_K3_1_PRO", MODEL_MOONSHOT_KIMI_K3_1_PRO),
     ("NEMOTRON_NANO_12B_V2", MODEL_NEMOTRON_NANO_12B_V2),
@@ -1695,6 +1938,22 @@ pub const MODELS: &[(&str, &str)] = &[
         "NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5",
         MODEL_NVIDIA_NEMOTRON_CONTENT_SAFETY_3_5,
     ),
+    (
+        "NVIDIA_NEMOTRON_NANO_12B_V2",
+        MODEL_NVIDIA_NEMOTRON_NANO_12B_V2,
+    ),
+    (
+        "NVIDIA_NEMOTRON_NANO_3_30B",
+        MODEL_NVIDIA_NEMOTRON_NANO_3_30B,
+    ),
+    (
+        "NVIDIA_NEMOTRON_NANO_9B_V2",
+        MODEL_NVIDIA_NEMOTRON_NANO_9B_V2,
+    ),
+    (
+        "NVIDIA_NEMOTRON_SUPER_3_120B",
+        MODEL_NVIDIA_NEMOTRON_SUPER_3_120B,
+    ),
     ("O1", MODEL_O1),
     ("O1_2024_12_17", MODEL_O1_2024_12_17),
     ("O1_PRO", MODEL_O1_PRO),
@@ -1707,11 +1966,22 @@ pub const MODELS: &[(&str, &str)] = &[
     ("O4_MINI_2025_04_16", MODEL_O4_MINI_2025_04_16),
     ("OPENAI_GPT_4O", MODEL_OPENAI_GPT_4O),
     ("OPENAI_GPT_4O_MINI", MODEL_OPENAI_GPT_4O_MINI),
+    (
+        "OPENAI_GPT_4O_MINI_TRANSCRIBE",
+        MODEL_OPENAI_GPT_4O_MINI_TRANSCRIBE,
+    ),
+    ("OPENAI_GPT_4O_MINI_TTS", MODEL_OPENAI_GPT_4O_MINI_TTS),
+    ("OPENAI_GPT_4O_TRANSCRIBE", MODEL_OPENAI_GPT_4O_TRANSCRIBE),
+    (
+        "OPENAI_GPT_4O_TRANSCRIBE_DIARIZE",
+        MODEL_OPENAI_GPT_4O_TRANSCRIBE_DIARIZE,
+    ),
     ("OPENAI_GPT_4_1", MODEL_OPENAI_GPT_4_1),
     ("OPENAI_GPT_4_1_MINI", MODEL_OPENAI_GPT_4_1_MINI),
     ("OPENAI_GPT_5", MODEL_OPENAI_GPT_5),
     ("OPENAI_GPT_5_1", MODEL_OPENAI_GPT_5_1),
     ("OPENAI_GPT_5_2", MODEL_OPENAI_GPT_5_2),
+    ("OPENAI_GPT_5_2_PRO", MODEL_OPENAI_GPT_5_2_PRO),
     ("OPENAI_GPT_5_3_CODEX", MODEL_OPENAI_GPT_5_3_CODEX),
     ("OPENAI_GPT_5_4", MODEL_OPENAI_GPT_5_4),
     ("OPENAI_GPT_5_4_MINI", MODEL_OPENAI_GPT_5_4_MINI),
@@ -1720,17 +1990,57 @@ pub const MODELS: &[(&str, &str)] = &[
     ("OPENAI_GPT_5_5", MODEL_OPENAI_GPT_5_5),
     ("OPENAI_GPT_5_5_PRO", MODEL_OPENAI_GPT_5_5_PRO),
     ("OPENAI_GPT_5_6_LUNA", MODEL_OPENAI_GPT_5_6_LUNA),
+    ("OPENAI_GPT_5_6_SOL", MODEL_OPENAI_GPT_5_6_SOL),
     ("OPENAI_GPT_5_6_TERRA", MODEL_OPENAI_GPT_5_6_TERRA),
     ("OPENAI_GPT_5_MINI", MODEL_OPENAI_GPT_5_MINI),
     ("OPENAI_GPT_5_NANO", MODEL_OPENAI_GPT_5_NANO),
+    ("OPENAI_GPT_5_PRO", MODEL_OPENAI_GPT_5_PRO),
     ("OPENAI_GPT_5_SEARCH_API", MODEL_OPENAI_GPT_5_SEARCH_API),
+    ("OPENAI_GPT_6_1_SOL", MODEL_OPENAI_GPT_6_1_SOL),
+    ("OPENAI_GPT_6_1_TERRA", MODEL_OPENAI_GPT_6_1_TERRA),
     ("OPENAI_GPT_6_2_ASTRA", MODEL_OPENAI_GPT_6_2_ASTRA),
     ("OPENAI_GPT_6_2_SOL", MODEL_OPENAI_GPT_6_2_SOL),
+    ("OPENAI_GPT_6_ASTRA", MODEL_OPENAI_GPT_6_ASTRA),
+    ("OPENAI_GPT_6_LUNA", MODEL_OPENAI_GPT_6_LUNA),
     ("OPENAI_GPT_6_SOL", MODEL_OPENAI_GPT_6_SOL),
+    ("OPENAI_GPT_IMAGE_1_5", MODEL_OPENAI_GPT_IMAGE_1_5),
+    ("OPENAI_GPT_IMAGE_1_MINI", MODEL_OPENAI_GPT_IMAGE_1_MINI),
+    ("OPENAI_GPT_IMAGE_2", MODEL_OPENAI_GPT_IMAGE_2),
+    (
+        "OPENAI_GPT_IMAGE_2_5_FLARE",
+        MODEL_OPENAI_GPT_IMAGE_2_5_FLARE,
+    ),
+    (
+        "OPENAI_GPT_IMAGE_2_5_SUNBURST",
+        MODEL_OPENAI_GPT_IMAGE_2_5_SUNBURST,
+    ),
     ("OPENAI_GPT_OSS_120B", MODEL_OPENAI_GPT_OSS_120B),
     ("OPENAI_GPT_OSS_120B_ULTRA", MODEL_OPENAI_GPT_OSS_120B_ULTRA),
     ("OPENAI_GPT_OSS_20B", MODEL_OPENAI_GPT_OSS_20B),
+    (
+        "OPENAI_GPT_OSS_SAFEGUARD_120B",
+        MODEL_OPENAI_GPT_OSS_SAFEGUARD_120B,
+    ),
+    (
+        "OPENAI_GPT_OSS_SAFEGUARD_20B",
+        MODEL_OPENAI_GPT_OSS_SAFEGUARD_20B,
+    ),
     ("OPENAI_O3", MODEL_OPENAI_O3),
+    (
+        "OPENAI_TEXT_EMBEDDING_3_LARGE",
+        MODEL_OPENAI_TEXT_EMBEDDING_3_LARGE,
+    ),
+    (
+        "OPENAI_TEXT_EMBEDDING_3_SMALL",
+        MODEL_OPENAI_TEXT_EMBEDDING_3_SMALL,
+    ),
+    (
+        "OPENAI_TEXT_EMBEDDING_ADA_002",
+        MODEL_OPENAI_TEXT_EMBEDDING_ADA_002,
+    ),
+    ("OPENAI_TTS_1", MODEL_OPENAI_TTS_1),
+    ("OPENAI_TTS_1_HD", MODEL_OPENAI_TTS_1_HD),
+    ("OPENAI_WHISPER_1", MODEL_OPENAI_WHISPER_1),
     ("PALMYRA_VISION_7B", MODEL_PALMYRA_VISION_7B),
     ("PHI_4", MODEL_PHI_4),
     ("PHI_4_MINI_INSTRUCT", MODEL_PHI_4_MINI_INSTRUCT),
@@ -1887,9 +2197,14 @@ pub const MODELS: &[(&str, &str)] = &[
     ("XIAOMI_MIMO_V2_6_PRO", MODEL_XIAOMI_MIMO_V2_6_PRO),
     ("ZAI_GLM_4_6", MODEL_ZAI_GLM_4_6),
     ("ZAI_GLM_4_7", MODEL_ZAI_GLM_4_7),
+    ("ZAI_GLM_4_7_FLASH", MODEL_ZAI_GLM_4_7_FLASH),
+    ("ZAI_GLM_5", MODEL_ZAI_GLM_5),
+    ("ZAI_GLM_5_1", MODEL_ZAI_GLM_5_1),
     ("ZAI_GLM_5_2", MODEL_ZAI_GLM_5_2),
+    ("ZAI_GLM_5_2_FAST_PREVIEW", MODEL_ZAI_GLM_5_2_FAST_PREVIEW),
     ("ZAI_GLM_5_3", MODEL_ZAI_GLM_5_3),
     ("ZAI_GLM_5_3_FLASH", MODEL_ZAI_GLM_5_3_FLASH),
+    ("ZAI_GLM_5_3_PRIME", MODEL_ZAI_GLM_5_3_PRIME),
     ("ZHIPU_GLM_5_3", MODEL_ZHIPU_GLM_5_3),
 ];
 

@@ -27,7 +27,7 @@ class LiveTest {
         val chunks = withTimeout(60_000) {
             client.messagesStream(
                 JSONObject()
-                    .put("model", "claude-haiku-4-5")
+                    .put("model", "claude-haiku-5-5")
                     .put("max_tokens", 2)
                     .put(
                         "messages",
