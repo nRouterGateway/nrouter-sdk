@@ -106,9 +106,9 @@ const BASE_URL = env.NROUTER_BASE_URL || 'https://api.nrouter.ai/v1';
 // OpenAI-shaped wire. Two model variables rather than one, so a single run
 // exercises BOTH paths instead of whichever one the default happened to pick.
 // nrouter-doc-wire: messages
-const MESSAGES_MODEL = env.NROUTER_MESSAGES_MODEL || 'claude-haiku-4-5';
-const CHAT_MODEL = env.NROUTER_CHAT_MODEL || 'gpt-4.1-mini';
-const RESPONSES_MODEL = env.NROUTER_RESPONSES_MODEL || 'gpt-4.1-mini';
+const MESSAGES_MODEL = env.NROUTER_MESSAGES_MODEL || 'claude-haiku-5-5';
+const CHAT_MODEL = env.NROUTER_CHAT_MODEL || 'gpt-5.4-mini';
+const RESPONSES_MODEL = env.NROUTER_RESPONSES_MODEL || 'gpt-5.4-mini';
 
 const MAX_TOKENS = positiveInt(env.NROUTER_MAX_TOKENS, 120, 'NROUTER_MAX_TOKENS');
 

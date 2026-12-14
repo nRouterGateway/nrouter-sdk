@@ -374,7 +374,7 @@ export async function chat(
  * (`nrouter-app/src/app/api/nrouter-proxy/chat/route.ts:298-307`) with one
  * widening: `includes('claude')` rather than `startsWith`, because this SDK's
  * own README calls models by their prefixed aliases
- * (`anthropic/claude-sonnet-4-5-…`, `us.anthropic.claude-opus-4-1-v1:0`) which
+ * (`anthropic/claude-sonnet-5-5`, `us.anthropic.claude-opus-5-5-v1:0`) which
  * a prefix match sends to the path that 404s them.
  *
  * The `provider` arm covers a private alias that hides the family name. It uses

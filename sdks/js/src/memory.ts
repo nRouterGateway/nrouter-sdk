@@ -33,7 +33,7 @@
 //
 //        await mem.add({ role: 'user', content: 'hi' });
 //        const res = await client.nr.chat({
-//          model: 'anthropic/claude-sonnet-4-6',
+//          model: 'anthropic/claude-sonnet-5-5',
 //          messages: await mem.messages(),
 //        });
 //        await mem.add({ role: 'assistant', content: client.nr.text(res) });
