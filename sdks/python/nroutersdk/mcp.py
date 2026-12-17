@@ -15,6 +15,14 @@ if TYPE_CHECKING:
     from nroutersdk.client import AsyncnRouter, nRouter
 
 
+def _extract_request_id(res: Any) -> str | None:
+    headers = getattr(res, "headers", None)
+    if headers is None or not hasattr(headers, "get"):
+        return None
+    raw = headers.get("x-nr-request-id")
+    return raw if isinstance(raw, str) and raw else None
+
+
 class _MCP:
     """Synchronous client resource for Model Context Protocol (MCP) servers."""
 
@@ -59,7 +67,7 @@ class _MCP:
         server_id: str | None = None,
     ) -> dict[str, Any]:
         """Send a JSON-RPC 2.0 request to an MCP server fronted by the gateway."""
-        path = f"/mcp/{quote(server_id)}" if server_id else "/mcp"
+        path = f"/mcp/{quote(server_id, safe='')}" if server_id else "/mcp"
         url = f"{self._client._nrouter_base}{path}"
         payload = {
             "jsonrpc": "2.0",
@@ -72,18 +80,26 @@ class _MCP:
             json=payload,
             headers=self._client._nrouter_headers,
         )
+        request_id = _extract_request_id(res)
 
         if res.status_code != 200:
             raise nRouterServiceError(
                 f"MCP request failed with HTTP {res.status_code}: {res.text}",
                 status_code=res.status_code,
+                request_id=request_id,
             )
 
         data = res.json()
         if "error" in data and data["error"] is not None:
             err = data["error"]
             msg = err.get("message") if isinstance(err, dict) else str(err)
-            raise nRouterRequestError(f"MCP {method} failed: {msg}")
+            raw_code = err.get("code") if isinstance(err, dict) else None
+            code = str(raw_code) if raw_code is not None else None
+            raise nRouterRequestError(
+                f"MCP {method} failed: {msg}",
+                code=code,
+                request_id=request_id,
+            )
 
         result = data.get("result", {})
         return result if isinstance(result, dict) else {}
@@ -123,7 +139,7 @@ class _AsyncMCP:
         server_id: str | None = None,
     ) -> dict[str, Any]:
         """Send a JSON-RPC 2.0 request asynchronously."""
-        path = f"/mcp/{quote(server_id)}" if server_id else "/mcp"
+        path = f"/mcp/{quote(server_id, safe='')}" if server_id else "/mcp"
         url = f"{self._client._nrouter_base}{path}"
         payload = {
             "jsonrpc": "2.0",
@@ -136,18 +152,26 @@ class _AsyncMCP:
             json=payload,
             headers=self._client._nrouter_headers,
         )
+        request_id = _extract_request_id(res)
 
         if res.status_code != 200:
             raise nRouterServiceError(
                 f"MCP request failed with HTTP {res.status_code}: {res.text}",
                 status_code=res.status_code,
+                request_id=request_id,
             )
 
         data = res.json()
         if "error" in data and data["error"] is not None:
             err = data["error"]
             msg = err.get("message") if isinstance(err, dict) else str(err)
-            raise nRouterRequestError(f"MCP {method} failed: {msg}")
+            raw_code = err.get("code") if isinstance(err, dict) else None
+            code = str(raw_code) if raw_code is not None else None
+            raise nRouterRequestError(
+                f"MCP {method} failed: {msg}",
+                code=code,
+                request_id=request_id,
+            )
 
         result = data.get("result", {})
         return result if isinstance(result, dict) else {}

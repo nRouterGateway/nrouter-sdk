@@ -1383,6 +1383,15 @@ def check_option_builders(root: Path = ROOT, spec: dict | None = None) -> list[s
         if not blob_parts:
             continue
         blob = strip_comments("\n".join(blob_parts))
+        if (
+            "nrouter_prompt_template_id" in blob
+            and "nrouter_prompt_version_id" in fields
+            and "nrouter_prompt_version_id" not in blob
+        ):
+            failures.append(
+                f"{sdk}: prompt helper {', '.join(rels)} maps 'nrouter_prompt_template_id' "
+                f"but omits 'nrouter_prompt_version_id' — add prompt version pinning parity"
+            )
         if all(field in blob for field in fields):
             failures.append(
                 f"{sdk}: is excused in NO_OPTION_BUILDER but {', '.join(rels)} "

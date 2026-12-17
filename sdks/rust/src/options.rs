@@ -5,16 +5,20 @@ use serde_json::{Map, Value};
 use crate::NRouterError;
 
 pub const PROMPT_TEMPLATE_ID_FIELD: &str = "nrouter_prompt_template_id";
+pub const PROMPT_VERSION_ID_FIELD: &str = "nrouter_prompt_version_id";
 pub const PROMPT_VARIABLES_FIELD: &str = "nrouter_prompt_variables";
+pub const WEB_SEARCH_FIELD: &str = "nrouter_web_search";
 pub const CACHE_FIELD: &str = "nrouter_cache";
 pub const FALLBACKS_FIELD: &str = "nrouter_fallbacks";
 pub const GUARDRAILS_FIELD: &str = "nrouter_guardrails";
 pub const OPTIMIZE_FIELD: &str = "nrouter_optimize";
 pub const COST_BAND_FIELD: &str = "nrouter_cost_band";
 pub const HOST_FIELD: &str = "nrouter_host";
-pub const EXTRA_BODY_FIELDS: [&str; 8] = [
+pub const EXTRA_BODY_FIELDS: [&str; 10] = [
     PROMPT_TEMPLATE_ID_FIELD,
+    PROMPT_VERSION_ID_FIELD,
     PROMPT_VARIABLES_FIELD,
+    WEB_SEARCH_FIELD,
     CACHE_FIELD,
     FALLBACKS_FIELD,
     OPTIMIZE_FIELD,
@@ -48,7 +52,11 @@ const TENANCY_KEYS: [&str; 5] = ["organizationid", "orgid", "teamid", "userid", 
 #[derive(Debug, Clone, Default)]
 pub struct FeatureOptions {
     pub prompt_template_id: Option<String>,
+    /// Pin a specific prompt version UUID for `prompt_template_id`. Requires `prompt_template_id`.
+    pub prompt_version_id: Option<String>,
     pub prompt_variables: Option<Map<String, Value>>,
+    /// Enable or disable built-in web search grounding (`nrouter_web_search`).
+    pub web_search: Option<bool>,
     pub fallbacks: Vec<String>,
     pub guardrails: Vec<String>,
     pub guardrail_ids: Vec<String>,
@@ -121,11 +129,31 @@ pub fn build_extra_body(opts: &FeatureOptions) -> Result<Map<String, Value>, NRo
     }
 
     let mut out = Map::new();
+    let has_template_id = opts
+        .prompt_template_id
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty());
     if let Some(template_id) = opts.prompt_template_id.as_deref() {
-        if !template_id.is_empty() {
+        if !template_id.trim().is_empty() {
             out.insert(
                 PROMPT_TEMPLATE_ID_FIELD.into(),
                 Value::String(template_id.into()),
+            );
+        }
+    }
+    if let Some(version_id) = opts.prompt_version_id.as_deref() {
+        let trimmed = version_id.trim();
+        if !trimmed.is_empty() {
+            if !has_template_id {
+                return Err(NRouterError::Configuration(
+                    "prompt_version_id requires prompt_template_id; the gateway refuses \
+                     nrouter_prompt_version_id without nrouter_prompt_template_id."
+                        .into(),
+                ));
+            }
+            out.insert(
+                PROMPT_VERSION_ID_FIELD.into(),
+                Value::String(trimmed.into()),
             );
         }
     }
@@ -133,6 +161,9 @@ pub fn build_extra_body(opts: &FeatureOptions) -> Result<Map<String, Value>, NRo
         if !vars.is_empty() {
             out.insert(PROMPT_VARIABLES_FIELD.into(), Value::Object(vars.clone()));
         }
+    }
+    if let Some(web_search) = opts.web_search {
+        out.insert(WEB_SEARCH_FIELD.into(), Value::Bool(web_search));
     }
     if opts.cache == Some(false) {
         out.insert(CACHE_FIELD.into(), Value::Bool(false));

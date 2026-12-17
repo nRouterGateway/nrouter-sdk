@@ -399,13 +399,15 @@ test_that("nrouter_sliding_window prunes and preserves system prompt", {
 })
 
 test_that("nrouter prompt helpers and system variable conflicts", {
-  sel <- nrouter_prompt_template("tpl_123", list(customer = "Acme"))
+  sel <- nrouter_prompt_template("tpl_123", list(customer = "Acme"), version_id = "  ver_456  ")
   expect_equal(sel$template_id, "tpl_123")
+  expect_equal(sel$version_id, "ver_456")
   expect_equal(sel$variables$customer, "Acme")
 
   expect_error(nrouter_prompt_template("   "))
 
   merged <- nrouter_with_variables(sel, list(customer = "Beta", user = "Alice"))
+  expect_equal(merged$version_id, "ver_456")
   expect_equal(merged$variables$customer, "Beta")
   expect_equal(merged$variables$user, "Alice")
 

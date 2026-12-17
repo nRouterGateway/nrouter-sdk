@@ -25,13 +25,15 @@ public final class NRouter {
     private static final String ENV_KEY = "NROUTER_API_KEY";
     private static final String KEY_PREFIX = "sk-nrouter-";
     public static final String PROMPT_TEMPLATE_ID_FIELD = "nrouter_prompt_template_id";
+    public static final String PROMPT_VERSION_ID_FIELD = "nrouter_prompt_version_id";
     public static final String PROMPT_VARIABLES_FIELD = "nrouter_prompt_variables";
     public static final String CACHE_FIELD = "nrouter_cache";
     public static final String GUARDRAILS_FIELD = "nrouter_guardrails";
     /** The gateway accepts at most this many distinct per-request guardrails. */
     public static final int MAX_GUARDRAILS = 8;
     public static final java.util.List<String> PROMPT_WIRE_FIELDS =
-            Collections.unmodifiableList(Arrays.asList(PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD));
+            Collections.unmodifiableList(Arrays.asList(
+                    PROMPT_TEMPLATE_ID_FIELD, PROMPT_VERSION_ID_FIELD, PROMPT_VARIABLES_FIELD));
     public static final java.util.List<String> SYSTEM_VARIABLE_NAMES =
             Collections.unmodifiableList(Arrays.asList("org_name", "model", "timestamp", "user_id"));
 
@@ -197,12 +199,29 @@ public final class NRouter {
             Map<String, String> promptVariables,
             java.util.List<String> guardrailIds,
             Boolean cache) {
+        return buildExtraBody(promptTemplateId, null, promptVariables, guardrailIds, cache);
+    }
+
+    public static Map<String, Object> buildExtraBody(
+            String promptTemplateId,
+            String promptVersionId,
+            Map<String, String> promptVariables,
+            java.util.List<String> guardrailIds,
+            Boolean cache) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (guardrailIds != null && !guardrailIds.isEmpty()) {
             out.put(GUARDRAILS_FIELD, guardrailNames(guardrailIds));
         }
-        if (promptTemplateId != null && !promptTemplateId.isBlank()) {
+        boolean hasTemplateId = promptTemplateId != null && !promptTemplateId.isBlank();
+        if (hasTemplateId) {
             out.put(PROMPT_TEMPLATE_ID_FIELD, promptTemplateId);
+        }
+        if (promptVersionId != null && !promptVersionId.isBlank()) {
+            if (!hasTemplateId) {
+                throw new IllegalArgumentException(
+                        "promptVersionId requires promptTemplateId; the gateway refuses nrouter_prompt_version_id without nrouter_prompt_template_id.");
+            }
+            out.put(PROMPT_VERSION_ID_FIELD, promptVersionId.trim());
         }
         if (promptVariables != null && !promptVariables.isEmpty()) {
             out.put(PROMPT_VARIABLES_FIELD, new LinkedHashMap<>(promptVariables));
@@ -262,15 +281,21 @@ public final class NRouter {
     }
 
     public static PromptSelection promptTemplate(String templateId, Map<String, String> variables) {
+        return promptTemplate(templateId, variables, null);
+    }
+
+    public static PromptSelection promptTemplate(
+            String templateId, Map<String, String> variables, String versionId) {
         if (templateId == null || templateId.trim().isEmpty()) {
             throw new IllegalArgumentException(
                     "promptTemplate requires a template id. Use promptVariables() to render the assigned prompt.");
         }
-        return new PromptSelection(templateId.trim(), variables);
+        String trimmedVersion = (versionId != null && !versionId.trim().isEmpty()) ? versionId.trim() : null;
+        return new PromptSelection(templateId.trim(), trimmedVersion, variables);
     }
 
     public static PromptSelection promptVariables(Map<String, String> variables) {
-        return new PromptSelection(null, variables);
+        return new PromptSelection(null, null, variables);
     }
 
     public static PromptSelection withVariables(PromptSelection selection, Map<String, String> more) {
@@ -281,11 +306,11 @@ public final class NRouter {
         if (more != null) {
             merged.putAll(more);
         }
-        return new PromptSelection(selection.templateId(), merged);
+        return new PromptSelection(selection.templateId(), selection.versionId(), merged);
     }
 
     public static Map<String, Object> promptExtraBody(PromptSelection selection) {
-        return buildExtraBody(selection.templateId(), selection.variables(), null, null);
+        return buildExtraBody(selection.templateId(), selection.versionId(), selection.variables(), null, null);
     }
 
     public static java.util.List<String> systemVariableConflicts(Map<String, String> variables) {
@@ -339,15 +364,21 @@ public final class NRouter {
 
     public static final class PromptSelection {
         private final String templateId;
+        private final String versionId;
         private final Map<String, String> variables;
 
-        private PromptSelection(String templateId, Map<String, String> variables) {
+        private PromptSelection(String templateId, String versionId, Map<String, String> variables) {
             this.templateId = templateId;
+            this.versionId = versionId;
             this.variables = variables == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(variables));
         }
 
         public String templateId() {
             return templateId;
+        }
+
+        public String versionId() {
+            return versionId;
         }
 
         public Map<String, String> variables() {

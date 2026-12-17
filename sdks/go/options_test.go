@@ -172,11 +172,45 @@ func TestBuildExtraBodyRefusesOverlongOverrides(t *testing.T) {
 // the binding is held by conformance/check_conformance.py's option-builder pin
 // as well — this half catches a constant that drifts from what the builder can
 // actually emit.
+func TestPromptVersionIDAndWebSearch(t *testing.T) {
+	wsOn := true
+	body, err := BuildExtraBody(FeatureOptions{
+		PromptTemplateID: "tpl_123",
+		PromptVersionID:  "  ver_456  ",
+		WebSearch:        &wsOn,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if body["nrouter_prompt_version_id"] != "ver_456" {
+		t.Errorf("expected ver_456, got %v", body["nrouter_prompt_version_id"])
+	}
+	if body["nrouter_web_search"] != true {
+		t.Errorf("expected web search true, got %v", body["nrouter_web_search"])
+	}
+
+	// Bare PromptVersionID without PromptTemplateID must fail with configuration error
+	if _, err := BuildExtraBody(FeatureOptions{PromptVersionID: "ver_456"}); err == nil {
+		t.Errorf("expected bare PromptVersionID without PromptTemplateID to be refused")
+	}
+	// Whitespace-only PromptVersionID is omitted cleanly
+	emptyBody, err := BuildExtraBody(FeatureOptions{PromptVersionID: "   "})
+	if err != nil {
+		t.Fatalf("unexpected error for blank PromptVersionID: %v", err)
+	}
+	if len(emptyBody) != 0 {
+		t.Errorf("expected empty extra body, got %v", emptyBody)
+	}
+}
+
 func TestExtraBodyFieldsCoversEveryEmittableField(t *testing.T) {
 	cacheOff := false
+	wsOn := true
 	body, err := BuildExtraBody(FeatureOptions{
 		PromptTemplateID: "tpl",
+		PromptVersionID:  "ver",
 		PromptVariables:  map[string]any{"k": "v"},
+		WebSearch:        &wsOn,
 		Guardrails:       []string{"g"},
 		Fallbacks:        []string{"m"},
 		Optimize:         "cost",

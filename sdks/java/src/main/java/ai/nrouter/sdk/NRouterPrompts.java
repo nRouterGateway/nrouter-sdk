@@ -10,18 +10,26 @@ public final class NRouterPrompts {
     private NRouterPrompts() {}
 
     public static final String PROMPT_TEMPLATE_ID_FIELD = "nrouter_prompt_template_id";
+    public static final String PROMPT_VERSION_ID_FIELD = "nrouter_prompt_version_id";
     public static final String PROMPT_VARIABLES_FIELD = "nrouter_prompt_variables";
     public static final List<String> PROMPT_WIRE_FIELDS =
-            Collections.unmodifiableList(Arrays.asList(PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD));
+            Collections.unmodifiableList(Arrays.asList(
+                    PROMPT_TEMPLATE_ID_FIELD, PROMPT_VERSION_ID_FIELD, PROMPT_VARIABLES_FIELD));
     public static final List<String> SYSTEM_VARIABLE_NAMES =
             Collections.unmodifiableList(Arrays.asList("org_name", "model", "timestamp", "user_id"));
 
     public static class PromptSelection {
         private final String templateId;
+        private final String versionId;
         private final Map<String, Object> variables;
 
         public PromptSelection(String templateId, Map<String, ?> variables) {
+            this(templateId, null, variables);
+        }
+
+        public PromptSelection(String templateId, String versionId, Map<String, ?> variables) {
             this.templateId = templateId;
+            this.versionId = (versionId != null && !versionId.trim().isEmpty()) ? versionId.trim() : null;
             this.variables = variables != null ? new HashMap<>(variables) : new HashMap<>();
         }
 
@@ -29,8 +37,16 @@ public final class NRouterPrompts {
             return templateId;
         }
 
+        public String getVersionId() {
+            return versionId;
+        }
+
         public Map<String, Object> getVariables() {
             return Collections.unmodifiableMap(variables);
+        }
+
+        public PromptSelection withVersion(String newVersionId) {
+            return new PromptSelection(this.templateId, newVersionId, this.variables);
         }
 
         public PromptSelection withVariables(Map<String, ?> newVars) {
@@ -38,13 +54,16 @@ public final class NRouterPrompts {
             if (newVars != null) {
                 merged.putAll(newVars);
             }
-            return new PromptSelection(this.templateId, merged);
+            return new PromptSelection(this.templateId, this.versionId, merged);
         }
 
         public void applyTo(Map<String, Object> extra) {
             if (extra == null) return;
             if (templateId != null && !templateId.trim().isEmpty()) {
                 extra.put(PROMPT_TEMPLATE_ID_FIELD, templateId.trim());
+                if (versionId != null && !versionId.trim().isEmpty()) {
+                    extra.put(PROMPT_VERSION_ID_FIELD, versionId.trim());
+                }
             }
             if (!variables.isEmpty()) {
                 extra.put(PROMPT_VARIABLES_FIELD, variables);
@@ -53,10 +72,14 @@ public final class NRouterPrompts {
     }
 
     public static PromptSelection promptTemplate(String templateId, Map<String, ?> variables) {
+        return promptTemplate(templateId, variables, null);
+    }
+
+    public static PromptSelection promptTemplate(String templateId, Map<String, ?> variables, String versionId) {
         if (templateId == null || templateId.trim().isEmpty()) {
             throw NRouterException.configuration("promptTemplate requires a non-empty template id");
         }
-        return new PromptSelection(templateId.trim(), variables);
+        return new PromptSelection(templateId.trim(), versionId, variables);
     }
 
     public static PromptSelection promptTemplate(String templateId) {

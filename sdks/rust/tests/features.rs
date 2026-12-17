@@ -3,7 +3,8 @@ use nrouter::options::{
     build_extra_body, vet_extra, FeatureOptions, COST_BAND_VALUES, HOST_VALUES, OPTIMIZE_VALUES,
 };
 use nrouter::prompts::{
-    prompt_extra_body, prompt_template, prompt_variables, system_variable_conflicts, with_variables,
+    prompt_extra_body, prompt_template, prompt_variables, system_variable_conflicts,
+    with_variables, with_version, PROMPT_WIRE_FIELDS,
 };
 use nrouter::sampling::build_sampling_params;
 use nrouter::NRouterError;
@@ -22,6 +23,44 @@ fn prompt_selection_maps_to_gateway_fields() {
     let body = prompt_extra_body(&selection).unwrap();
     assert_eq!(body["nrouter_prompt_template_id"], json!("tpl_123"));
     assert_eq!(body["nrouter_prompt_variables"], json!({"name": "Ada"}));
+}
+
+#[test]
+fn prompt_version_id_and_web_search_map_and_validate() {
+    assert_eq!(
+        PROMPT_WIRE_FIELDS,
+        [
+            "nrouter_prompt_template_id",
+            "nrouter_prompt_version_id",
+            "nrouter_prompt_variables"
+        ]
+    );
+    let selection = prompt_template("tpl_123", Some(vars(&[("name", "Ada")]))).unwrap();
+    let pinned = with_version(&selection, "  ver_456  ");
+    let merged = with_variables(&pinned, vars(&[("lang", "es")]));
+    let body = prompt_extra_body(&merged).unwrap();
+    assert_eq!(body["nrouter_prompt_template_id"], json!("tpl_123"));
+    assert_eq!(body["nrouter_prompt_version_id"], json!("ver_456"));
+    assert_eq!(
+        body["nrouter_prompt_variables"],
+        json!({"name": "Ada", "lang": "es"})
+    );
+
+    // Bare prompt_version_id without prompt_template_id must be refused locally
+    let err = build_extra_body(&FeatureOptions {
+        prompt_version_id: Some("ver_456".into()),
+        ..FeatureOptions::default()
+    })
+    .unwrap_err();
+    assert!(matches!(err, NRouterError::Configuration(_)));
+
+    // web_search maps to nrouter_web_search
+    let ws = build_extra_body(&FeatureOptions {
+        web_search: Some(true),
+        ..FeatureOptions::default()
+    })
+    .unwrap();
+    assert_eq!(ws["nrouter_web_search"], json!(true));
 }
 
 #[test]

@@ -8,7 +8,9 @@ from typing import Any, Literal
 from nroutersdk._errors import nRouterConfigurationError
 
 PROMPT_TEMPLATE_ID_FIELD = "nrouter_prompt_template_id"
+PROMPT_VERSION_ID_FIELD = "nrouter_prompt_version_id"
 PROMPT_VARIABLES_FIELD = "nrouter_prompt_variables"
+WEB_SEARCH_FIELD = "nrouter_web_search"
 CACHE_FIELD = "nrouter_cache"
 FALLBACKS_FIELD = "nrouter_fallbacks"
 GUARDRAILS_FIELD = "nrouter_guardrails"
@@ -17,7 +19,9 @@ COST_BAND_FIELD = "nrouter_cost_band"
 HOST_FIELD = "nrouter_host"
 EXTRA_BODY_FIELDS = (
     PROMPT_TEMPLATE_ID_FIELD,
+    PROMPT_VERSION_ID_FIELD,
     PROMPT_VARIABLES_FIELD,
+    WEB_SEARCH_FIELD,
     CACHE_FIELD,
     FALLBACKS_FIELD,
     OPTIMIZE_FIELD,
@@ -140,7 +144,9 @@ def format_host(host: str) -> str:
 def build_extra_body(
     *,
     prompt_template_id: str | None = None,
+    prompt_version_id: str | None = None,
     prompt_variables: Mapping[str, str] | None = None,
+    web_search: bool | None = None,
     fallbacks: Sequence[str] | None = None,
     guardrails: Sequence[str] | None = None,
     cache: bool | None = None,
@@ -175,10 +181,35 @@ def build_extra_body(
     caller asking for nothing.
     """
     extra: dict[str, Any] = {}
-    if prompt_template_id:
+    trimmed_template_id = (
+        prompt_template_id.strip() if isinstance(prompt_template_id, str) else ""
+    )
+    if trimmed_template_id:
         extra[PROMPT_TEMPLATE_ID_FIELD] = prompt_template_id
+    if prompt_version_id is not None:
+        if not isinstance(prompt_version_id, str):
+            raise _configuration_error(
+                "prompt_version_id must be a UUID string; it maps onto the "
+                "gateway field nrouter_prompt_version_id."
+            )
+        trimmed_version_id = prompt_version_id.strip()
+        if trimmed_version_id:
+            if not trimmed_template_id:
+                raise _configuration_error(
+                    "prompt_version_id requires prompt_template_id; the gateway "
+                    "refuses nrouter_prompt_version_id without "
+                    "nrouter_prompt_template_id (400 invalid_request)."
+                )
+            extra[PROMPT_VERSION_ID_FIELD] = trimmed_version_id
     if prompt_variables:
         extra[PROMPT_VARIABLES_FIELD] = dict(prompt_variables)
+    if web_search is not None:
+        if not isinstance(web_search, bool):
+            raise _configuration_error(
+                "web_search must be a boolean; it maps onto the gateway field "
+                "nrouter_web_search."
+            )
+        extra[WEB_SEARCH_FIELD] = web_search
     if cache is False:
         extra[CACHE_FIELD] = False
     if fallbacks:

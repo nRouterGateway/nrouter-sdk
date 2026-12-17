@@ -756,7 +756,9 @@ def _messages_payload(
     messages: list[dict[str, Any]],
     max_tokens: int | None = None,
     prompt_template_id: str | None,
+    prompt_version_id: str | None = None,
     prompt_variables: dict[str, str] | None,
+    web_search: bool | None = None,
     host: HostName | None = None,
     kwargs: dict[str, Any],
 ) -> dict[str, Any]:
@@ -855,7 +857,9 @@ def _messages_payload(
     payload.update(
         build_extra_body(
             prompt_template_id=prompt_template_id,
+            prompt_version_id=prompt_version_id,
             prompt_variables=prompt_variables,
+            web_search=web_search,
             host=host,
         )
     )
@@ -882,7 +886,9 @@ class _Messages:
         max_tokens: int | None = None,
         stream: bool = False,
         prompt_template_id: str | None = None,
+        prompt_version_id: str | None = None,
         prompt_variables: dict[str, str] | None = None,
+        web_search: bool | None = None,
         host: HostName | None = None,
         **kwargs,
     ) -> dict:
@@ -894,9 +900,11 @@ class _Messages:
             max_tokens: Required by this wire (defaults to 4096).
             stream: Refused; see the class docstring.
             prompt_template_id: Override the org/team/key prompt assignment.
+            prompt_version_id: Pin a specific prompt version UUID (requires prompt_template_id).
             prompt_variables: Jinja2 variables. Meaningful WITHOUT a template
                 id too — the gateway then renders the assigned template with
                 them.
+            web_search: Enable or disable built-in web search grounding (``nrouter_web_search``).
             host: Optional upstream host offering pin (``nrouter_host``).
             **kwargs: Any other body field, vetted by `vet_extra`.
         """
@@ -909,7 +917,9 @@ class _Messages:
             messages=messages,
             max_tokens=max_tokens,
             prompt_template_id=prompt_template_id,
+            prompt_version_id=prompt_version_id,
             prompt_variables=prompt_variables,
+            web_search=web_search,
             host=host,
             kwargs=kwargs,
         )
@@ -946,7 +956,9 @@ class _AsyncMessages:
         max_tokens: int | None = None,
         stream: bool = False,
         prompt_template_id: str | None = None,
+        prompt_version_id: str | None = None,
         prompt_variables: dict[str, str] | None = None,
+        web_search: bool | None = None,
         host: HostName | None = None,
         **kwargs,
     ) -> dict:
@@ -960,7 +972,9 @@ class _AsyncMessages:
             messages=messages,
             max_tokens=max_tokens,
             prompt_template_id=prompt_template_id,
+            prompt_version_id=prompt_version_id,
             prompt_variables=prompt_variables,
+            web_search=web_search,
             host=host,
             kwargs=kwargs,
         )
@@ -1107,7 +1121,9 @@ class _nRouterChat:
         model: str = DEFAULT_MODEL,
         *,
         prompt_template_id: str | None = None,
+        prompt_version_id: str | None = None,
         prompt_variables: dict[str, str] | None = None,
+        web_search: bool | None = None,
         fallbacks: list[str] | None = None,
         guardrails: list[str] | None = None,
         cache: bool | None = None,
@@ -1159,7 +1175,9 @@ class _nRouterChat:
         extra_body.update(
             build_extra_body(
                 prompt_template_id=prompt_template_id,
+                prompt_version_id=prompt_version_id,
                 prompt_variables=prompt_variables,
+                web_search=web_search,
                 fallbacks=fallbacks,
                 guardrails=guardrails,
                 cache=cache,

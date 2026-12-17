@@ -24,8 +24,12 @@ func TestPromptHelpersAndConflicts(t *testing.T) {
 		t.Fatal("expected error for empty template id")
 	}
 
-	// 3. WithVariables merges
-	merged := sel.WithVariables(map[string]any{"user": "Alice", "customer": "Beta"})
+	// 3. WithVersion + WithVariables preserves version and merges variables
+	pinned := sel.WithVersion("  ver_789  ")
+	merged := pinned.WithVariables(map[string]any{"user": "Alice", "customer": "Beta"})
+	if merged.VersionID != "ver_789" {
+		t.Fatalf("expected version ver_789 preserved across WithVariables, got %q", merged.VersionID)
+	}
 	if merged.Variables["user"] != "Alice" || merged.Variables["customer"] != "Beta" {
 		t.Fatalf("unexpected merged variables: %v", merged.Variables)
 	}
@@ -35,6 +39,9 @@ func TestPromptHelpersAndConflicts(t *testing.T) {
 	merged.ApplyTo(extra)
 	if extra[PromptTemplateIDField] != "tpl_abc" {
 		t.Fatalf("expected extra prompt template id")
+	}
+	if extra[PromptVersionIDField] != "ver_789" {
+		t.Fatalf("expected extra prompt version id, got %v", extra[PromptVersionIDField])
 	}
 	if extra[PromptVariablesField] == nil {
 		t.Fatalf("expected extra prompt variables")

@@ -250,7 +250,9 @@ test('NO invented nrouter_ key can reach the wire', () => {
   const extra = buildExtraBody({
     model: 'gpt-4o',
     promptTemplateId: 'tpl-1',
+    promptVersionId: 'ver-1',
     promptVariables: { a: 'b' },
+    webSearch: true,
     guardrails: ['pii-strict'],
     fallbacks: ['gpt-4o-mini'],
     optimize: 'quality',
@@ -301,6 +303,42 @@ test('the extra_body field set is CLOSED to the three spec fields', () => {
   ]);
 });
 
+test('promptVersionId maps to nrouter_prompt_version_id and refuses bare version id without template id', () => {
+  const extra = buildExtraBody({
+    model: 'gpt-4o',
+    promptTemplateId: 'tpl-1',
+    promptVersionId: '  ver-1  ',
+    promptVariables: { name: 'Ada' },
+  });
+  assert.deepEqual(extra, {
+    nrouter_prompt_template_id: 'tpl-1',
+    nrouter_prompt_version_id: 'ver-1',
+    nrouter_prompt_variables: { name: 'Ada' },
+  });
+
+  assert.throws(
+    () => buildExtraBody({ model: 'gpt-4o', promptVersionId: 'ver-1' }),
+    (err: unknown) =>
+      (err as { kind?: string }).kind === 'configuration' &&
+      /promptTemplateId/.test((err as Error).message),
+  );
+  // Blank / whitespace-only version id is omitted without failing
+  assert.deepEqual(buildExtraBody({ model: 'gpt-4o', promptVersionId: '   ' }), {});
+});
+
+test('webSearch maps to nrouter_web_search and refuses non-boolean values', () => {
+  assert.deepEqual(buildExtraBody({ model: 'gpt-4o', webSearch: true }), {
+    nrouter_web_search: true,
+  });
+  assert.deepEqual(buildExtraBody({ model: 'gpt-4o', webSearch: false }), {
+    nrouter_web_search: false,
+  });
+  assert.throws(
+    () => buildExtraBody({ model: 'gpt-4o', webSearch: 'yes' as unknown as boolean }),
+    (err: unknown) => (err as { kind?: string }).kind === 'configuration',
+  );
+});
+
 test('the emittable fields and the SPEC agree in BOTH directions', () => {
   // The pin that would have caught this defect. `extra_body_fields` in
   // spec/nrouter-sdk-spec.json is the Rule #14 source of truth, and it carried
@@ -313,7 +351,9 @@ test('the emittable fields and the SPEC agree in BOTH directions', () => {
     buildExtraBody({
       model: 'gpt-4o',
       promptTemplateId: 'tpl-1',
+      promptVersionId: 'ver-1',
       promptVariables: { a: 'b' },
+      webSearch: true,
       cache: false,
       fallbacks: ['gpt-4o-mini'],
       guardrails: ['pii-strict'],

@@ -189,8 +189,12 @@ export type HeaderName = (typeof HEADER_NAMES)[number];
 export interface NRouterExtraBody {
   /** Override the org default prompt template (UUID). */
   nrouter_prompt_template_id?: string;
+  /** Pin a specific prompt version (UUID) for the selected template. Requires nrouter_prompt_template_id. */
+  nrouter_prompt_version_id?: string;
   /** Jinja2 variables for that template. */
   nrouter_prompt_variables?: Record<string, string>;
+  /** Enable or disable built-in web search grounding for this request. */
+  nrouter_web_search?: boolean;
   /** Tenant-isolated response cache for buffered text. Default true; false forces provider egress. */
   nrouter_cache?: boolean;
   /**
@@ -251,9 +255,12 @@ export type NRouterHost = (typeof NROUTER_HOSTS)[number];
  * and cannot express here is a feature that exists only inside our own UI.
  */
 export interface NRouterFeatureOptions {
-  /** Prompt template + its Jinja2 variables. */
+  /** Prompt template + optional pinned version UUID + its Jinja2 variables. */
   promptTemplateId?: string;
+  promptVersionId?: string;
   promptVariables?: Record<string, string>;
+  /** Enable or disable built-in web search grounding for this request (`nrouter_web_search`). */
+  webSearch?: boolean;
   /**
    * Up to 4 model names tried in order when the primary cannot be served.
    *

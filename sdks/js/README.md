@@ -136,7 +136,9 @@ console.log(result.meta.requestId, result.meta.cost, result.meta.model);
 | nRouter option | Wire field | Notes |
 |---|---|---|
 | `promptTemplateId` | `nrouter_prompt_template_id` | Overrides the org default prompt template. |
+| `promptVersionId` | `nrouter_prompt_version_id` | Pins a specific prompt version UUID (requires `promptTemplateId`). |
 | `promptVariables` | `nrouter_prompt_variables` | Jinja2 variables; meaningful on their own when an org template is assigned. |
+| `webSearch` | `nrouter_web_search` | Enables or disables built-in web search grounding on supported text wires. |
 | `cache` | `nrouter_cache` | Only `false` is sent — `true` is the gateway default. Streams are never cached. |
 | `fallbacks` | `nrouter_fallbacks` | Up to **4** model names tried in order. **Replaces** the org fallback policy for this one call; `model` stays the primary. On `nrouter/auto` it replaces the fallbacks nrouter/auto would choose (`[]` = none). |
 | `guardrails` | `nrouter_guardrails` | Up to **8** guardrail ids or names your org owns. **ADD-ONLY.** |

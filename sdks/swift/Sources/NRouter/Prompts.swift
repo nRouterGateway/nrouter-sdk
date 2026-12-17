@@ -1,17 +1,25 @@
 import Foundation
 
 public let promptTemplateIDField = "nrouter_prompt_template_id"
+public let promptVersionIDField = "nrouter_prompt_version_id"
 public let promptVariablesField = "nrouter_prompt_variables"
-public let promptWireFields = [promptTemplateIDField, promptVariablesField]
+public let promptWireFields = [promptTemplateIDField, promptVersionIDField, promptVariablesField]
 public let systemVariableNames = ["org_name", "model", "timestamp", "user_id"]
 
 public struct NRouterPromptSelection: @unchecked Sendable {
     public let templateID: String?
+    public let versionID: String?
     public let variables: [String: Any]?
 
-    public init(templateID: String? = nil, variables: [String: Any]? = nil) {
+    public init(templateID: String? = nil, variables: [String: Any]? = nil, versionID: String? = nil) {
         self.templateID = templateID
+        let trimmedVersion = versionID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.versionID = (trimmedVersion?.isEmpty == false) ? trimmedVersion : nil
         self.variables = variables
+    }
+
+    public func withVersion(_ newVersionID: String?) -> NRouterPromptSelection {
+        return NRouterPromptSelection(templateID: self.templateID, variables: self.variables, versionID: newVersionID)
     }
 
     public func withVariables(_ newVars: [String: Any]) -> NRouterPromptSelection {
@@ -19,12 +27,15 @@ public struct NRouterPromptSelection: @unchecked Sendable {
         for (k, v) in newVars {
             merged[k] = v
         }
-        return NRouterPromptSelection(templateID: self.templateID, variables: merged)
+        return NRouterPromptSelection(templateID: self.templateID, variables: merged, versionID: self.versionID)
     }
 
     public func apply(to body: inout [String: Any]) {
         if let tid = templateID {
             body[promptTemplateIDField] = tid
+            if let vid = versionID, !vid.isEmpty {
+                body[promptVersionIDField] = vid
+            }
         }
         if let vars = variables, !vars.isEmpty {
             body[promptVariablesField] = vars
@@ -32,12 +43,16 @@ public struct NRouterPromptSelection: @unchecked Sendable {
     }
 }
 
-public func promptTemplate(_ id: String, variables: [String: Any]? = nil) throws -> NRouterPromptSelection {
+public func promptTemplate(
+    _ id: String,
+    variables: [String: Any]? = nil,
+    versionID: String? = nil
+) throws -> NRouterPromptSelection {
     let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else {
         throw NRouterError.configuration("promptTemplate requires a non-empty template id")
     }
-    return NRouterPromptSelection(templateID: trimmed, variables: variables)
+    return NRouterPromptSelection(templateID: trimmed, variables: variables, versionID: versionID)
 }
 
 public func promptVariables(_ variables: [String: Any]) -> NRouterPromptSelection {

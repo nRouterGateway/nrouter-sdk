@@ -120,3 +120,38 @@ async def test_mcp_list_and_call_async(async_client):
         tools = await async_client.mcp.list("bigquery-gcp")
         assert tools == mock_tools
         mock_post.assert_called_once()
+
+
+def test_mcp_propagates_request_id_and_escapes_server_id(client):
+    """Transport parity: x-nr-request-id is surfaced on errors and slashes in server_id are encoded."""
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.headers = {"x-nr-request-id": "req_mcp_123"}
+    mock_response.json.return_value = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "error": {"code": -32601, "message": "Method not found"},
+    }
+
+    with patch.object(client._client, "post", return_value=mock_response) as mock_post:
+        with pytest.raises(nRouterRequestError) as exc_info:
+            client.mcp.rpc("unknown_method", {}, server_id="../escape/id")
+        assert exc_info.value.request_id == "req_mcp_123"
+        assert exc_info.value.code == "-32601"
+        args, _ = mock_post.call_args
+        assert args[0] == "http://127.0.0.1:4000/mcp/..%2Fescape%2Fid"
+
+
+def test_mcp_http_error_surfaces_request_id_and_redacts_keys(client):
+    """HTTP errors carry x-nr-request-id and redact any echoed virtual key."""
+    mock_response = MagicMock()
+    mock_response.status_code = 503
+    mock_response.headers = {"x-nr-request-id": "req_mcp_503"}
+    mock_response.text = "upstream failed with sk-nrouter-secretvalue123456"
+
+    with patch.object(client._client, "post", return_value=mock_response):
+        with pytest.raises(nRouterServiceError) as exc_info:
+            client.mcp.list("bigquery-gcp")
+        assert exc_info.value.status_code == 503
+        assert exc_info.value.request_id == "req_mcp_503"
+        assert "secretvalue123456" not in str(exc_info.value)

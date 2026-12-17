@@ -57,6 +57,26 @@ class NRouterTest {
                         "nrouter_prompt_template_id", "tpl_123",
                         "nrouter_prompt_variables", Map.of("name", "Ada")),
                 NRouter.promptExtraBody(selection));
+
+        NRouter.PromptSelection pinned =
+                NRouter.promptTemplate("  tpl_123  ", Map.of("name", "Ada"), "  ver_456  ");
+        NRouter.PromptSelection merged = NRouter.withVariables(pinned, Map.of("lang", "es"));
+        assertEquals(
+                Map.of(
+                        "nrouter_prompt_template_id", "tpl_123",
+                        "nrouter_prompt_version_id", "ver_456",
+                        "nrouter_prompt_variables", Map.of("name", "Ada", "lang", "es")),
+                NRouter.promptExtraBody(merged));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> NRouter.buildExtraBody(null, "ver_456", null, null, null));
+
+        NRouterPrompts.PromptSelection helperSel =
+                NRouterPrompts.promptTemplate("tpl_123", Map.of("name", "Ada"), "ver_456");
+        Map<String, Object> extra = new java.util.LinkedHashMap<>();
+        helperSel.withVariables(Map.of("lang", "es")).applyTo(extra);
+        assertEquals("tpl_123", extra.get(NRouterPrompts.PROMPT_TEMPLATE_ID_FIELD));
+        assertEquals("ver_456", extra.get(NRouterPrompts.PROMPT_VERSION_ID_FIELD));
     }
 
     @Test

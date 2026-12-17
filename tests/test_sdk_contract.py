@@ -499,6 +499,36 @@ class SpecContractTests(unittest.TestCase):
                 f"public spec leaks internal name `{internal}`",
             )
 
+    def test_spec_publishes_wave0_prompt_version_id_and_web_search(self) -> None:
+        """Wave 0 (prompt-library + tools-hub): `nrouter_prompt_version_id` and
+        `nrouter_web_search` are read by the gateway and must be published in
+        `extra_body_fields` and documented in the root README."""
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        fields = spec["extra_body_fields"]
+
+        self.assertIn(
+            "nrouter_prompt_version_id",
+            fields,
+            "nrouter_prompt_version_id is absent from extra_body_fields",
+        )
+        pv = fields["nrouter_prompt_version_id"]
+        self.assertEqual(pv["type"], "string")
+        self.assertIn("nrouter_prompt_template_id", pv["description"])
+        self.assertIn("invalid_request", pv["description"])
+
+        self.assertIn(
+            "nrouter_web_search",
+            fields,
+            "nrouter_web_search is absent from extra_body_fields",
+        )
+        ws = fields["nrouter_web_search"]
+        self.assertEqual(ws["type"], "boolean")
+        self.assertTrue(ws["description"].strip())
+
+        readme = (SDK_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("nrouter_prompt_version_id", readme)
+        self.assertIn("nrouter_web_search", readme)
+
     def test_spend_row_metadata_publishes_how_the_request_was_routed(self) -> None:
         spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
         section = spec["spend_row_metadata_fields"]

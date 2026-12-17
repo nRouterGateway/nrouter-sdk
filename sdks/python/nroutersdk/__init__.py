@@ -31,7 +31,15 @@ from nroutersdk._errors import (
     compute_jittered_backoff,
     MAX_RETRY_AFTER_SECONDS,
 )
-from nroutersdk._options import HOST_VALUES, HostName, format_host
+from nroutersdk._options import (
+    HOST_VALUES,
+    PROMPT_TEMPLATE_ID_FIELD,
+    PROMPT_VARIABLES_FIELD,
+    PROMPT_VERSION_ID_FIELD,
+    WEB_SEARCH_FIELD,
+    HostName,
+    format_host,
+)
 from nroutersdk._response import BudgetWarningInfo, nRouterResponseMeta
 from nroutersdk._unsupported import nRouterUnsupportedError
 from nroutersdk._version import __version__
@@ -102,9 +110,13 @@ __all__ = [
     "DEFAULT_MODEL",
     "HOST_VALUES",
     "HostName",
+    "PROMPT_TEMPLATE_ID_FIELD",
+    "PROMPT_VARIABLES_FIELD",
+    "PROMPT_VERSION_ID_FIELD",
     "PROMPT_WIRE_FIELDS",
     "SYSTEM_VARIABLE_NAMES",
     "VALID_AUDIO_FORMATS",
+    "WEB_SEARCH_FIELD",
     "AsyncnRouter",
     "BudgetWarningInfo",
     "Memory",
