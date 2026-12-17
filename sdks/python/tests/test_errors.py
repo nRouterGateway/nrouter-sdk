@@ -981,3 +981,35 @@ def test_the_gateway_stream_cut_frame_raises_the_typed_guardrail_error():
         parse_stream_frame("error", frame, meta=meta)
     assert caught.value.request_id == "req-cut"
     assert caught.value.guardrails == "pass"
+
+
+def test_redact_keys_masks_bearer_and_jwt_idempotently():
+    from nroutersdk._errors import format_error, nRouterError, redact_keys
+
+    jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    raw = (
+        f"Authorization: Bearer abcDEF_123.456~+/== "
+        f"alt=bearer lowercase_token_99 "
+        f"jwt={jwt} "
+        f"key=sk-nrouter-SECRET123456 "
+        f"upstream=sk-UPSTREAM987654"
+    )
+    redacted = redact_keys(raw)
+    assert "abcDEF_123.456~+/==" not in redacted
+    assert "lowercase_token_99" not in redacted
+    assert "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" not in redacted
+    assert "SECRET123456" not in redacted
+    assert "UPSTREAM987654" not in redacted
+    assert "Authorization: Bearer [REDACTED]" in redacted
+    assert "alt=Bearer [REDACTED]" in redacted
+    assert "jwt=[REDACTED_JWT]" in redacted
+    assert "key=sk-nrouter-***" in redacted
+    assert "upstream=sk-***" in redacted
+
+    # Idempotent across repeated calls and error wrappers
+    assert redact_keys(redacted) == redacted
+    err = nRouterError(raw)
+    assert err.message == redacted
+    assert "abcDEF_123" not in str(err)
+    assert "eyJhbGciOi" not in repr(err)
+    assert "eyJhbGciOi" not in format_error(err)

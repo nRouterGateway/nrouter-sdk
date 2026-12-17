@@ -23,13 +23,17 @@ from typing import Any
 
 _KEY_RE = re.compile(r"(sk-nrouter-)[A-Za-z0-9._-]{6,}")
 _GENERIC_KEY_RE = re.compile(r"(sk-)(?!nrouter-)[A-Za-z0-9._-]{6,}")
+_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]+=*", re.IGNORECASE)
+_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+")
 
 
 def redact_keys(message: str) -> str:
-    """Mask nRouter and provider API keys in error strings to prevent credential leaks."""
+    """Mask nRouter keys, provider keys, Bearer tokens, and JWTs to prevent credential leaks."""
     if not isinstance(message, str):
         return str(message)
-    out = _KEY_RE.sub(r"\g<1>***", message)
+    out = _BEARER_RE.sub("Bearer [REDACTED]", message)
+    out = _JWT_RE.sub("[REDACTED_JWT]", out)
+    out = _KEY_RE.sub(r"\g<1>***", out)
     return _GENERIC_KEY_RE.sub(r"\g<1>***", out)
 
 

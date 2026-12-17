@@ -747,3 +747,80 @@ fn every_guardrail_posture_token_reaches_the_metadata_verbatim() {
     }
     assert_eq!(ResponseMeta::from_lookup(|_| None).guardrails, None);
 }
+
+#[test]
+fn redact_keys_masks_bearer_and_jwt_idempotently() {
+    let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+    let raw = format!(
+        "Authorization: Bearer abcDEF_123.456~+/== alt=bearer lowercase_token_99 jwt={jwt} key=sk-nrouter-SECRET123456 upstream=sk-UPSTREAM987654"
+    );
+    let redacted = nrouter::redact_keys(&raw);
+    for secret in [
+        "abcDEF_123",
+        "lowercase_token_99",
+        "eyJhbGciOi",
+        "SECRET123456",
+        "UPSTREAM987654",
+    ] {
+        assert!(
+            !redacted.contains(secret),
+            "redact_keys leaked {secret}: {redacted}"
+        );
+    }
+    for want in [
+        "Authorization: Bearer [REDACTED]",
+        "alt=Bearer [REDACTED]",
+        "jwt=[REDACTED_JWT]",
+        "key=sk-nrouter-***",
+        "upstream=sk-***",
+    ] {
+        assert!(
+            redacted.contains(want),
+            "redact_keys missing {want}: {redacted}"
+        );
+    }
+    assert_eq!(nrouter::redact_keys(&redacted), redacted);
+}
+
+#[test]
+fn error_debug_never_prints_raw_secrets() {
+    let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+    let raw = format!(
+        "bad secret sk-nrouter-DBGSECRET99 sk-OPENAI_DBG Bearer bearer_dbg_tok {jwt}"
+    );
+
+    let body = ErrorBody {
+        message: raw.clone(),
+        param: Some("sk-nrouter-PARAMSECRET".into()),
+        status: Some(401),
+        ..Default::default()
+    };
+    let body_dbg = format!("{body:?}");
+    let transport_dbg = format!("{:?}", NRouterError::Transport(raw.clone()));
+    let config_dbg = format!("{:?}", NRouterError::Configuration(raw.clone()));
+    let auth_dbg = format!("{:?}", NRouterError::Authentication(Box::new(body)));
+
+    for rendered in [&body_dbg, &transport_dbg, &config_dbg, &auth_dbg] {
+        for secret in [
+            "DBGSECRET99",
+            "OPENAI_DBG",
+            "bearer_dbg_tok",
+            "eyJhbGciOi",
+            "PARAMSECRET",
+        ] {
+            if rendered == &transport_dbg || rendered == &config_dbg {
+                if secret == "PARAMSECRET" {
+                    continue;
+                }
+            }
+            assert!(
+                !rendered.contains(secret),
+                "Debug leaked {secret} in: {rendered}"
+            );
+        }
+    }
+    assert!(body_dbg.contains("sk-nrouter-***"), "{body_dbg}");
+    assert!(transport_dbg.contains("Bearer [REDACTED]"), "{transport_dbg}");
+    assert!(config_dbg.contains("[REDACTED_JWT]"), "{config_dbg}");
+    assert!(auth_dbg.contains("sk-***"), "{auth_dbg}");
+}

@@ -5,14 +5,42 @@ by the nRouter Gateway via POST /mcp and POST /mcp/{server_id}.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 from urllib.parse import quote
 
-from nroutersdk._errors import nRouterRequestError, nRouterServiceError
-
 if TYPE_CHECKING:
+    try:
+        import httpx2 as httpx
+    except ImportError:
+        import httpx as httpx  # type: ignore[no-redef]
     from nroutersdk.client import AsyncnRouter, nRouter
+else:
+    try:
+        import openai._base_client as _oai_base
+        _httpx = getattr(_oai_base, "httpx2", getattr(_oai_base, "httpx", None))
+    except (ImportError, AttributeError):
+        _httpx = None
+
+    if _httpx is None:
+        try:
+            import httpx2 as _httpx
+        except ImportError:
+            import httpx as _httpx  # type: ignore[no-redef]
+
+    httpx = _httpx
+
+from nroutersdk._errors import (
+    nRouterAuthenticationError,
+    nRouterError,
+    nRouterGuardrailBlockedError,
+    nRouterRateLimitError,
+    nRouterRequestError,
+    nRouterServiceError,
+    parse_retry_after,
+)
+from nroutersdk._response import nRouterResponseMeta
 
 
 def _extract_request_id(res: Any) -> str | None:
@@ -21,6 +49,100 @@ def _extract_request_id(res: Any) -> str | None:
         return None
     raw = headers.get("x-nr-request-id")
     return raw if isinstance(raw, str) and raw else None
+
+
+def _coerce_httpx_response(res: Any, url: str) -> httpx.Response:
+    """Coerce mock or non-httpx response objects into a real httpx.Response."""
+    if isinstance(res, httpx.Response):
+        return res
+    raw_headers = getattr(res, "headers", None)
+    headers = dict(raw_headers) if isinstance(raw_headers, Mapping) else {}
+    raw_text = getattr(res, "text", "")
+    text = raw_text if isinstance(raw_text, str) else str(raw_text or "")
+    return httpx.Response(
+        int(res.status_code),
+        headers=headers,
+        text=text,
+        request=httpx.Request("POST", url),
+    )
+
+
+def _raise_mcp_http_error(client: Any, res: Any, url: str) -> NoReturn:
+    """Classify and raise a typed nRouterError for non-200 MCP HTTP responses."""
+    httpx_res = _coerce_httpx_response(res, url)
+    err = client._make_status_error_from_response(httpx_res)
+    if isinstance(err, nRouterError):
+        raise err
+
+    status = httpx_res.status_code
+    request_id = _extract_request_id(httpx_res)
+    meta = nRouterResponseMeta.from_headers(httpx_res.headers)
+    msg = f"MCP request failed with HTTP {status}: {httpx_res.text}"
+
+    if status == 400:
+        if meta.guardrails == "blocked" or "guardrail" in httpx_res.text.lower():
+            raise nRouterGuardrailBlockedError(
+                msg, request_id=request_id, guardrails=meta.guardrails, meta=meta
+            ) from err
+        raise nRouterRequestError(
+            msg, status_code=status, request_id=request_id, guardrails=meta.guardrails, meta=meta
+        ) from err
+    if status in (405, 408, 413, 414, 415, 422, 431):
+        raise nRouterRequestError(
+            msg, status_code=status, request_id=request_id, guardrails=meta.guardrails, meta=meta
+        ) from err
+    if status == 401:
+        raise nRouterAuthenticationError(
+            msg,
+            request_id=request_id,
+            auth_reason=httpx_res.headers.get("x-nr-auth-reason"),
+            guardrails=meta.guardrails,
+            meta=meta,
+        ) from err
+    if status == 429:
+        raise nRouterRateLimitError(
+            msg,
+            request_id=request_id,
+            limit_source=httpx_res.headers.get("x-nr-limit-source"),
+            retry_after=parse_retry_after(httpx_res.headers.get("retry-after")),
+            guardrails=meta.guardrails,
+            meta=meta,
+        ) from err
+    if status in (500, 502, 503, 504):
+        if status in (502, 504) and "too large" in httpx_res.text.lower():
+            raise nRouterError(
+                msg, status_code=status, request_id=request_id, guardrails=meta.guardrails, meta=meta
+            ) from err
+        raise nRouterServiceError(
+            msg,
+            status_code=status,
+            request_id=request_id,
+            retry_after=parse_retry_after(httpx_res.headers.get("retry-after")),
+            guardrails=meta.guardrails,
+            meta=meta,
+        ) from err
+    raise nRouterError(
+        msg, status_code=status, request_id=request_id, guardrails=meta.guardrails, meta=meta
+    ) from err
+
+
+def _unwrap_rpc_result(res: Any, method: str) -> dict[str, Any]:
+    """Extract the JSON-RPC 2.0 result or raise nRouterRequestError on JSON-RPC error."""
+    request_id = _extract_request_id(res)
+    data = res.json()
+    if "error" in data and data["error"] is not None:
+        err = data["error"]
+        msg = err.get("message") if isinstance(err, dict) else str(err)
+        raw_code = err.get("code") if isinstance(err, dict) else None
+        code = str(raw_code) if raw_code is not None else None
+        raise nRouterRequestError(
+            f"MCP {method} failed: {msg}",
+            code=code,
+            request_id=request_id,
+        )
+
+    result = data.get("result", {})
+    return result if isinstance(result, dict) else {}
 
 
 class _MCP:
@@ -80,29 +202,9 @@ class _MCP:
             json=payload,
             headers=self._client._nrouter_headers,
         )
-        request_id = _extract_request_id(res)
-
         if res.status_code != 200:
-            raise nRouterServiceError(
-                f"MCP request failed with HTTP {res.status_code}: {res.text}",
-                status_code=res.status_code,
-                request_id=request_id,
-            )
-
-        data = res.json()
-        if "error" in data and data["error"] is not None:
-            err = data["error"]
-            msg = err.get("message") if isinstance(err, dict) else str(err)
-            raw_code = err.get("code") if isinstance(err, dict) else None
-            code = str(raw_code) if raw_code is not None else None
-            raise nRouterRequestError(
-                f"MCP {method} failed: {msg}",
-                code=code,
-                request_id=request_id,
-            )
-
-        result = data.get("result", {})
-        return result if isinstance(result, dict) else {}
+            _raise_mcp_http_error(self._client, res, url)
+        return _unwrap_rpc_result(res, method)
 
 
 class _AsyncMCP:
@@ -152,26 +254,6 @@ class _AsyncMCP:
             json=payload,
             headers=self._client._nrouter_headers,
         )
-        request_id = _extract_request_id(res)
-
         if res.status_code != 200:
-            raise nRouterServiceError(
-                f"MCP request failed with HTTP {res.status_code}: {res.text}",
-                status_code=res.status_code,
-                request_id=request_id,
-            )
-
-        data = res.json()
-        if "error" in data and data["error"] is not None:
-            err = data["error"]
-            msg = err.get("message") if isinstance(err, dict) else str(err)
-            raw_code = err.get("code") if isinstance(err, dict) else None
-            code = str(raw_code) if raw_code is not None else None
-            raise nRouterRequestError(
-                f"MCP {method} failed: {msg}",
-                code=code,
-                request_id=request_id,
-            )
-
-        result = data.get("result", {})
-        return result if isinstance(result, dict) else {}
+            _raise_mcp_http_error(self._client, res, url)
+        return _unwrap_rpc_result(res, method)
