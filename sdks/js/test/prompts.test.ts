@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 
 const {
   PROMPT_TEMPLATE_ID_FIELD,
+  PROMPT_VERSION_ID_FIELD,
   PROMPT_VARIABLES_FIELD,
   PROMPT_WIRE_FIELDS,
   SYSTEM_VARIABLE_NAMES,
@@ -35,18 +36,40 @@ const { buildExtraBody } = require('../dist/options');
 const { nRouterConfigurationError } = require('../dist/errors');
 
 const TEMPLATE = '11111111-1111-1111-1111-111111111111';
+const VERSION = '22222222-2222-2222-2222-222222222222';
 
 // ---------------------------------------------------------------------------
 // The field names are the contract
 // ---------------------------------------------------------------------------
 
-test('the two wire field names are exactly what the gateway removes from the body', () => {
+test('the three wire field names are exactly what the gateway removes from the body', () => {
   assert.equal(PROMPT_TEMPLATE_ID_FIELD, 'nrouter_prompt_template_id');
+  assert.equal(PROMPT_VERSION_ID_FIELD, 'nrouter_prompt_version_id');
   assert.equal(PROMPT_VARIABLES_FIELD, 'nrouter_prompt_variables');
   assert.deepEqual([...PROMPT_WIRE_FIELDS], [
     'nrouter_prompt_template_id',
+    'nrouter_prompt_version_id',
     'nrouter_prompt_variables',
   ]);
+});
+
+test('promptTemplate with versionId maps to nrouter_prompt_version_id and survives withVariables/applyPrompt', () => {
+  const sel = promptTemplate(TEMPLATE, { tone: 'terse' }, `  ${VERSION}  `);
+  assert.deepEqual(sel, {
+    templateId: TEMPLATE,
+    versionId: VERSION,
+    variables: { tone: 'terse' },
+  });
+  const merged = withVariables(sel, { lang: 'es' });
+  assert.equal(merged.versionId, VERSION);
+  assert.deepEqual(promptExtraBody(merged), {
+    nrouter_prompt_template_id: TEMPLATE,
+    nrouter_prompt_version_id: VERSION,
+    nrouter_prompt_variables: { tone: 'terse', lang: 'es' },
+  });
+  const applied = applyPrompt({ model: 'gpt-4o' }, sel);
+  assert.equal(applied.promptTemplateId, TEMPLATE);
+  assert.equal(applied.promptVersionId, VERSION);
 });
 
 test('this module INVENTS no wire field — every name it emits is one options.ts already emits', () => {

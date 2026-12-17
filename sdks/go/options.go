@@ -12,7 +12,9 @@ import (
 // a dead option that looks live.
 var ExtraBodyFields = []string{
 	"nrouter_prompt_template_id",
+	"nrouter_prompt_version_id",
 	"nrouter_prompt_variables",
+	"nrouter_web_search",
 	"nrouter_cache",
 	"nrouter_fallbacks",
 	"nrouter_optimize",
@@ -93,7 +95,12 @@ var forbiddenTenancyKeys = map[string]struct{}{
 //     remove, relax or replace any of them.
 type FeatureOptions struct {
 	PromptTemplateID string
-	PromptVariables  map[string]any
+	// PromptVersionID pins a specific prompt version UUID for PromptTemplateID.
+	// Requires PromptTemplateID; setting it without PromptTemplateID is refused locally.
+	PromptVersionID string
+	PromptVariables map[string]any
+	// WebSearch enables or disables built-in web search grounding (nrouter_web_search).
+	WebSearch *bool
 	// Fallbacks is up to MaxFallbacks model names tried in order when the
 	// primary cannot be served.
 	Fallbacks []string
@@ -142,11 +149,21 @@ func FormatHost(host string) (string, error) {
 // slice is a caller asking for nothing, not a caller asking for an empty list.
 func BuildExtraBody(opts FeatureOptions) (map[string]any, error) {
 	extra := make(map[string]any)
-	if trimmed := strings.TrimSpace(opts.PromptTemplateID); trimmed != "" {
-		extra["nrouter_prompt_template_id"] = trimmed
+	trimmedTemplateID := strings.TrimSpace(opts.PromptTemplateID)
+	if trimmedTemplateID != "" {
+		extra["nrouter_prompt_template_id"] = trimmedTemplateID
+	}
+	if trimmedVersionID := strings.TrimSpace(opts.PromptVersionID); trimmedVersionID != "" {
+		if trimmedTemplateID == "" {
+			return nil, configErr("PromptVersionID requires PromptTemplateID; the gateway refuses nrouter_prompt_version_id without nrouter_prompt_template_id")
+		}
+		extra["nrouter_prompt_version_id"] = trimmedVersionID
 	}
 	if len(opts.PromptVariables) > 0 {
 		extra["nrouter_prompt_variables"] = opts.PromptVariables
+	}
+	if opts.WebSearch != nil {
+		extra["nrouter_web_search"] = *opts.WebSearch
 	}
 	if opts.Cache != nil && !*opts.Cache {
 		extra["nrouter_cache"] = false

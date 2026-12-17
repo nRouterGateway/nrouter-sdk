@@ -929,14 +929,17 @@ final class ContractTests: XCTestCase {
 
         XCTAssertThrowsError(try promptTemplate("  "))
 
-        let merged = sel.withVariables(["customer": "Beta", "user": "Alice"])
+        let merged = sel.withVersion("  ver_456  ").withVariables(["customer": "Beta", "user": "Alice"])
+        XCTAssertEqual(merged.versionID, "ver_456")
         XCTAssertEqual(merged.variables?["customer"] as? String, "Beta")
         XCTAssertEqual(merged.variables?["user"] as? String, "Alice")
 
         var body: [String: Any] = [:]
         merged.apply(to: &body)
         XCTAssertEqual(body[promptTemplateIDField] as? String, "tpl_123")
+        XCTAssertEqual(body[promptVersionIDField] as? String, "ver_456")
         XCTAssertNotNil(body[promptVariablesField])
+        XCTAssertEqual(promptWireFields, ["nrouter_prompt_template_id", "nrouter_prompt_version_id", "nrouter_prompt_variables"])
 
         let conflicts = systemVariableConflicts([
             "user_id": "u1",

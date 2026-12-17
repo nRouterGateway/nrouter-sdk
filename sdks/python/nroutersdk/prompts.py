@@ -10,10 +10,15 @@ from nroutersdk._errors import nRouterRequestError
 from nroutersdk._options import (
     PROMPT_TEMPLATE_ID_FIELD,
     PROMPT_VARIABLES_FIELD,
+    PROMPT_VERSION_ID_FIELD,
     build_extra_body,
 )
 
-PROMPT_WIRE_FIELDS = (PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD)
+PROMPT_WIRE_FIELDS = (
+    PROMPT_TEMPLATE_ID_FIELD,
+    PROMPT_VERSION_ID_FIELD,
+    PROMPT_VARIABLES_FIELD,
+)
 SYSTEM_VARIABLE_NAMES = ("org_name", "model", "timestamp", "user_id")
 
 
@@ -23,10 +28,13 @@ class PromptSelection:
 
     template_id: str | None = None
     variables: dict[str, str] | None = None
+    version_id: str | None = None
 
 
 def prompt_template(
-    template_id: str, variables: Mapping[str, str] | None = None
+    template_id: str,
+    variables: Mapping[str, str] | None = None,
+    version_id: str | None = None,
 ) -> PromptSelection:
     """Select a specific prompt template for one request."""
     if not isinstance(template_id, str) or not template_id.strip():
@@ -35,9 +43,17 @@ def prompt_template(
             "call prompt_variables() to use the assignment for this key, team, "
             "or organization."
         )
+    cleaned_version: str | None = None
+    if version_id is not None:
+        if not isinstance(version_id, str):
+            raise nRouterRequestError("prompt_template version_id must be a UUID string.")
+        stripped_version = version_id.strip()
+        if stripped_version:
+            cleaned_version = stripped_version
     return PromptSelection(
         template_id=template_id.strip(),
         variables=dict(variables) if variables is not None else None,
+        version_id=cleaned_version,
     )
 
 
@@ -51,6 +67,7 @@ def with_variables(selection: PromptSelection, more: Mapping[str, str]) -> Promp
     return PromptSelection(
         template_id=selection.template_id,
         variables={**(selection.variables or {}), **dict(more)},
+        version_id=selection.version_id,
     )
 
 
@@ -58,6 +75,7 @@ def prompt_extra_body(selection: PromptSelection) -> dict[str, object]:
     """Map a prompt selection to nRouter's request body fields."""
     return build_extra_body(
         prompt_template_id=selection.template_id,
+        prompt_version_id=selection.version_id,
         prompt_variables=selection.variables,
     )
 
@@ -67,6 +85,8 @@ def apply_prompt(options: dict[str, object], selection: PromptSelection) -> dict
     next_options = dict(options)
     if selection.template_id:
         next_options["prompt_template_id"] = selection.template_id
+    if selection.version_id:
+        next_options["prompt_version_id"] = selection.version_id
     if selection.variables:
         existing = next_options.get("prompt_variables")
         merged = dict(existing) if isinstance(existing, (dict, Mapping)) else {}

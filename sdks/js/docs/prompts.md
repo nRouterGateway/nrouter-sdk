@@ -98,6 +98,7 @@ request's variables into the next one — including into another tenant's call.
 |---|---|
 | `400` "managed prompts are disabled for this organization" | Your organization's managed-prompts switch is off **and** you sent a template id or variables. With the switch off and neither field sent, the call proceeds normally with no prompt injected. |
 | `400` "nrouter_prompt_template_id must be a UUID string" | The field was sent as something other than a JSON string. |
+| `400` "nrouter_prompt_version_id requires nrouter_prompt_template_id" | A version id was sent without a template id, or the version id was not a valid UUID string. |
 | `400` "nrouter_prompt_variables must be an object" | Same, for the variables field. |
 | `404` "managed prompt template not found" | The id is well-formed but names no template visible to your organization. |
 

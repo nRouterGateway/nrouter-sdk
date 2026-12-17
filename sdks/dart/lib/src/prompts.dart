@@ -1,30 +1,50 @@
 import 'errors.dart';
 
 const promptTemplateIdField = 'nrouter_prompt_template_id';
+const promptVersionIdField = 'nrouter_prompt_version_id';
 const promptVariablesField = 'nrouter_prompt_variables';
 
-const promptWireFields = [promptTemplateIdField, promptVariablesField];
+const promptWireFields = [
+  promptTemplateIdField,
+  promptVersionIdField,
+  promptVariablesField,
+];
 const systemVariableNames = ['org_name', 'model', 'timestamp', 'user_id'];
 
 class PromptSelection {
   const PromptSelection({
     this.templateId,
     this.variables = const {},
+    this.versionId,
   });
 
   final String? templateId;
+  final String? versionId;
   final Map<String, dynamic> variables;
+
+  PromptSelection withVersion(String? newVersionId) {
+    final trimmed = newVersionId?.trim();
+    return PromptSelection(
+      templateId: templateId,
+      variables: variables,
+      versionId: (trimmed != null && trimmed.isNotEmpty) ? trimmed : null,
+    );
+  }
 
   PromptSelection withVariables(Map<String, dynamic> newVars) {
     return PromptSelection(
       templateId: templateId,
       variables: {...variables, ...newVars},
+      versionId: versionId,
     );
   }
 
   void applyTo(Map<String, dynamic> extra) {
     if (templateId != null && templateId!.isNotEmpty) {
       extra[promptTemplateIdField] = templateId;
+      if (versionId != null && versionId!.trim().isNotEmpty) {
+        extra[promptVersionIdField] = versionId!.trim();
+      }
     }
     if (variables.isNotEmpty) {
       extra[promptVariablesField] = variables;
@@ -32,15 +52,22 @@ class PromptSelection {
   }
 }
 
-PromptSelection promptTemplate(String id, [Map<String, dynamic>? variables]) {
+PromptSelection promptTemplate(
+  String id, [
+  Map<String, dynamic>? variables,
+  String? versionId,
+]) {
   final trimmed = id.trim();
   if (trimmed.isEmpty) {
     throw const NRouterConfigurationError(
         'promptTemplate requires a non-empty template id');
   }
+  final trimmedVersion = versionId?.trim();
   return PromptSelection(
     templateId: trimmed,
     variables: variables ?? const {},
+    versionId:
+        (trimmedVersion != null && trimmedVersion.isNotEmpty) ? trimmedVersion : null,
   );
 }
 

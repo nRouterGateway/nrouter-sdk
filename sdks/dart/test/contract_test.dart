@@ -968,9 +968,16 @@ void main() {
 
       expect(() => promptTemplate('   '), throwsA(isA<NRouterConfigurationError>()));
 
-      final merged = sel.withVariables({'customer': 'Beta', 'user': 'Alice'});
+      final merged = sel.withVersion('  ver_456  ').withVariables({'customer': 'Beta', 'user': 'Alice'});
+      expect(merged.versionId, 'ver_456');
       expect(merged.variables['customer'], 'Beta');
       expect(merged.variables['user'], 'Alice');
+
+      final extra = <String, dynamic>{};
+      merged.applyTo(extra);
+      expect(extra[promptTemplateIdField], 'tpl_123');
+      expect(extra[promptVersionIdField], 'ver_456');
+      expect(promptWireFields, ['nrouter_prompt_template_id', 'nrouter_prompt_version_id', 'nrouter_prompt_variables']);
 
       final conflicts = systemVariableConflicts({
         'user_id': 'u1',

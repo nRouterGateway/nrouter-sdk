@@ -30,6 +30,32 @@ def test_prompt_selection_maps_to_gateway_fields():
     }
 
 
+def test_prompt_version_id_maps_and_requires_template_id():
+    selection = prompt_template("  tpl_123  ", {"name": "Ada"}, version_id="  ver_456  ")
+    assert selection.version_id == "ver_456"
+    merged = with_variables(selection, {"lang": "es"})
+    assert merged.version_id == "ver_456"
+    assert prompt_extra_body(merged) == {
+        "nrouter_prompt_template_id": "tpl_123",
+        "nrouter_prompt_version_id": "ver_456",
+        "nrouter_prompt_variables": {"name": "Ada", "lang": "es"},
+    }
+    applied = apply_prompt({}, selection)
+    assert applied["prompt_template_id"] == "tpl_123"
+    assert applied["prompt_version_id"] == "ver_456"
+
+    with pytest.raises(nRouterConfigurationError, match="prompt_template_id"):
+        build_extra_body(prompt_version_id="ver_456")
+    assert build_extra_body(prompt_version_id="   ") == {}
+
+
+def test_web_search_maps_to_gateway_field_and_refuses_non_bool():
+    assert build_extra_body(web_search=True) == {"nrouter_web_search": True}
+    assert build_extra_body(web_search=False) == {"nrouter_web_search": False}
+    with pytest.raises(nRouterConfigurationError, match="boolean"):
+        build_extra_body(web_search="yes")  # type: ignore[arg-type]
+
+
 def test_variables_only_is_a_supported_prompt_selection():
     assert prompt_extra_body(prompt_variables({"name": "Ada"})) == {
         "nrouter_prompt_variables": {"name": "Ada"}
@@ -248,7 +274,9 @@ def test_every_spec_extra_body_field_is_reachable_from_the_builder():
 
     emitted = build_extra_body(
         prompt_template_id="tpl",
+        prompt_version_id="ver",
         prompt_variables={"k": "v"},
+        web_search=True,
         fallbacks=["gpt-4o-mini"],
         guardrails=["pii-strict"],
         optimize="cost",

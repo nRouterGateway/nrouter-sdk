@@ -8,17 +8,19 @@ import (
 
 const (
 	PromptTemplateIDField = "nrouter_prompt_template_id"
+	PromptVersionIDField  = "nrouter_prompt_version_id"
 	PromptVariablesField  = "nrouter_prompt_variables"
 )
 
 var (
-	PromptWireFields    = []string{PromptTemplateIDField, PromptVariablesField}
+	PromptWireFields    = []string{PromptTemplateIDField, PromptVersionIDField, PromptVariablesField}
 	SystemVariableNames = []string{"org_name", "model", "timestamp", "user_id"}
 )
 
 // PromptSelection holds prompt template configuration.
 type PromptSelection struct {
 	TemplateID string
+	VersionID  string
 	Variables  map[string]any
 }
 
@@ -53,6 +55,19 @@ func PromptVariables(variables map[string]any) PromptSelection {
 	}
 }
 
+// WithVersion returns a new PromptSelection pinned to a specific prompt version UUID.
+func (p PromptSelection) WithVersion(versionID string) PromptSelection {
+	vars := make(map[string]any, len(p.Variables))
+	for k, v := range p.Variables {
+		vars[k] = v
+	}
+	return PromptSelection{
+		TemplateID: p.TemplateID,
+		VersionID:  strings.TrimSpace(versionID),
+		Variables:  vars,
+	}
+}
+
 // WithVariables returns a new PromptSelection with merged variables (incoming overrides).
 func (p PromptSelection) WithVariables(variables map[string]any) PromptSelection {
 	merged := make(map[string]any)
@@ -66,6 +81,7 @@ func (p PromptSelection) WithVariables(variables map[string]any) PromptSelection
 	}
 	return PromptSelection{
 		TemplateID: p.TemplateID,
+		VersionID:  p.VersionID,
 		Variables:  merged,
 	}
 }
@@ -77,6 +93,9 @@ func (p PromptSelection) ApplyTo(extra map[string]any) {
 	}
 	if p.TemplateID != "" {
 		extra[PromptTemplateIDField] = p.TemplateID
+		if trimmedVersion := strings.TrimSpace(p.VersionID); trimmedVersion != "" {
+			extra[PromptVersionIDField] = trimmedVersion
+		}
 	}
 	if len(p.Variables) > 0 {
 		extra[PromptVariablesField] = p.Variables

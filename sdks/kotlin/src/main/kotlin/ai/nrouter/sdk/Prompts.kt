@@ -1,24 +1,35 @@
 package ai.nrouter.sdk
 
 public const val PROMPT_TEMPLATE_ID_FIELD: String = "nrouter_prompt_template_id"
+public const val PROMPT_VERSION_ID_FIELD: String = "nrouter_prompt_version_id"
 public const val PROMPT_VARIABLES_FIELD: String = "nrouter_prompt_variables"
 
-public val PROMPT_WIRE_FIELDS: List<String> = listOf(PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD)
+public val PROMPT_WIRE_FIELDS: List<String> =
+    listOf(PROMPT_TEMPLATE_ID_FIELD, PROMPT_VERSION_ID_FIELD, PROMPT_VARIABLES_FIELD)
 public val SYSTEM_VARIABLE_NAMES: List<String> = listOf("org_name", "model", "timestamp", "user_id")
 
 public data class PromptSelection(
     val templateId: String? = null,
     val variables: Map<String, Any?> = emptyMap(),
+    val versionId: String? = null,
 ) {
+    public fun withVersion(newVersionId: String?): PromptSelection {
+        val cleaned = newVersionId?.trim()?.takeIf { it.isNotEmpty() }
+        return PromptSelection(templateId, variables, cleaned)
+    }
+
     public fun withVariables(newVars: Map<String, Any?>): PromptSelection {
         val merged = variables.toMutableMap()
         merged.putAll(newVars)
-        return PromptSelection(templateId, merged)
+        return PromptSelection(templateId, merged, versionId)
     }
 
     public fun applyTo(extra: MutableMap<String, Any?>) {
         if (!templateId.isNullOrBlank()) {
             extra[PROMPT_TEMPLATE_ID_FIELD] = templateId
+            if (!versionId.isNullOrBlank()) {
+                extra[PROMPT_VERSION_ID_FIELD] = versionId.trim()
+            }
         }
         if (variables.isNotEmpty()) {
             extra[PROMPT_VARIABLES_FIELD] = variables
@@ -26,12 +37,17 @@ public data class PromptSelection(
     }
 }
 
-public fun promptTemplate(id: String, variables: Map<String, Any?> = emptyMap()): PromptSelection {
+public fun promptTemplate(
+    id: String,
+    variables: Map<String, Any?> = emptyMap(),
+    versionId: String? = null,
+): PromptSelection {
     val trimmed = id.trim()
     if (trimmed.isEmpty()) {
         throw NRouterError.Configuration("promptTemplate requires a non-empty template id")
     }
-    return PromptSelection(trimmed, variables)
+    val cleanedVersion = versionId?.trim()?.takeIf { it.isNotEmpty() }
+    return PromptSelection(trimmed, variables, cleanedVersion)
 }
 
 public fun promptVariables(variables: Map<String, Any?>): PromptSelection =

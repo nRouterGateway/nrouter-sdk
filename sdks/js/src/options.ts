@@ -80,8 +80,27 @@ function overrideNames(value: readonly string[], option: string, ceiling: number
 export function buildExtraBody(opts: NRouterFeatureOptions): NRouterExtraBody {
   const extra: NRouterExtraBody = {};
 
-  if (opts.promptTemplateId) {
+  const promptTemplateId =
+    typeof opts.promptTemplateId === 'string' ? opts.promptTemplateId.trim() : '';
+  if (promptTemplateId) {
     extra.nrouter_prompt_template_id = opts.promptTemplateId;
+  }
+
+  if (opts.promptVersionId !== undefined) {
+    if (typeof opts.promptVersionId !== 'string') {
+      throw configurationError(
+        'promptVersionId must be a UUID string; it maps onto the gateway field `nrouter_prompt_version_id`.',
+      );
+    }
+    const trimmedVersionId = opts.promptVersionId.trim();
+    if (trimmedVersionId) {
+      if (!promptTemplateId) {
+        throw configurationError(
+          'promptVersionId requires promptTemplateId; the gateway refuses `nrouter_prompt_version_id` without `nrouter_prompt_template_id` (400 invalid_request).',
+        );
+      }
+      extra.nrouter_prompt_version_id = trimmedVersionId;
+    }
   }
 
   // `promptVariables` WITHOUT `promptTemplateId` is passed through, deliberately.
@@ -197,6 +216,15 @@ export function buildExtraBody(opts: NRouterFeatureOptions): NRouterExtraBody {
   // just adds a field to every body — the playground omits it for that reason
   // (`if (!cacheEnabled)`). Note the strict `=== false`: `undefined` must not
   // fall into this branch.
+  if (opts.webSearch !== undefined) {
+    if (typeof opts.webSearch !== 'boolean') {
+      throw configurationError(
+        'webSearch must be a boolean; it maps onto the gateway field `nrouter_web_search`.',
+      );
+    }
+    extra.nrouter_web_search = opts.webSearch;
+  }
+
   if (opts.cache === false) {
     extra.nrouter_cache = false;
   }

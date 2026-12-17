@@ -48,17 +48,24 @@ import type { NRouterExtraBody, NRouterFeatureOptions } from './types';
 /** The request field naming one template. Exported as data, never retyped. */
 export const PROMPT_TEMPLATE_ID_FIELD = 'nrouter_prompt_template_id';
 
+/** The request field pinning a specific prompt version UUID (requires template id). */
+export const PROMPT_VERSION_ID_FIELD = 'nrouter_prompt_version_id';
+
 /** The request field carrying that template's variables. */
 export const PROMPT_VARIABLES_FIELD = 'nrouter_prompt_variables';
 
 /**
- * Both prompt fields, in the order the gateway removes them from the body.
+ * All three prompt fields, in the order the gateway removes them from the body.
  *
- * A caller filtering or logging a request body needs the same two names this
+ * A caller filtering or logging a request body needs the same names this
  * SDK writes; retyping them is how a logger starts leaking a field it meant to
  * strip, or stripping one that was never there.
  */
-export const PROMPT_WIRE_FIELDS = [PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD] as const;
+export const PROMPT_WIRE_FIELDS = [
+  PROMPT_TEMPLATE_ID_FIELD,
+  PROMPT_VERSION_ID_FIELD,
+  PROMPT_VARIABLES_FIELD,
+] as const;
 
 /**
  * The variable names the gateway fills in itself, in the order it inserts them.
@@ -84,6 +91,8 @@ export type SystemVariableName = (typeof SYSTEM_VARIABLE_NAMES)[number];
 export interface PromptSelection {
   /** The template to run for this request (UUID). Omit to use the assignment. */
   templateId?: string;
+  /** Optional specific prompt version (UUID). Requires `templateId`. */
+  versionId?: string;
   /** Values to render with. Applied over the assignment's own variables. */
   variables?: Record<string, string>;
 }
@@ -110,6 +119,7 @@ function copyVariables(variables: Record<string, string>): Record<string, string
 export function promptTemplate(
   templateId: string,
   variables?: Record<string, string>,
+  versionId?: string,
 ): PromptSelection {
   if (typeof templateId !== 'string' || templateId.trim() === '') {
     // No interpolation of the value: the message must stay safe to log, and a
@@ -124,6 +134,9 @@ export function promptTemplate(
   }
 
   const selection: PromptSelection = { templateId: templateId.trim() };
+  if (typeof versionId === 'string' && versionId.trim() !== '') {
+    selection.versionId = versionId.trim();
+  }
   // Omitted rather than defaulted to `{}`: the mapping already drops an empty
   // map, so a default would be invisible on the wire and misleading in a log.
   if (variables) selection.variables = copyVariables(variables);
@@ -178,6 +191,7 @@ export function withVariables(
 export function promptExtraBody(selection: PromptSelection): NRouterExtraBody {
   return buildExtraBody({
     promptTemplateId: selection.templateId,
+    promptVersionId: selection.versionId,
     promptVariables: selection.variables,
   });
 }
@@ -202,6 +216,10 @@ export function applyPrompt<T extends NRouterFeatureOptions>(
 
   if (selection.templateId) {
     next.promptTemplateId = selection.templateId;
+  }
+
+  if (selection.versionId) {
+    next.promptVersionId = selection.versionId;
   }
 
   if (selection.variables) {

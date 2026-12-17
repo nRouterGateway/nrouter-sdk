@@ -1132,9 +1132,16 @@ class ContractTest {
             promptTemplate("   ")
         }
 
-        val merged = sel.withVariables(mapOf("customer" to "Beta", "user" to "Alice"))
+        val merged = sel.withVersion("  ver_456  ").withVariables(mapOf("customer" to "Beta", "user" to "Alice"))
+        assertEquals("ver_456", merged.versionId)
         assertEquals("Beta", merged.variables["customer"])
         assertEquals("Alice", merged.variables["user"])
+
+        val extra = mutableMapOf<String, Any?>()
+        merged.applyTo(extra)
+        assertEquals("tpl_123", extra[PROMPT_TEMPLATE_ID_FIELD])
+        assertEquals("ver_456", extra[PROMPT_VERSION_ID_FIELD])
+        assertEquals(listOf("nrouter_prompt_template_id", "nrouter_prompt_version_id", "nrouter_prompt_variables"), PROMPT_WIRE_FIELDS)
 
         val conflicts = systemVariableConflicts(mapOf(
             "user_id" to "u1",

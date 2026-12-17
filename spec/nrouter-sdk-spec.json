@@ -716,9 +716,17 @@
       "type": "string",
       "description": "Override org default prompt template (UUID)"
     },
+    "nrouter_prompt_version_id": {
+      "type": "string",
+      "description": "Pin a specific prompt version (UUID) for the selected prompt template. Requires nrouter_prompt_template_id; sending nrouter_prompt_version_id without nrouter_prompt_template_id or with a non-UUID value is refused with 400 invalid_request."
+    },
     "nrouter_prompt_variables": {
       "type": "object",
       "description": "Jinja2 variables for the prompt template"
+    },
+    "nrouter_web_search": {
+      "type": "boolean",
+      "description": "Enable or disable built-in web search grounding for this request on supported text wires. Refused with 400 invalid_request for non-boolean values, 403 org_web_search_disabled when disabled by organization policy, or 400 pot_route_feature_unsupported on promo/hack pots without paid fallback."
     },
     "nrouter_cache": {
       "type": "boolean",

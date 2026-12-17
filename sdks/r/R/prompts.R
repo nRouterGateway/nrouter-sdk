@@ -6,22 +6,34 @@
 NULL
 
 PROMPT_TEMPLATE_ID_FIELD <- "nrouter_prompt_template_id"
+PROMPT_VERSION_ID_FIELD <- "nrouter_prompt_version_id"
 PROMPT_VARIABLES_FIELD <- "nrouter_prompt_variables"
-PROMPT_WIRE_FIELDS <- c(PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD)
+PROMPT_WIRE_FIELDS <- c(PROMPT_TEMPLATE_ID_FIELD, PROMPT_VERSION_ID_FIELD, PROMPT_VARIABLES_FIELD)
 SYSTEM_VARIABLE_NAMES <- c("org_name", "model", "timestamp", "user_id")
 
 #' Select a prompt template
 #'
 #' @param template_id The template identifier.
 #' @param variables Optional named list of variable values.
+#' @param version_id Optional prompt version UUID (requires template_id).
 #' @return A prompt selection object.
 #' @export
-nrouter_prompt_template <- function(template_id, variables = list()) {
+nrouter_prompt_template <- function(template_id, variables = list(), version_id = NULL) {
   if (missing(template_id) || is.null(template_id) || !is.character(template_id) || nchar(trimws(template_id)) == 0) {
     stop(nrouter_configuration_condition("prompt_template requires a non-empty template id"))
   }
+  cleaned_version <- NULL
+  if (!is.null(version_id)) {
+    if (!is.character(version_id)) {
+      stop(nrouter_configuration_condition("version_id must be a UUID string"))
+    }
+    if (nchar(trimws(version_id)) > 0) {
+      cleaned_version <- trimws(version_id)
+    }
+  }
   list(
     template_id = trimws(template_id),
+    version_id = cleaned_version,
     variables = as.list(variables)
   )
 }
@@ -34,6 +46,7 @@ nrouter_prompt_template <- function(template_id, variables = list()) {
 nrouter_prompt_variables <- function(variables = list()) {
   list(
     template_id = NULL,
+    version_id = NULL,
     variables = as.list(variables)
   )
 }
@@ -52,6 +65,7 @@ nrouter_with_variables <- function(selection, variables = list()) {
   }
   list(
     template_id = selection$template_id,
+    version_id = selection$version_id,
     variables = merged
   )
 }
