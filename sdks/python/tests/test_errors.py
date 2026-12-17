@@ -1013,3 +1013,266 @@ def test_redact_keys_masks_bearer_and_jwt_idempotently():
     assert "abcDEF_123" not in str(err)
     assert "eyJhbGciOi" not in repr(err)
     assert "eyJhbGciOi" not in format_error(err)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected_retryable"),
+    [
+        (400, "<html>400 Bad Request: Bearer secret sk-nrouter-secret123456</html>", False),
+        (405, "Method Not Allowed for Bearer secret sk-nrouter-secret123456", False),
+        (408, "<html>408 Request Timeout: Bearer secret sk-nrouter-secret123456</html>", True),
+        (413, "<html>413 Payload Too Large: Bearer secret sk-nrouter-secret123456</html>", False),
+        (414, "URI Too Long: Bearer secret sk-nrouter-secret123456", False),
+        (415, "Unsupported Media Type: Bearer secret sk-nrouter-secret123456", False),
+        (422, "Unprocessable Entity: Bearer secret sk-nrouter-secret123456", False),
+        (431, "Request Header Fields Too Large: Bearer secret sk-nrouter-secret123456", False),
+    ],
+)
+def test_sync_client_non_json_waf_responses_raise_typed_request_error(
+    status, body, expected_retryable
+):
+    from nroutersdk import is_retryable, nRouter
+
+    req_id = f"req-waf-sync-{status}"
+    transport = httpx.MockTransport(
+        lambda _req: httpx.Response(
+            status,
+            headers={"content-type": "text/html", "x-nr-request-id": req_id},
+            text=body,
+        )
+    )
+    with nRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=transport),
+    ) as client:
+        with pytest.raises(nRouterRequestError) as caught:
+            client.chat.completions.create(
+                model="gpt-5.4-mini",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+
+    err = caught.value
+    assert type(err) is nRouterRequestError
+    assert err.status_code == status
+    assert err.request_id == req_id
+    assert err.meta is not None
+    assert err.meta.request_id == req_id
+    assert is_retryable(err) is expected_retryable
+    assert "secret" not in err.message
+    assert "sk-nrouter-secret123456" not in str(err)
+    assert "Bearer [REDACTED]" in err.message
+    assert "sk-nrouter-***" in err.message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "body", "expected_retryable"),
+    [
+        (400, "<html>400 Bad Request: Bearer secret sk-nrouter-secret123456</html>", False),
+        (405, "Method Not Allowed for Bearer secret sk-nrouter-secret123456", False),
+        (408, "<html>408 Request Timeout: Bearer secret sk-nrouter-secret123456</html>", True),
+        (413, "<html>413 Payload Too Large: Bearer secret sk-nrouter-secret123456</html>", False),
+        (414, "URI Too Long: Bearer secret sk-nrouter-secret123456", False),
+        (415, "Unsupported Media Type: Bearer secret sk-nrouter-secret123456", False),
+        (422, "Unprocessable Entity: Bearer secret sk-nrouter-secret123456", False),
+        (431, "Request Header Fields Too Large: Bearer secret sk-nrouter-secret123456", False),
+    ],
+)
+async def test_async_client_non_json_waf_responses_raise_typed_request_error(
+    status, body, expected_retryable
+):
+    from nroutersdk import AsyncnRouter, is_retryable
+
+    req_id = f"req-waf-async-{status}"
+    transport = httpx.MockTransport(
+        lambda _req: httpx.Response(
+            status,
+            headers={"content-type": "text/plain", "x-nr-request-id": req_id},
+            text=body,
+        )
+    )
+    client = AsyncnRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.AsyncClient(transport=transport),
+    )
+    try:
+        with pytest.raises(nRouterRequestError) as caught:
+            await client.chat.completions.create(
+                model="gpt-5.4-mini",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+    finally:
+        await client.close()
+
+    err = caught.value
+    assert type(err) is nRouterRequestError
+    assert err.status_code == status
+    assert err.request_id == req_id
+    assert err.meta is not None
+    assert err.meta.request_id == req_id
+    assert is_retryable(err) is expected_retryable
+    assert "secret" not in err.message
+    assert "sk-nrouter-secret123456" not in str(err)
+    assert "Bearer [REDACTED]" in err.message
+    assert "sk-nrouter-***" in err.message
+
+
+def test_non_json_400_with_guardrails_blocked_header_raises_guardrail_error():
+    from nroutersdk import is_retryable, nRouter
+
+    transport = httpx.MockTransport(
+        lambda _req: httpx.Response(
+            400,
+            headers={"x-nr-guardrails": "blocked", "x-nr-request-id": "req-waf-gr"},
+            text="Blocked with token Bearer secret sk-nrouter-secret123456",
+        )
+    )
+    with nRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=transport),
+    ) as client:
+        with pytest.raises(nRouterGuardrailBlockedError) as caught:
+            client.chat.completions.create(
+                model="gpt-5.4-mini",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+
+    err = caught.value
+    assert err.status_code == 400
+    assert err.request_id == "req-waf-gr"
+    assert err.guardrails == "blocked"
+    assert err.meta is not None
+    assert err.meta.guardrails == "blocked"
+    assert is_retryable(err) is False
+    assert "secret" not in err.message
+    assert "sk-nrouter-secret123456" not in err.message
+
+
+def test_non_json_waf_extracts_x_request_id_fallback_and_truncates_excerpt():
+    from nroutersdk import nRouter
+
+    long_body = ("WAF rejected: " + ("a" * 300))
+    transport = httpx.MockTransport(
+        lambda _req: httpx.Response(
+            413,
+            headers={"x-request-id": "req-fallback-413"},
+            text=long_body,
+        )
+    )
+    with nRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=transport),
+    ) as client:
+        with pytest.raises(nRouterRequestError) as caught:
+            client.chat.completions.create(
+                model="gpt-5.4-mini",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+
+    assert caught.value.status_code == 413
+    assert caught.value.request_id == "req-fallback-413"
+    assert len(caught.value.message) <= 200
+
+
+@pytest.mark.asyncio
+async def test_unmarked_html_502_stays_raw_api_status_error_in_sync_and_async():
+    from nroutersdk import AsyncnRouter, nRouter
+
+    def make_502(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(502, headers={"content-type": "text/html"}, text="<html>gateway</html>")
+
+    with nRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(make_502)),
+    ) as sync_client:
+        with pytest.raises(APIStatusError) as sync_caught:
+            sync_client.chat.completions.create(
+                model="gpt-5.4-mini",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+        assert not isinstance(sync_caught.value, nRouterError)
+
+    async_client = AsyncnRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(make_502)),
+    )
+    try:
+        with pytest.raises(APIStatusError) as async_caught:
+            await async_client.chat.completions.create(
+                model="gpt-5.4-mini",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+        assert not isinstance(async_caught.value, nRouterError)
+    finally:
+        await async_client.close()
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "expected_cls"),
+    [
+        (
+            401,
+            {"x-nr-request-id": "req-nr-401", "x-nr-auth-reason": "revoked_key"},
+            nRouterAuthenticationError,
+        ),
+        (
+            429,
+            {"x-nr-request-id": "req-nr-429", "x-nr-limit-source": "rpm", "retry-after": "15"},
+            nRouterRateLimitError,
+        ),
+        (502, {"x-nr-request-id": "req-nr-502"}, nRouterServiceError),
+        (503, {"x-nr-request-id": "req-nr-503", "retry-after": "5"}, nRouterServiceError),
+    ],
+)
+def test_non_json_401_429_5xx_with_x_nr_headers_classify_while_unmarked_stay_none(
+    status, headers, expected_cls
+):
+    from nroutersdk import AsyncnRouter, nRouter
+
+    body_text = f"<html>HTTP {status} Bearer secret sk-nrouter-secret123456</html>"
+
+    # Marked with x-nr-* -> typed nRouterError
+    with nRouter(
+        api_key="sk-nrouter-test-only-not-a-real-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(
+                lambda _req: httpx.Response(status, headers=headers, text=body_text)
+            )
+        ),
+    ) as client:
+        with pytest.raises(expected_cls) as caught:
+            client.chat.completions.create(
+                model="gpt-5.4-mini",
+                messages=[{"role": "user", "content": "hi"}],
+            )
+
+    err = caught.value
+    assert type(err) is expected_cls
+    assert err.status_code == status
+    assert err.request_id == headers["x-nr-request-id"]
+    assert err.meta is not None
+    assert err.meta.request_id == headers["x-nr-request-id"]
+    assert "secret" not in err.message
+    assert "sk-nrouter-secret123456" not in err.message
+    if expected_cls is nRouterAuthenticationError:
+        assert err.auth_reason == "revoked_key"
+    elif expected_cls is nRouterRateLimitError:
+        assert err.limit_source == "rpm"
+        assert err.retry_after == 15
+    elif expected_cls is nRouterServiceError and "retry-after" in headers:
+        assert err.retry_after == 5
+
+    # Unmarked (no x-nr-* headers) -> returns None from _maybe_raise_nrouter_error
+    req = httpx.Request("POST", "https://api.nrouter.ai/v1/chat/completions")
+    unmarked_resp = httpx.Response(status, request=req, text=body_text)
+    assert (
+        _maybe_raise_nrouter_error(APIStatusError("err", response=unmarked_resp, body=None))
+        is None
+    )
