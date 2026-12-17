@@ -23,13 +23,17 @@ from typing import Any
 
 _KEY_RE = re.compile(r"(sk-nrouter-)[A-Za-z0-9._-]{6,}")
 _GENERIC_KEY_RE = re.compile(r"(sk-)(?!nrouter-)[A-Za-z0-9._-]{6,}")
+_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]+=*", re.IGNORECASE)
+_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+")
 
 
 def redact_keys(message: str) -> str:
-    """Mask nRouter and provider API keys in error strings to prevent credential leaks."""
+    """Mask nRouter keys, provider keys, Bearer tokens, and JWTs to prevent credential leaks."""
     if not isinstance(message, str):
         return str(message)
-    out = _KEY_RE.sub(r"\g<1>***", message)
+    out = _BEARER_RE.sub("Bearer [REDACTED]", message)
+    out = _JWT_RE.sub("[REDACTED_JWT]", out)
+    out = _KEY_RE.sub(r"\g<1>***", out)
     return _GENERIC_KEY_RE.sub(r"\g<1>***", out)
 
 
@@ -40,6 +44,8 @@ class nRouterError(Exception):
     code: str = "nrouter_error"
     #: HTTP status this error is raised for.
     status_code: int | None = None
+    #: Stable auth refusal reason (`x-nr-auth-reason`), when present.
+    auth_reason: str | None = None
 
     def __init__(
         self,
@@ -51,6 +57,7 @@ class nRouterError(Exception):
         param: str | None = None,
         type: str | None = None,
         guardrails: str | None = None,
+        auth_reason: str | None = None,
         meta: Any | None = None,
     ) -> None:
         sanitized = redact_keys(message)
@@ -64,6 +71,11 @@ class nRouterError(Exception):
         self.param = param
         self.type = type
         self.guardrails = guardrails
+        self.auth_reason = (
+            auth_reason
+            if auth_reason is not None
+            else getattr(meta, "auth_reason", None)
+        )
         self.meta = meta
 
     def __str__(self) -> str:
@@ -237,9 +249,9 @@ class nRouterAuthenticationError(nRouterError):
             param=param,
             type=type,
             guardrails=guardrails,
+            auth_reason=auth_reason,
             meta=meta,
         )
-        self.auth_reason = auth_reason
 
 
 class nRouterCreditError(nRouterError):

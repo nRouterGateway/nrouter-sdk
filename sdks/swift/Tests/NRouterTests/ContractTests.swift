@@ -950,6 +950,25 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(conflicts, ["org_name", "timestamp", "user_id"])
     }
 
+    func testPromptVersionPinIsTrimmedClearedWhenBlankAndNeverSentAlone() throws {
+        XCTAssertEqual(try promptTemplate("tpl", versionID: "  ver  ").versionID, "ver")
+        XCTAssertNil(try promptTemplate("tpl", versionID: "   ").versionID)
+        XCTAssertNil(try promptTemplate("tpl").versionID)
+
+        let pinned = try promptTemplate("tpl", variables: ["a": "1"], versionID: "ver")
+        XCTAssertEqual(pinned.withVersion("next").variables?["a"] as? String, "1")
+        XCTAssertNil(pinned.withVersion("   ").versionID)
+        XCTAssertNil(pinned.withVersion(nil).versionID)
+
+        var cleared: [String: Any] = [:]
+        try promptTemplate("tpl").apply(to: &cleared)
+        XCTAssertEqual(Array(cleared.keys), ["nrouter_prompt_template_id"])
+
+        var alone: [String: Any] = [:]
+        promptVariables(["a": "1"]).withVersion("ver").apply(to: &alone)
+        XCTAssertEqual(Array(alone.keys), ["nrouter_prompt_variables"])
+    }
+
     func testRenderPrompt() throws {
         // 1. Whitespace tolerance & type formatting
         let tpl = "Hello {{name}}! Age: {{  age  }}, active: {{ active }}."

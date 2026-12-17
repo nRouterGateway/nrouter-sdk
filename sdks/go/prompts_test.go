@@ -60,6 +60,44 @@ func TestPromptHelpersAndConflicts(t *testing.T) {
 	}
 }
 
+func TestPromptVersionPinEdges(t *testing.T) {
+	wantFields := []string{
+		"nrouter_prompt_template_id", "nrouter_prompt_version_id", "nrouter_prompt_variables",
+	}
+	if !reflect.DeepEqual(PromptWireFields, wantFields) {
+		t.Fatalf("expected wire fields %v, got %v", wantFields, PromptWireFields)
+	}
+
+	sel, err := PromptTemplate("tpl", map[string]any{"a": "1"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	pinned := sel.WithVersion("ver")
+	pinned.Variables["a"] = "changed"
+	if sel.VersionID != "" || sel.Variables["a"] != "1" {
+		t.Fatalf("WithVersion must not mutate its receiver, got %+v", sel)
+	}
+
+	// A blank version clears the pin instead of sending an empty string.
+	extra := map[string]any{}
+	pinned.WithVersion("   ").ApplyTo(extra)
+	want := map[string]any{
+		PromptTemplateIDField: "tpl",
+		PromptVariablesField:  map[string]any{"a": "changed"},
+	}
+	if !reflect.DeepEqual(extra, want) {
+		t.Fatalf("expected %v, got %v", want, extra)
+	}
+
+	// The gateway refuses a version with no template, so it is never sent alone.
+	extra = map[string]any{}
+	PromptVariables(map[string]any{"a": "1"}).WithVersion("ver").ApplyTo(extra)
+	want = map[string]any{PromptVariablesField: map[string]any{"a": "1"}}
+	if !reflect.DeepEqual(extra, want) {
+		t.Fatalf("expected %v, got %v", want, extra)
+	}
+}
+
 func TestRenderPrompt(t *testing.T) {
 	// 1. Whitespace tolerance & type formatting
 	tpl := "Hello {{name}}! Age: {{  age  }}, active: {{ active }}."

@@ -478,4 +478,25 @@ class NRouterAndroidTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun `Android redactKeys masks Bearer tokens and JWTs idempotently`() {
+        val jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+        val raw = "Authorization: Bearer abcDEF_123.456~+/== alt=bearer lower_99 jwt=$jwt key=sk-nrouter-SECRET123456"
+        val redacted = NRouterAndroid.redactKeys(raw)
+        assertFalse(redacted.contains("abcDEF_123"), redacted)
+        assertFalse(redacted.contains("lower_99"), redacted)
+        assertFalse(redacted.contains("eyJhbGciOi"), redacted)
+        assertFalse(redacted.contains("SECRET123456"), redacted)
+        assertTrue(redacted.contains("Authorization: Bearer [REDACTED]"), redacted)
+        assertTrue(redacted.contains("alt=Bearer [REDACTED]"), redacted)
+        assertTrue(redacted.contains("jwt=[REDACTED_JWT]"), redacted)
+        assertTrue(redacted.contains("key=sk-nrouter-***"), redacted)
+        assertEquals(redacted, NRouterAndroid.redactKeys(redacted))
+
+        val cfg = NRouterError.Configuration(raw)
+        assertFalse(cfg.message.orEmpty().contains("abcDEF_123"))
+        assertFalse(cfg.message.orEmpty().contains("eyJhbGciOi"))
+        assertFalse(NRouterAndroid.formatDiagnosticMessage(cfg).contains("eyJhbGciOi"))
+    }
 }

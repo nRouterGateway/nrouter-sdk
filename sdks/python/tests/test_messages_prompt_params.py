@@ -22,7 +22,7 @@ from __future__ import annotations
 import pytest
 
 from nroutersdk import AsyncnRouter, nRouter
-from nroutersdk._errors import nRouterRequestError
+from nroutersdk._errors import nRouterConfigurationError, nRouterRequestError
 from nroutersdk._options import PROMPT_TEMPLATE_ID_FIELD, PROMPT_VARIABLES_FIELD
 
 
@@ -140,6 +140,62 @@ def test_named_param_wins_over_a_raw_kwarg(monkeypatch):
     )
 
     assert posted[0][1][PROMPT_TEMPLATE_ID_FIELD] == "tpl_named"
+
+
+# --- the version pin and web search reach this wire too ---------------------
+
+
+def test_sync_version_pin_and_web_search_reach_the_messages_body(monkeypatch):
+    client, posted = _sync_client(monkeypatch)
+
+    client.messages.create(
+        model="claude-sonnet-4-5",
+        messages=[{"role": "user", "content": "hi"}],
+        max_tokens=50,
+        prompt_template_id="tpl_123",
+        prompt_version_id="ver_456",
+        web_search=False,
+    )
+
+    body = posted[0][1]
+    assert body["nrouter_prompt_template_id"] == "tpl_123"
+    assert body["nrouter_prompt_version_id"] == "ver_456"
+    assert body["nrouter_web_search"] is False
+    assert "prompt_version_id" not in body
+    assert "web_search" not in body
+
+
+@pytest.mark.asyncio
+async def test_async_version_pin_and_web_search_reach_the_messages_body(monkeypatch):
+    client, posted = _async_client(monkeypatch)
+
+    await client.messages.create(
+        model="claude-sonnet-4-5",
+        messages=[{"role": "user", "content": "hi"}],
+        max_tokens=50,
+        prompt_template_id="tpl_123",
+        prompt_version_id="ver_456",
+        web_search=True,
+    )
+
+    body = posted[0][1]
+    assert body["nrouter_prompt_template_id"] == "tpl_123"
+    assert body["nrouter_prompt_version_id"] == "ver_456"
+    assert body["nrouter_web_search"] is True
+
+
+def test_a_bare_version_pin_is_refused_before_the_request(monkeypatch):
+    client, posted = _sync_client(monkeypatch)
+
+    with pytest.raises(nRouterConfigurationError, match="prompt_template_id"):
+        client.messages.create(
+            model="claude-sonnet-4-5",
+            messages=[{"role": "user", "content": "hi"}],
+            max_tokens=50,
+            prompt_version_id="ver_456",
+        )
+
+    assert posted == []
 
 
 # --- the escape hatch is vetted, exactly as the chat path's is --------------

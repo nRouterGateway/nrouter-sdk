@@ -1153,6 +1153,26 @@ class ContractTest {
     }
 
     @Test
+    fun `prompt version pin is trimmed, cleared when blank and never sent alone`() {
+        assertEquals("ver", promptTemplate("tpl", versionId = "  ver  ").versionId)
+        assertEquals(null, promptTemplate("tpl", versionId = "   ").versionId)
+        assertEquals(null, promptTemplate("tpl").versionId)
+
+        val pinned = promptTemplate("tpl", mapOf("a" to "1"), "ver")
+        assertEquals(mapOf<String, Any?>("a" to "1"), pinned.withVersion("next").variables)
+        assertEquals(null, pinned.withVersion("   ").versionId)
+        assertEquals(null, pinned.withVersion(null).versionId)
+
+        val cleared = mutableMapOf<String, Any?>()
+        promptTemplate("tpl").applyTo(cleared)
+        assertEquals(mapOf<String, Any?>("nrouter_prompt_template_id" to "tpl"), cleared)
+
+        val alone = mutableMapOf<String, Any?>()
+        promptVariables(mapOf("a" to "1")).withVersion("ver").applyTo(alone)
+        assertEquals(mapOf<String, Any?>("nrouter_prompt_variables" to mapOf("a" to "1")), alone)
+    }
+
+    @Test
     fun `renderPrompt safely interpolates variables`() {
         // 1. Whitespace tolerance & formatting
         val tpl = "Hello {{name}}! Age: {{  age  }}, active: {{ active }}."

@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use crate::errors::{parse_retry_after, ErrorBody, NRouterError};
+use crate::errors::{parse_retry_after, redact_keys, ErrorBody, NRouterError};
 use crate::meta::ResponseMeta;
 use crate::{resolve_api_key, DEFAULT_BASE_URL};
 
@@ -60,7 +60,7 @@ impl EventStream {
                 .response
                 .chunk()
                 .await
-                .map_err(|e| NRouterError::Transport(e.to_string()))?
+                .map_err(|e| NRouterError::Transport(redact_keys(&e.to_string())))?
             {
                 Some(bytes) => self.buffer.extend_from_slice(&bytes),
                 None => {
@@ -642,7 +642,7 @@ impl Client {
         let response = req
             .send()
             .await
-            .map_err(|e| NRouterError::Transport(e.to_string()))?;
+            .map_err(|e| NRouterError::Transport(redact_keys(&e.to_string())))?;
         let status = response.status().as_u16();
         let meta = ResponseMeta::from_headers(response.headers());
         let content_type = response
@@ -659,7 +659,7 @@ impl Client {
             let raw = response
                 .bytes()
                 .await
-                .map_err(|e| NRouterError::Transport(e.to_string()))?;
+                .map_err(|e| NRouterError::Transport(redact_keys(&e.to_string())))?;
             let parsed: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
             return Err(NRouterError::from_code(error_body(
                 status,
@@ -669,9 +669,9 @@ impl Client {
             )));
         }
         if !content_type.contains("text/event-stream") {
-            return Err(NRouterError::Transport(format!(
+            return Err(NRouterError::Transport(redact_keys(&format!(
                 "nRouter returned {status} with content-type '{content_type}', which is not an SSE stream"
-            )));
+            ))));
         }
         Ok(EventStream {
             meta,
@@ -712,7 +712,7 @@ impl Client {
         let response = req
             .send()
             .await
-            .map_err(|e| NRouterError::Transport(e.to_string()))?;
+            .map_err(|e| NRouterError::Transport(redact_keys(&e.to_string())))?;
         let status = response.status().as_u16();
         let meta = ResponseMeta::from_headers(response.headers());
         let retry_after = response
@@ -722,7 +722,7 @@ impl Client {
         let raw = response
             .bytes()
             .await
-            .map_err(|e| NRouterError::Transport(e.to_string()))?;
+            .map_err(|e| NRouterError::Transport(redact_keys(&e.to_string())))?;
 
         if (200..300).contains(&status) {
             return Ok(Response {
@@ -771,7 +771,7 @@ impl Client {
         let response = req
             .send()
             .await
-            .map_err(|e| NRouterError::Transport(e.to_string()))?;
+            .map_err(|e| NRouterError::Transport(redact_keys(&e.to_string())))?;
 
         let status = response.status().as_u16();
         let meta = ResponseMeta::from_headers(response.headers());
@@ -791,7 +791,7 @@ impl Client {
         let bytes = response
             .bytes()
             .await
-            .map_err(|e| NRouterError::Transport(e.to_string()))?;
+            .map_err(|e| NRouterError::Transport(redact_keys(&e.to_string())))?;
 
         if (200..300).contains(&status) {
             // A 2xx that is not JSON is a REAL RESPONSE the caller was billed
@@ -801,21 +801,21 @@ impl Client {
             // while the call reports success. Refuse loudly and point at the
             // method that can actually return it.
             if !content_type.contains("json") {
-                return Err(NRouterError::Transport(format!(
+                return Err(NRouterError::Transport(redact_keys(&format!(
                     "nRouter returned {status} with content-type '{content_type}', which is \
                      not JSON. Use `bytes()` for binary or streaming endpoints \
                      (/v1/audio/speech, /v1/videos/{{id}}/content, or stream: true); \
                      the JSON helpers would report success with an empty body."
-                )));
+                ))));
             }
             // A 2xx whose JSON does not parse is NOT an empty response — it is
             // a truncated or corrupted one, for a request that was billed.
             // Returning Null here reports success with nothing in it.
             let body: Value = serde_json::from_slice(&bytes).map_err(|e| {
-                NRouterError::Transport(format!(
+                NRouterError::Transport(redact_keys(&format!(
                     "nRouter returned {status} with unparseable JSON ({e}); the request was \
                      billed but the body did not arrive intact."
-                ))
+                )))
             })?;
             return Ok(Response { body, meta });
         }

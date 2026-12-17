@@ -181,6 +181,11 @@ def build_extra_body(
     caller asking for nothing.
     """
     extra: dict[str, Any] = {}
+    if prompt_template_id is not None and not isinstance(prompt_template_id, str):
+        raise _configuration_error(
+            "prompt_template_id must be a UUID string; it maps onto the "
+            "gateway field nrouter_prompt_template_id."
+        )
     trimmed_template_id = (
         prompt_template_id.strip() if isinstance(prompt_template_id, str) else ""
     )

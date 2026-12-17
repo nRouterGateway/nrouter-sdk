@@ -1976,6 +1976,35 @@ def self_test() -> int:
         if check(root=fake_root):
             problems.append("an unmodified copy of the tree did not pass")
 
+        # --- check_option_builders: a prompt-only helper that maps the template
+        # id must map the version pin too, in code. The field is left behind in
+        # a comment so that a gate reading comments as code goes red here.
+        for sdk, entry in sorted(NO_OPTION_BUILDER.items()):
+            for rel in entry["files"]:
+                victim = fake_root / rel
+                text = victim.read_text(encoding="utf-8")
+                comment = "#" if rel.endswith(".R") else "//"
+                planted = _mutate(
+                    text,
+                    "nrouter_prompt_version_id",
+                    "removed_version_id",
+                    problems,
+                    f"{sdk} prompt version field",
+                )
+                victim.write_text(
+                    f"{planted}\n{comment} nrouter_prompt_version_id\n",
+                    encoding="utf-8",
+                )
+                if not any(
+                    f.startswith(f"{sdk}: prompt helper")
+                    and "omits 'nrouter_prompt_version_id'" in f
+                    for f in check_option_builders(fake_root, spec)
+                ):
+                    problems.append(
+                        f"deleting the {sdk} prompt version field did not fail the check"
+                    )
+                victim.write_text(text, encoding="utf-8")
+
         # --- check_readme_parity: prove every arm of it bites -----------------
         # ROUTDOC-007/012 is only worth its docstring if each arm goes red, and
         # the retry arm has to bite in TEN languages rather than one. Go writes

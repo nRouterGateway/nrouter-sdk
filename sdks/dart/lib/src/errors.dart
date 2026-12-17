@@ -8,9 +8,11 @@ import 'meta.dart';
 /// `invalid_request` from `guardrail_blocked` (both 400) nor
 /// `rate_limit_exceeded` from `tpm_limit_exceeded` (both 429).
 sealed class NRouterError implements Exception {
-  const NRouterError(this.message, [this.body]);
+  const NRouterError(String message, [this.body]) : _rawMessage = message;
 
-  final String message;
+  final String _rawMessage;
+
+  String get message => redactKeys(_rawMessage);
 
   /// The gateway payload, or `null` when the request never reached it.
   final NRouterErrorBody? body;
@@ -254,7 +256,7 @@ final class NRouterConfigurationError extends NRouterError {
 /// The parsed gateway error payload plus the metadata worth acting on.
 class NRouterErrorBody {
   const NRouterErrorBody({
-    required this.message,
+    required String message,
     this.code,
     this.param,
     this.type,
@@ -265,9 +267,11 @@ class NRouterErrorBody {
     this.retryAfter,
     this.guardrails,
     this.meta,
-  });
+  }) : _rawMessage = message;
 
-  final String message;
+  final String _rawMessage;
+
+  String get message => redactKeys(_rawMessage);
   final String? code;
   final String? param;
   final String? type;
@@ -292,12 +296,18 @@ class NRouterErrorBody {
   final NRouterResponseMeta? meta;
 }
 
+final _bearerRegex =
+    RegExp(r'\bBearer\s+[A-Za-z0-9._~+/-]+=*', caseSensitive: false);
+final _jwtRegex =
+    RegExp(r'\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+');
 final _nrouterKeyRegex = RegExp(r'\bsk-nrouter-[A-Za-z0-9._-]{4,}');
 final _genericKeyRegex = RegExp(r'\bsk-[A-Za-z0-9._-]{6,}\b');
 
-/// Redacts nRouter and upstream provider API keys to prevent credential leaks.
+/// Redacts nRouter keys, provider API keys, Bearer tokens, and JWTs to prevent credential leaks.
 String redactKeys(String s) {
-  final masked = s.replaceAll(_nrouterKeyRegex, 'sk-nrouter-***');
+  var masked = s.replaceAll(_bearerRegex, 'Bearer [REDACTED]');
+  masked = masked.replaceAll(_jwtRegex, '[REDACTED_JWT]');
+  masked = masked.replaceAll(_nrouterKeyRegex, 'sk-nrouter-***');
   return masked.replaceAllMapped(_genericKeyRegex, (m) {
     final token = m.group(0)!;
     if (token.startsWith('sk-nrouter')) return token;

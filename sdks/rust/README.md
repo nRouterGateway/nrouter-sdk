@@ -15,7 +15,7 @@ Add `nrouter` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-nrouter = "3.1.6"
+nrouter = "3.1.7"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

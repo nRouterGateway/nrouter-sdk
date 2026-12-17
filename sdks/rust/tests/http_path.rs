@@ -865,3 +865,72 @@ async fn nrouter_auto_wire_errors_and_streaming_sse_headers() {
         "{stream_sent}"
     );
 }
+
+#[tokio::test]
+async fn transport_errors_redact_secrets_at_construction_time() {
+    let secret_jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+    let secret_ct = "text/plain; Bearer streamSecret_99 key=sk-nrouter-RUSTSECRET99";
+
+    let (base, _rx) = serve_once(200, secret_ct, "not json or sse");
+    let client = Client::new("sk-nrouter-test-only")
+        .unwrap()
+        .with_base_url(&base);
+
+    // 1. Non-JSON 200 on send() constructs Transport(redact_keys(...))
+    let err_json = client.get("/v1/models").await.unwrap_err();
+    match err_json {
+        NRouterError::Transport(ref inner) => {
+            assert!(!inner.contains("streamsecret_99"), "{inner}");
+            assert!(!inner.contains("rustsecret99"), "{inner}");
+            assert!(inner.contains("Bearer [REDACTED]"), "{inner}");
+            assert!(inner.contains("sk-nrouter-***"), "{inner}");
+        }
+        other => panic!("expected Transport, got {other:?}"),
+    }
+
+    // 2. Non-SSE 200 on stream() constructs Transport(redact_keys(...))
+    let (base2, _rx2) = serve_once(200, secret_ct, "data: [DONE]\n\n");
+    let client2 = Client::new("sk-nrouter-test-only")
+        .unwrap()
+        .with_base_url(&base2);
+    let err_stream = match client2
+        .stream("/v1/chat/completions", &json!({"model": "gpt-5.4-mini"}))
+        .await
+    {
+        Err(e) => e,
+        Ok(_) => panic!("expected Transport error on non-SSE response"),
+    };
+    match err_stream {
+        NRouterError::Transport(ref inner) => {
+            assert!(!inner.contains("streamsecret_99"), "{inner}");
+            assert!(!inner.contains("rustsecret99"), "{inner}");
+            assert!(inner.contains("Bearer [REDACTED]"), "{inner}");
+            assert!(inner.contains("sk-nrouter-***"), "{inner}");
+        }
+        other => panic!("expected Transport, got {other:?}"),
+    }
+
+    // 3. Reqwest connection error with URL-embedded JWT/key redacts inner Transport string
+    let dead_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let dead_addr = dead_listener.local_addr().unwrap();
+    drop(dead_listener);
+    let dead_base = format!("http://{dead_addr}");
+    let client3 = Client::new("sk-nrouter-test-only")
+        .unwrap()
+        .with_base_url(&dead_base);
+    let err_conn = client3
+        .get(&format!(
+            "/v1/models?jwt={secret_jwt}&key=sk-nrouter-CONNSECRET99"
+        ))
+        .await
+        .unwrap_err();
+    match err_conn {
+        NRouterError::Transport(ref inner) => {
+            assert!(!inner.contains("eyJhbGciOi"), "{inner}");
+            assert!(!inner.contains("CONNSECRET99"), "{inner}");
+            assert!(inner.contains("[REDACTED_JWT]"), "{inner}");
+            assert!(inner.contains("sk-nrouter-***"), "{inner}");
+        }
+        other => panic!("expected Transport, got {other:?}"),
+    }
+}

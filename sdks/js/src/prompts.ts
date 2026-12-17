@@ -215,6 +215,9 @@ export function applyPrompt<T extends NRouterFeatureOptions>(
   const next: T = { ...options };
 
   if (selection.templateId) {
+    if (next.promptTemplateId !== selection.templateId) {
+      delete next.promptVersionId;
+    }
     next.promptTemplateId = selection.templateId;
   }
 

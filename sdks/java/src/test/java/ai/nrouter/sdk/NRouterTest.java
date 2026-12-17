@@ -80,6 +80,47 @@ class NRouterTest {
     }
 
     @Test
+    void promptWireFieldsNameTheVersionPin() {
+        List<String> fields = List.of(
+                "nrouter_prompt_template_id", "nrouter_prompt_version_id", "nrouter_prompt_variables");
+        assertEquals(fields, NRouter.PROMPT_WIRE_FIELDS);
+        assertEquals(fields, NRouterPrompts.PROMPT_WIRE_FIELDS);
+    }
+
+    @Test
+    void blankVersionIsOmittedAndBlankTemplateDoesNotSatisfyAPin() {
+        assertEquals(
+                Map.of("nrouter_prompt_template_id", "tpl"),
+                NRouter.buildExtraBody("tpl", "   ", null, null, null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> NRouter.buildExtraBody("   ", "ver", null, null, null));
+
+        assertEquals("ver", NRouter.promptTemplate("tpl", null, " ver ").versionId());
+        assertEquals(null, NRouter.promptTemplate("tpl", null, "   ").versionId());
+        assertEquals(null, NRouter.promptTemplate("tpl", null).versionId());
+        assertEquals(null, NRouter.promptVariables(Map.of("a", "1")).versionId());
+    }
+
+    @Test
+    void promptHelperPinsClearsAndNeverSendsAVersionAlone() {
+        NRouterPrompts.PromptSelection base = NRouterPrompts.promptTemplate("tpl", Map.of("a", "1"));
+        assertEquals(null, base.getVersionId());
+
+        NRouterPrompts.PromptSelection pinned = base.withVersion("  ver  ");
+        assertEquals("ver", pinned.getVersionId());
+        assertEquals("tpl", pinned.getTemplateId());
+        assertEquals(Map.of("a", "1"), pinned.getVariables());
+        assertEquals(null, base.getVersionId());
+        assertEquals(null, pinned.withVersion("   ").getVersionId());
+        assertEquals(null, pinned.withVersion(null).getVersionId());
+
+        Map<String, Object> extra = new HashMap<>();
+        new NRouterPrompts.PromptSelection(null, "ver", Map.of("a", "1")).applyTo(extra);
+        assertEquals(Map.of("nrouter_prompt_variables", Map.of("a", "1")), extra);
+    }
+
+    @Test
     void guardrailIdsMapToNrouterGuardrailsAndCacheFalseIsMapped() {
         assertEquals(
                 List.of("gr_1", "pii-redact"),

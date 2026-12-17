@@ -49,6 +49,7 @@ from nroutersdk._errors import (
     nRouterRequestError,
     nRouterServiceError,
     parse_retry_after,
+    redact_keys,
 )
 from nroutersdk._options import HostName, build_extra_body, format_host, vet_extra
 from nroutersdk._response import nRouterResponseMeta
@@ -389,6 +390,70 @@ _RATE_LIMIT_CODES = frozenset(
     }
 )
 
+_WAF_EDGE_STATUSES = frozenset({400, 405, 408, 413, 414, 415, 422, 431})
+
+
+def _maybe_raise_non_json_error(err: APIStatusError) -> None:
+    """Classify non-JSON edge WAF and nRouter-marked error responses."""
+    headers = err.response.headers
+    status = err.status_code
+    meta = nRouterResponseMeta.from_headers(headers)
+    request_id = headers.get("x-nr-request-id") or headers.get("x-request-id")
+    guardrails = headers.get("x-nr-guardrails")
+
+    try:
+        raw_text = (err.response.text or "").strip()
+    except Exception:
+        raw_text = ""
+    excerpt = redact_keys(raw_text[:200]) if raw_text else ""
+    message = excerpt or redact_keys(str(err)) or f"HTTP {status}"
+
+    if status in _WAF_EDGE_STATUSES:
+        if status == 400 and guardrails == "blocked":
+            raise nRouterGuardrailBlockedError(
+                message,
+                request_id=request_id,
+                guardrails=guardrails,
+                meta=meta,
+            ) from err
+        raise nRouterRequestError(
+            message,
+            request_id=request_id,
+            status_code=status,
+            guardrails=guardrails,
+            meta=meta,
+        ) from err
+
+    if not any(str(k).lower().startswith("x-nr-") for k in headers):
+        return
+
+    if status == 401:
+        raise nRouterAuthenticationError(
+            message,
+            request_id=request_id,
+            auth_reason=headers.get("x-nr-auth-reason"),
+            guardrails=guardrails,
+            meta=meta,
+        ) from err
+    if status == 429:
+        raise nRouterRateLimitError(
+            message,
+            request_id=request_id,
+            limit_source=headers.get("x-nr-limit-source"),
+            retry_after=parse_retry_after(headers.get("retry-after")),
+            guardrails=guardrails,
+            meta=meta,
+        ) from err
+    if 500 <= status < 600:
+        raise nRouterServiceError(
+            message,
+            request_id=request_id,
+            retry_after=parse_retry_after(headers.get("retry-after")),
+            status_code=status,
+            guardrails=guardrails,
+            meta=meta,
+        ) from err
+
 
 def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
     """Re-raise an OpenAI ``APIStatusError`` as the matching nRouter error.
@@ -418,6 +483,7 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
     try:
         body = err.response.json()
     except (TypeError, ValueError):
+        _maybe_raise_non_json_error(err)
         return
     if not isinstance(body, dict):
         return
@@ -1303,8 +1369,7 @@ class nRouter(_OpenAI):
         )
 
         self._nrouter_base = resolved_base.rstrip("/").removesuffix("/v1")
-        self._nrouter_headers = {
-            "Authorization": f"Bearer {resolved_key}",
+        self._nrouter_extra_headers: dict[str, str] = {
             "Content-Type": "application/json",
             **default_headers,
         }
@@ -1323,6 +1388,15 @@ class nRouter(_OpenAI):
 
         # Hook into httpx to capture response headers automatically
         self._client.event_hooks["response"].append(self._capture_nrouter_headers)
+
+    @property
+    def _nrouter_headers(self) -> dict[str, str]:
+        """Build per-call headers dynamically so `client.api_key` rotation applies to native helpers."""
+        headers: dict[str, str] = {}
+        if not any(k.lower() == "authorization" for k in self._nrouter_extra_headers):
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        headers.update(self._nrouter_extra_headers)
+        return headers
 
     def __enter__(self) -> Self:
         return self
@@ -1525,8 +1599,7 @@ class AsyncnRouter(_AsyncOpenAI):
         )
 
         self._nrouter_base = resolved_base.rstrip("/").removesuffix("/v1")
-        self._nrouter_headers = {
-            "Authorization": f"Bearer {resolved_key}",
+        self._nrouter_extra_headers: dict[str, str] = {
             "Content-Type": "application/json",
             **default_headers,
         }
@@ -1542,6 +1615,15 @@ class AsyncnRouter(_AsyncOpenAI):
 
         # Hook into httpx to capture response headers automatically
         self._client.event_hooks["response"].append(self._capture_nrouter_headers)
+
+    @property
+    def _nrouter_headers(self) -> dict[str, str]:
+        """Build per-call headers dynamically so `client.api_key` rotation applies to native helpers."""
+        headers: dict[str, str] = {}
+        if not any(k.lower() == "authorization" for k in self._nrouter_extra_headers):
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        headers.update(self._nrouter_extra_headers)
+        return headers
 
     async def __aenter__(self) -> Self:
         return self

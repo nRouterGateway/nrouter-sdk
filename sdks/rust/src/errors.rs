@@ -12,7 +12,7 @@ use std::fmt;
 /// SDK does not know is preserved as [`NRouterError::Other`] rather than being
 /// forced into a neighbouring variant — guessing here would tell a caller to
 /// retry something permanent.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 #[allow(clippy::large_enum_variant)] // every payload variant is boxed below
 pub enum NRouterError {
     /// `invalid_request` (400) — invalid JSON or request shape.
@@ -51,7 +51,7 @@ pub enum NRouterError {
 }
 
 /// The parsed gateway error payload plus the metadata worth acting on.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct ErrorBody {
     pub message: String,
     pub code: Option<String>,
@@ -267,41 +267,157 @@ impl NRouterError {
     }
 }
 
-/// Redacts nRouter and upstream API keys from arbitrary strings.
+fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn is_jwt_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
+}
+
+fn is_bearer_token_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'~' | b'+' | b'/' | b'-')
+}
+
+fn is_key_tail_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.')
+}
+
+/// Match `\bBearer\s+[A-Za-z0-9._~+/-]+=*` (case-insensitive) starting at `i`.
+/// Returns the end byte offset when matched.
+fn match_bearer_at(s: &str, i: usize) -> Option<usize> {
+    let tail = s.get(i..)?;
+    if !tail
+        .get(..6)
+        .is_some_and(|w| w.eq_ignore_ascii_case("bearer"))
+    {
+        return None;
+    }
+    let mut j = i + 6;
+    let bytes = s.as_bytes();
+    while j < bytes.len() {
+        let ch = s[j..].chars().next()?;
+        if !ch.is_whitespace() {
+            break;
+        }
+        j += ch.len_utf8();
+    }
+    if j == i + 6 {
+        return None;
+    }
+    let tok_start = j;
+    while j < bytes.len() && is_bearer_token_byte(bytes[j]) {
+        j += 1;
+    }
+    if j == tok_start {
+        return None;
+    }
+    while j < bytes.len() && bytes[j] == b'=' {
+        j += 1;
+    }
+    Some(j)
+}
+
+/// Match `\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+` starting at `i`.
+/// Returns the end byte offset when matched.
+fn match_jwt_at(s: &str, i: usize) -> Option<usize> {
+    if !s[i..].starts_with("eyJ") {
+        return None;
+    }
+    let bytes = s.as_bytes();
+    let mut j = i + 3;
+    let seg1_start = j;
+    while j < bytes.len() && is_jwt_byte(bytes[j]) {
+        j += 1;
+    }
+    if j - seg1_start < 10 || j >= bytes.len() || bytes[j] != b'.' {
+        return None;
+    }
+    j += 1;
+    let seg2_start = j;
+    while j < bytes.len() && is_jwt_byte(bytes[j]) {
+        j += 1;
+    }
+    if j - seg2_start < 10 || j >= bytes.len() || bytes[j] != b'.' {
+        return None;
+    }
+    j += 1;
+    let seg3_start = j;
+    while j < bytes.len() && is_jwt_byte(bytes[j]) {
+        j += 1;
+    }
+    if j > seg3_start {
+        Some(j)
+    } else {
+        None
+    }
+}
+
+/// Redacts nRouter keys, provider API keys, Bearer tokens, and JWTs from arbitrary strings.
 pub fn redact_keys(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
-    let mut remaining = s;
+    let bytes = s.as_bytes();
+    let mut i = 0;
 
-    while let Some(pos) = remaining.find("sk-") {
-        out.push_str(&remaining[..pos]);
-        let slice = &remaining[pos..];
-        if let Some(stripped) = slice.strip_prefix("sk-nrouter-***") {
-            out.push_str("sk-nrouter-***");
-            remaining = stripped;
-        } else if let Some(rest) = slice.strip_prefix("sk-nrouter-") {
-            out.push_str("sk-nrouter-***");
-            let skip = rest
-                .find(|c: char| !c.is_alphanumeric() && c != '_' && c != '-' && c != '.')
-                .unwrap_or(rest.len());
-            remaining = &rest[skip..];
-        } else if let Some(stripped) = slice.strip_prefix("sk-***") {
-            out.push_str("sk-***");
-            remaining = stripped;
-        } else {
-            let rest = &slice["sk-".len()..];
-            let key_len = rest
-                .find(|c: char| !c.is_alphanumeric() && c != '_' && c != '-' && c != '.')
-                .unwrap_or(rest.len());
-            if key_len >= 4 {
-                out.push_str("sk-***");
-                remaining = &rest[key_len..];
-            } else {
-                out.push_str("sk-");
-                remaining = rest;
+    while i < bytes.len() {
+        let at_word_boundary = i == 0 || !is_word_byte(bytes[i - 1]);
+
+        if at_word_boundary {
+            if let Some(end) = match_bearer_at(s, i) {
+                out.push_str("Bearer [REDACTED]");
+                i = end;
+                continue;
+            }
+            if let Some(end) = match_jwt_at(s, i) {
+                out.push_str("[REDACTED_JWT]");
+                i = end;
+                continue;
             }
         }
+
+        if s[i..].starts_with("sk-") {
+            if s[i..].starts_with("sk-nrouter-***") {
+                out.push_str("sk-nrouter-***");
+                i += "sk-nrouter-***".len();
+                continue;
+            }
+            if s[i..].starts_with("sk-nrouter-") {
+                out.push_str("sk-nrouter-***");
+                let mut j = i + "sk-nrouter-".len();
+                while j < bytes.len() && is_key_tail_byte(bytes[j]) {
+                    j += 1;
+                }
+                i = j;
+                continue;
+            }
+            if s[i..].starts_with("sk-***") {
+                out.push_str("sk-***");
+                i += "sk-***".len();
+                continue;
+            }
+            let mut j = i + 3;
+            while j < bytes.len() && is_key_tail_byte(bytes[j]) {
+                j += 1;
+            }
+            if j - (i + 3) >= 4 {
+                out.push_str("sk-***");
+                i = j;
+            } else {
+                out.push_str("sk-");
+                i += 3;
+            }
+            continue;
+        }
+
+        if bytes[i] < 0x80 {
+            out.push(bytes[i] as char);
+            i += 1;
+        } else {
+            let ch = s[i..].chars().next().expect("valid utf-8 boundary");
+            out.push(ch);
+            i += ch.len_utf8();
+        }
     }
-    out.push_str(remaining);
     out
 }
 
@@ -377,6 +493,48 @@ pub fn parse_gateway_error_envelope(body: &serde_json::Value) -> ErrorEnvelope {
             .get("type")
             .and_then(serde_json::Value::as_str)
             .map(str::to_owned),
+    }
+}
+
+impl fmt::Debug for ErrorBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let msg = redact_keys(&self.message);
+        let param = self.param.as_deref().map(redact_keys);
+        let guardrails = self.guardrails.as_deref().map(redact_keys);
+        f.debug_struct("ErrorBody")
+            .field("message", &msg)
+            .field("code", &self.code)
+            .field("param", &param)
+            .field("error_type", &self.error_type)
+            .field("status", &self.status)
+            .field("request_id", &self.request_id)
+            .field("limit_source", &self.limit_source)
+            .field("auth_reason", &self.auth_reason)
+            .field("retry_after", &self.retry_after)
+            .field("guardrails", &guardrails)
+            .field("meta", &self.meta)
+            .finish()
+    }
+}
+
+impl fmt::Debug for NRouterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Request(b) => f.debug_tuple("Request").field(b).finish(),
+            Self::GuardrailBlocked(b) => f.debug_tuple("GuardrailBlocked").field(b).finish(),
+            Self::Authentication(b) => f.debug_tuple("Authentication").field(b).finish(),
+            Self::Credit(b) => f.debug_tuple("Credit").field(b).finish(),
+            Self::BudgetExceeded(b) => f.debug_tuple("BudgetExceeded").field(b).finish(),
+            Self::NotFound(b) => f.debug_tuple("NotFound").field(b).finish(),
+            Self::RateLimit(b) => f.debug_tuple("RateLimit").field(b).finish(),
+            Self::Service(b) => f.debug_tuple("Service").field(b).finish(),
+            Self::Other(b) => f.debug_tuple("Other").field(b).finish(),
+            Self::Transport(m) => f.debug_tuple("Transport").field(&redact_keys(m)).finish(),
+            Self::Configuration(m) => f
+                .debug_tuple("Configuration")
+                .field(&redact_keys(m))
+                .finish(),
+        }
     }
 }
 
