@@ -288,13 +288,24 @@ extension NRouterError: LocalizedError, CustomStringConvertible {
     }
 }
 
-/// Redacts nRouter and provider API keys from arbitrary strings.
+/// Redacts nRouter keys, provider API keys, Bearer tokens, and JWTs from arbitrary strings.
 public func redactKeys(_ string: String) -> String {
-    guard let nrouterRegex = try? NSRegularExpression(pattern: "sk-nrouter-[A-Za-z0-9._-]{4,}") else {
-        return string
+    var masked = string
+
+    if let bearerRegex = try? NSRegularExpression(pattern: "(?i)\\bBearer\\s+[A-Za-z0-9._~+/-]+=*") {
+        let range = NSRange(masked.startIndex..<masked.endIndex, in: masked)
+        masked = bearerRegex.stringByReplacingMatches(in: masked, range: range, withTemplate: "Bearer [REDACTED]")
     }
-    let range = NSRange(string.startIndex..<string.endIndex, in: string)
-    var masked = nrouterRegex.stringByReplacingMatches(in: string, range: range, withTemplate: "sk-nrouter-***")
+
+    if let jwtRegex = try? NSRegularExpression(pattern: "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]+") {
+        let range = NSRange(masked.startIndex..<masked.endIndex, in: masked)
+        masked = jwtRegex.stringByReplacingMatches(in: masked, range: range, withTemplate: "[REDACTED_JWT]")
+    }
+
+    if let nrouterRegex = try? NSRegularExpression(pattern: "sk-nrouter-[A-Za-z0-9._-]{4,}") {
+        let range = NSRange(masked.startIndex..<masked.endIndex, in: masked)
+        masked = nrouterRegex.stringByReplacingMatches(in: masked, range: range, withTemplate: "sk-nrouter-***")
+    }
 
     guard let genericRegex = try? NSRegularExpression(pattern: "\\bsk-[A-Za-z0-9._-]{6,}\\b") else {
         return masked

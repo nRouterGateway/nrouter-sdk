@@ -873,7 +873,7 @@ _SseResult _parseSseFrame(
   } on FormatException {
     if (event == 'error') {
       throw NRouterError.fromCode(NRouterErrorBody(
-        message: encoded,
+        message: redactKeys(encoded),
         status: status,
         requestId: meta.requestId,
         limitSource: meta.limitSource,
@@ -899,9 +899,9 @@ _SseResult _parseSseFrame(
             ? type
             : null;
     throw NRouterError.fromCode(NRouterErrorBody(
-      message: node['message'] is String
+      message: redactKeys(node['message'] is String
           ? node['message'] as String
-          : 'nRouter stream failed',
+          : 'nRouter stream failed'),
       code: promoted,
       param: node['param'] is String ? node['param'] as String : null,
       type: type is String ? type : null,

@@ -14,7 +14,7 @@ public sealed class NRouterError(
     /** The gateway payload, or `null` when the request never reached it. */
     public val body: NRouterErrorBody? = null,
     cause: Throwable? = null,
-) : Exception(message, cause) {
+) : Exception(redactKeys(message), cause) {
 
     /** `invalid_request` (400) — invalid JSON or request shape. */
     public class Request(body: NRouterErrorBody) : NRouterError(body.describe(), body)
@@ -269,12 +269,16 @@ public data class NRouterErrorBody(
     internal fun describe(): String = if (code != null) "${redactKeys(message)} ($code)" else redactKeys(message)
 }
 
+private val BEARER_REGEX: Regex = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*""")
+private val JWT_REGEX: Regex = Regex("""\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+""")
 private val NROUTER_KEY_REGEX: Regex = Regex("""\bsk-nrouter-[A-Za-z0-9._-]{4,}""")
 private val GENERIC_KEY_REGEX: Regex = Regex("""\bsk-[A-Za-z0-9._-]{6,}\b""")
 
-/** Redacts nRouter and upstream provider API keys to prevent credential leaks. */
+/** Redacts nRouter keys, provider API keys, Bearer tokens, and JWTs to prevent credential leaks. */
 public fun redactKeys(input: String): String {
-    val masked = input.replace(NROUTER_KEY_REGEX, "sk-nrouter-***")
+    var masked = input.replace(BEARER_REGEX, "Bearer [REDACTED]")
+    masked = masked.replace(JWT_REGEX, "[REDACTED_JWT]")
+    masked = masked.replace(NROUTER_KEY_REGEX, "sk-nrouter-***")
     return masked.replace(GENERIC_KEY_REGEX) { m ->
         if (m.value.startsWith("sk-nrouter")) m.value else "sk-***"
     }

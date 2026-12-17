@@ -1369,8 +1369,7 @@ class nRouter(_OpenAI):
         )
 
         self._nrouter_base = resolved_base.rstrip("/").removesuffix("/v1")
-        self._nrouter_headers = {
-            "Authorization": f"Bearer {resolved_key}",
+        self._nrouter_extra_headers: dict[str, str] = {
             "Content-Type": "application/json",
             **default_headers,
         }
@@ -1389,6 +1388,15 @@ class nRouter(_OpenAI):
 
         # Hook into httpx to capture response headers automatically
         self._client.event_hooks["response"].append(self._capture_nrouter_headers)
+
+    @property
+    def _nrouter_headers(self) -> dict[str, str]:
+        """Build per-call headers dynamically so `client.api_key` rotation applies to native helpers."""
+        headers: dict[str, str] = {}
+        if not any(k.lower() == "authorization" for k in self._nrouter_extra_headers):
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        headers.update(self._nrouter_extra_headers)
+        return headers
 
     def __enter__(self) -> Self:
         return self
@@ -1591,8 +1599,7 @@ class AsyncnRouter(_AsyncOpenAI):
         )
 
         self._nrouter_base = resolved_base.rstrip("/").removesuffix("/v1")
-        self._nrouter_headers = {
-            "Authorization": f"Bearer {resolved_key}",
+        self._nrouter_extra_headers: dict[str, str] = {
             "Content-Type": "application/json",
             **default_headers,
         }
@@ -1608,6 +1615,15 @@ class AsyncnRouter(_AsyncOpenAI):
 
         # Hook into httpx to capture response headers automatically
         self._client.event_hooks["response"].append(self._capture_nrouter_headers)
+
+    @property
+    def _nrouter_headers(self) -> dict[str, str]:
+        """Build per-call headers dynamically so `client.api_key` rotation applies to native helpers."""
+        headers: dict[str, str] = {}
+        if not any(k.lower() == "authorization" for k in self._nrouter_extra_headers):
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        headers.update(self._nrouter_extra_headers)
+        return headers
 
     async def __aenter__(self) -> Self:
         return self

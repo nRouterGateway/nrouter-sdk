@@ -214,6 +214,10 @@ public final class NRouterException extends RuntimeException {
         return java.time.Duration.ofMillis((long) (cappedMs * factor));
     }
 
+    private static final java.util.regex.Pattern BEARER_PATTERN =
+            java.util.regex.Pattern.compile("(?i)\\bBearer\\s+[A-Za-z0-9._~+/-]+=*");
+    private static final java.util.regex.Pattern JWT_PATTERN =
+            java.util.regex.Pattern.compile("\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]+");
     private static final java.util.regex.Pattern NROUTER_KEY_PATTERN =
             java.util.regex.Pattern.compile("\\bsk-nrouter-[A-Za-z0-9._-]{4,}");
     private static final java.util.regex.Pattern GENERIC_KEY_PATTERN =
@@ -221,7 +225,9 @@ public final class NRouterException extends RuntimeException {
 
     public static String redactKeys(String input) {
         if (input == null) return null;
-        String masked = NROUTER_KEY_PATTERN.matcher(input).replaceAll("sk-nrouter-***");
+        String masked = BEARER_PATTERN.matcher(input).replaceAll("Bearer [REDACTED]");
+        masked = JWT_PATTERN.matcher(masked).replaceAll("[REDACTED_JWT]");
+        masked = NROUTER_KEY_PATTERN.matcher(masked).replaceAll("sk-nrouter-***");
         java.util.regex.Matcher m = GENERIC_KEY_PATTERN.matcher(masked);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {

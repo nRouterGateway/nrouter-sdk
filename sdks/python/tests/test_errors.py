@@ -1276,3 +1276,135 @@ def test_non_json_401_429_5xx_with_x_nr_headers_classify_while_unmarked_stay_non
         _maybe_raise_nrouter_error(APIStatusError("err", response=unmarked_resp, body=None))
         is None
     )
+
+
+def test_base_nrouter_error_exposes_auth_reason_uniformly_on_403_409_and_meta():
+    from nroutersdk import (
+        nRouter,
+        nRouterError,
+        nRouterRequestError,
+        nRouterResponseMeta,
+    )
+
+    direct = nRouterError("refused", auth_reason="key_blocked")
+    assert direct.auth_reason == "key_blocked"
+
+    meta = nRouterResponseMeta.from_headers({"x-nr-auth-reason": "key_model_not_allowed"})
+    from_meta = nRouterError("denied", status_code=403, meta=meta)
+    assert from_meta.auth_reason == "key_model_not_allowed"
+
+    # Subclasses inherit auth_reason without AttributeError
+    req_err = nRouterRequestError("bad", meta=meta)
+    assert req_err.auth_reason == "key_model_not_allowed"
+    assert nRouterError("plain").auth_reason is None
+
+    # End-to-end 403 and 409 responses with x-nr-auth-reason
+    for status, code, reason in [
+        (403, "model_denied_by_key", "key_model_not_allowed"),
+        (409, "byok_credential_unavailable", "key_blocked"),
+        (403, None, "key_route_not_allowed"),
+    ]:
+        with nRouter(
+            api_key="sk-nrouter-test-only-not-a-real-key",
+            base_url="https://api.nrouter.ai/v1",
+            http_client=httpx.Client(
+                transport=httpx.MockTransport(
+                    lambda _req, s=status, c=code, r=reason: httpx.Response(
+                        s,
+                        headers={"x-nr-request-id": "req-ar", "x-nr-auth-reason": r},
+                        json={"error": {"message": "refused", **({"code": c} if c else {})}},
+                    )
+                )
+            ),
+        ) as client:
+            with pytest.raises(nRouterError) as caught:
+                client.chat.completions.create(
+                    model="gpt-5.4-mini",
+                    messages=[{"role": "user", "content": "hi"}],
+                )
+        assert caught.value.auth_reason == reason
+
+
+@pytest.mark.asyncio
+async def test_python_client_api_key_rotation_and_explicit_auth_override():
+    from nroutersdk import AsyncnRouter, nRouter
+
+    # 1. Sync rotation across messages, videos, nrouter_models, mcp + dict indexing
+    seen_auth: list[str | None] = []
+
+    def sync_handler(req: httpx.Request) -> httpx.Response:
+        seen_auth.append(req.headers.get("authorization"))
+        if req.url.path == "/mcp":
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {"tools": []}})
+        return httpx.Response(200, json={"ok": True, "data": []})
+
+    with nRouter(
+        api_key="sk-nrouter-key-one",
+        base_url="https://api.nrouter.ai/v1",
+        host="azure",
+        http_client=httpx.Client(transport=httpx.MockTransport(sync_handler)),
+    ) as client:
+        assert client._nrouter_headers["x-nr-host"] == "azure"
+        assert client._nrouter_headers["Authorization"] == "Bearer sk-nrouter-key-one"
+
+        client.api_key = "sk-nrouter-key-two"
+        assert client._nrouter_headers["Authorization"] == "Bearer sk-nrouter-key-two"
+
+        client.messages.create(model="claude-3-5-sonnet", messages=[{"role": "user", "content": "hi"}])
+        client.videos.create(model="sora-2", prompt="ocean")
+        client.nrouter_models.list()
+        client.mcp.list()
+
+    assert seen_auth == ["Bearer sk-nrouter-key-two"] * 4
+
+    # 2. Async rotation across messages, videos, nrouter_models, mcp
+    async_seen_auth: list[str | None] = []
+
+    async def async_handler(req: httpx.Request) -> httpx.Response:
+        async_seen_auth.append(req.headers.get("authorization"))
+        if req.url.path == "/mcp":
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {"tools": []}})
+        return httpx.Response(200, json={"ok": True, "data": []})
+
+    async_client = AsyncnRouter(
+        api_key="sk-nrouter-async-one",
+        base_url="https://api.nrouter.ai/v1",
+        host="azure",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(async_handler)),
+    )
+    try:
+        assert async_client._nrouter_headers["x-nr-host"] == "azure"
+        async_client.api_key = "sk-nrouter-async-two"
+        assert async_client._nrouter_headers["Authorization"] == "Bearer sk-nrouter-async-two"
+
+        await async_client.messages.create(
+            model="claude-3-5-sonnet", messages=[{"role": "user", "content": "hi"}]
+        )
+        await async_client.videos.create(model="sora-2", prompt="ocean")
+        await async_client.nrouter_models.list()
+        await async_client.mcp.list()
+    finally:
+        await async_client.close()
+
+    assert async_seen_auth == ["Bearer sk-nrouter-async-two"] * 4
+
+    # 3. Explicit caller-supplied Authorization in default_headers is respected even after key mutation
+    override_seen: list[str | None] = []
+    with nRouter(
+        api_key="sk-nrouter-initial",
+        base_url="https://api.nrouter.ai/v1",
+        default_headers={"Authorization": "Bearer caller-custom-token"},
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(
+                lambda req: (
+                    override_seen.append(req.headers.get("authorization")),
+                    httpx.Response(200, json={"data": []}),
+                )[1]
+            )
+        ),
+    ) as override_client:
+        override_client.api_key = "sk-nrouter-rotated"
+        assert override_client._nrouter_headers["Authorization"] == "Bearer caller-custom-token"
+        override_client.nrouter_models.list()
+
+    assert override_seen == ["Bearer caller-custom-token"]

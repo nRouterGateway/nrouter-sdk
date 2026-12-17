@@ -321,7 +321,9 @@ nrouter_compute_jittered_backoff <- function(attempt,
 nrouter_redact_keys <- function(s) {
   if (is.null(s)) return(NULL)
   if (!is.character(s)) return(s)
-  masked <- gsub("\\bsk-nrouter-[A-Za-z0-9._-]{4,}", "sk-nrouter-***", s)
+  masked <- gsub("\\bBearer\\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", s, ignore.case = TRUE, perl = TRUE)
+  masked <- gsub("\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]+", "[REDACTED_JWT]", masked, perl = TRUE)
+  masked <- gsub("\\bsk-nrouter-[A-Za-z0-9._-]{4,}", "sk-nrouter-***", masked)
   gsub("\\bsk-(?!nrouter)[A-Za-z0-9._-]{5,}\\b", "sk-***", masked, perl = TRUE)
 }
 
@@ -354,6 +356,9 @@ nrouter_format_error <- function(cond) {
   }
   if (!is.null(cond$limit_source) && nzchar(cond$limit_source)) {
     parts <- c(parts, sprintf("limit_source=%s", cond$limit_source))
+  }
+  if (!is.null(cond$auth_reason) && nzchar(cond$auth_reason)) {
+    parts <- c(parts, sprintf("auth_reason=%s", cond$auth_reason))
   }
   if (!is.null(cond$guardrails) && nzchar(cond$guardrails)) {
     parts <- c(parts, sprintf("guardrails=%s", cond$guardrails))

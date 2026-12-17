@@ -44,6 +44,8 @@ class nRouterError(Exception):
     code: str = "nrouter_error"
     #: HTTP status this error is raised for.
     status_code: int | None = None
+    #: Stable auth refusal reason (`x-nr-auth-reason`), when present.
+    auth_reason: str | None = None
 
     def __init__(
         self,
@@ -55,6 +57,7 @@ class nRouterError(Exception):
         param: str | None = None,
         type: str | None = None,
         guardrails: str | None = None,
+        auth_reason: str | None = None,
         meta: Any | None = None,
     ) -> None:
         sanitized = redact_keys(message)
@@ -68,6 +71,11 @@ class nRouterError(Exception):
         self.param = param
         self.type = type
         self.guardrails = guardrails
+        self.auth_reason = (
+            auth_reason
+            if auth_reason is not None
+            else getattr(meta, "auth_reason", None)
+        )
         self.meta = meta
 
     def __str__(self) -> str:
@@ -241,9 +249,9 @@ class nRouterAuthenticationError(nRouterError):
             param=param,
             type=type,
             guardrails=guardrails,
+            auth_reason=auth_reason,
             meta=meta,
         )
-        self.auth_reason = auth_reason
 
 
 class nRouterCreditError(nRouterError):
