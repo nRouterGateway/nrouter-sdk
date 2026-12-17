@@ -287,7 +287,10 @@ fn is_key_tail_byte(b: u8) -> bool {
 /// Returns the end byte offset when matched.
 fn match_bearer_at(s: &str, i: usize) -> Option<usize> {
     let tail = s.get(i..)?;
-    if !tail.get(..6).is_some_and(|w| w.eq_ignore_ascii_case("bearer")) {
+    if !tail
+        .get(..6)
+        .is_some_and(|w| w.eq_ignore_ascii_case("bearer"))
+    {
         return None;
     }
     let mut j = i + 6;
@@ -527,7 +530,10 @@ impl fmt::Debug for NRouterError {
             Self::Service(b) => f.debug_tuple("Service").field(b).finish(),
             Self::Other(b) => f.debug_tuple("Other").field(b).finish(),
             Self::Transport(m) => f.debug_tuple("Transport").field(&redact_keys(m)).finish(),
-            Self::Configuration(m) => f.debug_tuple("Configuration").field(&redact_keys(m)).finish(),
+            Self::Configuration(m) => f
+                .debug_tuple("Configuration")
+                .field(&redact_keys(m))
+                .finish(),
         }
     }
 }

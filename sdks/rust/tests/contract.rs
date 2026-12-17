@@ -785,9 +785,8 @@ fn redact_keys_masks_bearer_and_jwt_idempotently() {
 #[test]
 fn error_debug_never_prints_raw_secrets() {
     let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
-    let raw = format!(
-        "bad secret sk-nrouter-DBGSECRET99 sk-OPENAI_DBG Bearer bearer_dbg_tok {jwt}"
-    );
+    let raw =
+        format!("bad secret sk-nrouter-DBGSECRET99 sk-OPENAI_DBG Bearer bearer_dbg_tok {jwt}");
 
     let body = ErrorBody {
         message: raw.clone(),
@@ -808,10 +807,8 @@ fn error_debug_never_prints_raw_secrets() {
             "eyJhbGciOi",
             "PARAMSECRET",
         ] {
-            if rendered == &transport_dbg || rendered == &config_dbg {
-                if secret == "PARAMSECRET" {
-                    continue;
-                }
+            if (rendered == &transport_dbg || rendered == &config_dbg) && secret == "PARAMSECRET" {
+                continue;
             }
             assert!(
                 !rendered.contains(secret),
@@ -820,7 +817,10 @@ fn error_debug_never_prints_raw_secrets() {
         }
     }
     assert!(body_dbg.contains("sk-nrouter-***"), "{body_dbg}");
-    assert!(transport_dbg.contains("Bearer [REDACTED]"), "{transport_dbg}");
+    assert!(
+        transport_dbg.contains("Bearer [REDACTED]"),
+        "{transport_dbg}"
+    );
     assert!(config_dbg.contains("[REDACTED_JWT]"), "{config_dbg}");
     assert!(auth_dbg.contains("sk-***"), "{auth_dbg}");
 }
