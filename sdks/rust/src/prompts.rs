@@ -82,6 +82,9 @@ pub fn prompt_extra_body(selection: &PromptSelection) -> Result<Map<String, Valu
 
 pub fn apply_prompt(options: &mut FeatureOptions, selection: &PromptSelection) {
     if let Some(template_id) = &selection.template_id {
+        if options.prompt_template_id.as_deref() != Some(template_id.as_str()) {
+            options.prompt_version_id = None;
+        }
         options.prompt_template_id = Some(template_id.clone());
     }
     if let Some(version_id) = &selection.version_id {

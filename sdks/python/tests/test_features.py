@@ -56,6 +56,72 @@ def test_web_search_maps_to_gateway_field_and_refuses_non_bool():
         build_extra_body(web_search="yes")  # type: ignore[arg-type]
 
 
+def test_version_id_must_be_a_string_in_both_the_builder_and_the_helper():
+    with pytest.raises(nRouterConfigurationError, match="UUID string"):
+        build_extra_body(prompt_template_id="tpl", prompt_version_id=7)  # type: ignore[arg-type]
+    with pytest.raises(nRouterRequestError, match="UUID string"):
+        prompt_template("tpl", version_id=7)  # type: ignore[arg-type]
+
+
+def test_a_whitespace_template_id_does_not_satisfy_a_version_pin():
+    with pytest.raises(nRouterConfigurationError, match="prompt_template_id"):
+        build_extra_body(prompt_template_id="   ", prompt_version_id="ver")
+    assert build_extra_body(prompt_template_id="   ") == {}
+
+
+def test_a_blank_or_absent_version_is_never_emitted():
+    blank = prompt_template("tpl", version_id="   ")
+    assert blank.version_id is None
+    assert prompt_extra_body(blank) == {"nrouter_prompt_template_id": "tpl"}
+    assert apply_prompt({}, prompt_template("tpl")) == {"prompt_template_id": "tpl"}
+
+
+def test_web_search_none_is_omitted_and_an_integer_is_not_a_boolean():
+    assert build_extra_body(web_search=None) == {}
+    with pytest.raises(nRouterConfigurationError, match="nrouter_web_search"):
+        build_extra_body(web_search=1)  # type: ignore[arg-type]
+
+
+def test_wire_field_constants_are_exported_from_the_package_root():
+    import nroutersdk
+
+    assert nroutersdk.PROMPT_TEMPLATE_ID_FIELD == "nrouter_prompt_template_id"
+    assert nroutersdk.PROMPT_VERSION_ID_FIELD == "nrouter_prompt_version_id"
+    assert nroutersdk.PROMPT_VARIABLES_FIELD == "nrouter_prompt_variables"
+    assert nroutersdk.WEB_SEARCH_FIELD == "nrouter_web_search"
+    assert nroutersdk.PROMPT_WIRE_FIELDS == (
+        "nrouter_prompt_template_id",
+        "nrouter_prompt_version_id",
+        "nrouter_prompt_variables",
+    )
+    assert {
+        "PROMPT_TEMPLATE_ID_FIELD",
+        "PROMPT_VERSION_ID_FIELD",
+        "PROMPT_VARIABLES_FIELD",
+        "WEB_SEARCH_FIELD",
+    } <= set(nroutersdk.__all__)
+
+
+def test_a_non_string_template_id_is_refused_not_silently_dropped():
+    """Dropping the id while sending the variables renders the ASSIGNED prompt
+    instead: a different prompt, with no error. `uuid.UUID` is the value a
+    caller is most likely to pass."""
+    import uuid
+
+    with pytest.raises(nRouterConfigurationError, match="prompt_template_id"):
+        build_extra_body(
+            prompt_template_id=uuid.UUID(int=1),  # type: ignore[arg-type]
+            prompt_variables={"name": "Ada"},
+        )
+
+
+def test_applying_another_template_drops_the_previous_templates_version():
+    """A version belongs to one template, and the gateway answers 404 for a
+    version of a different one, so the old pin must not follow the new id."""
+    options = apply_prompt({}, prompt_template("tpl_a", version_id="ver_a"))
+    assert apply_prompt(options, prompt_template("tpl_b")) == {"prompt_template_id": "tpl_b"}
+
+
 def test_variables_only_is_a_supported_prompt_selection():
     assert prompt_extra_body(prompt_variables({"name": "Ada"})) == {
         "nrouter_prompt_variables": {"name": "Ada"}

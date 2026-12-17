@@ -203,6 +203,23 @@ func TestPromptVersionIDAndWebSearch(t *testing.T) {
 	}
 }
 
+func TestWebSearchFalseIsSentAndBlankTemplateDoesNotSatisfyAVersionPin(t *testing.T) {
+	wsOff := false
+	body, err := BuildExtraBody(FeatureOptions{WebSearch: &wsOff})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(body) != 1 || body["nrouter_web_search"] != false {
+		t.Errorf("expected only nrouter_web_search=false, got %v", body)
+	}
+
+	_, err = BuildExtraBody(FeatureOptions{PromptTemplateID: "   ", PromptVersionID: "ver"})
+	var sdkErr *Error
+	if !errors.As(err, &sdkErr) || sdkErr.Kind != KindConfiguration {
+		t.Errorf("expected a configuration error for a blank template id, got %v", err)
+	}
+}
+
 func TestExtraBodyFieldsCoversEveryEmittableField(t *testing.T) {
 	cacheOff := false
 	wsOn := true

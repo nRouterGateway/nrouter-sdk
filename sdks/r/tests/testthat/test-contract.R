@@ -420,6 +420,20 @@ test_that("nrouter prompt helpers and system variable conflicts", {
   expect_equal(conflicts, c("org_name", "timestamp", "user_id"))
 })
 
+test_that("prompt version pin is named, optional and must be a string", {
+  expect_equal(
+    nrouter:::PROMPT_WIRE_FIELDS,
+    c("nrouter_prompt_template_id", "nrouter_prompt_version_id", "nrouter_prompt_variables")
+  )
+  expect_null(nrouter_prompt_template("tpl")$version_id)
+  expect_null(nrouter_prompt_template("tpl", version_id = "   ")$version_id)
+  expect_null(nrouter_prompt_variables(list(a = "1"))$version_id)
+  expect_error(
+    nrouter_prompt_template("tpl", version_id = 7),
+    "version_id must be a UUID string"
+  )
+})
+
 test_that("nrouter_render_prompt safely interpolates variables", {
   # 1. Whitespace tolerance & type formatting
   tpl <- "Hello {{name}}! Age: {{  age  }}, active: {{ active }}."

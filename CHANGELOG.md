@@ -9,7 +9,12 @@ Dates are the registry upload date, which is the only date a consumer can
 observe. Versions are immutable once published; nothing here is ever rewritten
 to correct a release, only appended to.
 
-## [3.1.6] - pending registry upload
+## [3.1.7] - 2026-12-17
+
+- Coordinated release 3.1.7 across all ten SDKs.
+- Adds Bearer/JWT secret redaction parity across Python, Go, Rust, and Dart, Python `auth_reason` / key rotation / non-JSON WAF & MCP HTTP error classification, and expanded cross-SDK contract tests.
+
+## [3.1.6] - 2026-12-15
 
 - Coordinated release 3.1.6 across all ten SDKs.
 - New error code `guardrail_misconfigured` (HTTP 422, request error class in every SDK, never retried): a blocking or redacting guardrail rule that applies to the request is misconfigured, so the request is refused before any provider call rather than sent uninspected. The message names the rule by its id. A codeless 422 also classifies as a request error in every SDK.

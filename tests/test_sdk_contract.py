@@ -1329,6 +1329,44 @@ class ClientContractTests(unittest.TestCase):
         self.assertEqual(client.last_response.model, "deepseek/deepseek-chat")
         self.assertEqual(client.last_response.funding_source, "credits")
 
+    def test_nrouter_chat_sends_version_pin_and_web_search(self) -> None:
+        seen = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append((request.url.path, json.loads(request.content)))
+            return httpx.Response(
+                200,
+                json={"id": "chatcmpl_pin", "object": "chat.completion", "choices": []},
+            )
+
+        client = nRouter(
+            api_key="sk-nrouter-test",
+            base_url="https://gateway.example/v1",
+            http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        )
+        self.addCleanup(client.close)
+        messages = [{"role": "user", "content": "hi"}]
+        client.nrouter.chat(
+            messages,
+            prompt_template_id="tpl_123",
+            prompt_version_id="ver_456",
+            web_search=True,
+        )
+        path, body = seen[0]
+        self.assertEqual(path, "/v1/chat/completions")
+        self.assertEqual(
+            {key: value for key, value in body.items() if key.startswith("nrouter_")},
+            {
+                "nrouter_prompt_template_id": "tpl_123",
+                "nrouter_prompt_version_id": "ver_456",
+                "nrouter_web_search": True,
+            },
+        )
+
+        with self.assertRaises(nRouterConfigurationError):
+            client.nrouter.chat(messages, prompt_version_id="ver_456")
+        self.assertEqual(len(seen), 1, "the refusal must happen before the POST")
+
     # AUTO-55, COST-16, COST-50, ARS-41, ARS-42, ARS-43, ARS-44, AUTO-14, AUTO-70
     def test_nrouter_auto_routing_errors_raise_non_retryable_request_error(
         self,
@@ -2377,6 +2415,55 @@ class RefreshedModelIdsAreServedTests(unittest.TestCase):
         self.assertIn("gpt-5.5", ids)
         self.assertGreaterEqual(len(found), 25)
         self._assert_live(found)
+
+    def test_quickstart_notebook_uses_live_models_on_the_wire_that_serves_them(
+        self,
+    ) -> None:
+        """A Claude model on chat completions is a 404
+        `model_unavailable_on_route`, so the chat cells must not use one and the
+        Messages cell must."""
+        import ast  # noqa: PLC0415
+
+        from nroutersdk import uses_messages_wire  # noqa: PLC0415
+
+        rel = "notebooks/quickstart.ipynb"
+        notebook = json.loads((SDK_ROOT / rel).read_text(encoding="utf-8"))
+        calls: list[tuple[str, str]] = []
+        for cell in notebook["cells"]:
+            source = "".join(cell["source"])
+            if cell["cell_type"] != "code" or source.startswith("!"):
+                continue
+            for node in ast.walk(ast.parse(source)):
+                if not isinstance(node, ast.Call):
+                    continue
+                for keyword in node.keywords:
+                    if keyword.arg == "model":
+                        calls.append((ast.unparse(node.func), keyword.value.value))
+
+        self.assertEqual(
+            [func for func, _ in calls],
+            [
+                "client.chat.completions.create",
+                "client.chat.completions.create",
+                "client.messages.count_tokens",
+                "client.messages.create",
+            ],
+        )
+        for func, model in calls:
+            self.assertEqual(
+                uses_messages_wire(model),
+                func.startswith("client.messages."),
+                (func, model),
+            )
+        self._assert_live([(rel, model) for _, model in calls])
+
+    def test_quickstart_notebook_links_to_the_dashboard_host(self) -> None:
+        notebook = json.loads(
+            (SDK_ROOT / "notebooks" / "quickstart.ipynb").read_text(encoding="utf-8")
+        )
+        text = "\n".join("".join(cell["source"]) for cell in notebook["cells"])
+        self.assertIn("(get one at [app.nrouter.ai](https://app.nrouter.ai))", text)
+        self.assertNotIn("nrouter.ai/dashboard", text)
 
 
 def _workflow(name: str) -> dict:

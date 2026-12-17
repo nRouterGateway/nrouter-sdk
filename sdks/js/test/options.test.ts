@@ -339,6 +339,48 @@ test('webSearch maps to nrouter_web_search and refuses non-boolean values', () =
   );
 });
 
+test('a non-string promptVersionId is refused by name', () => {
+  for (const bad of [7, null, {}]) {
+    assert.throws(
+      () =>
+        buildExtraBody({
+          model: 'gpt-4o',
+          promptTemplateId: 'tpl-1',
+          promptVersionId: bad as unknown as string,
+        }),
+      (err: unknown) =>
+        (err as { kind?: string }).kind === 'configuration' &&
+        /promptVersionId must be a UUID string/.test((err as Error).message),
+    );
+  }
+});
+
+test('a whitespace promptTemplateId is omitted and does not satisfy a version pin', () => {
+  assert.deepEqual(buildExtraBody({ model: 'gpt-4o', promptTemplateId: '   ' }), {});
+  assert.throws(
+    () => buildExtraBody({ model: 'gpt-4o', promptTemplateId: '   ', promptVersionId: 'ver-1' }),
+    (err: unknown) =>
+      (err as { kind?: string }).kind === 'configuration' &&
+      /requires promptTemplateId/.test((err as Error).message),
+  );
+});
+
+test('a non-string promptTemplateId is refused, not silently dropped', () => {
+  // Dropping the id while sending the variables renders the ASSIGNED prompt
+  // instead: a different prompt, with no error.
+  assert.throws(
+    () =>
+      buildExtraBody({
+        model: 'gpt-4o',
+        promptTemplateId: 12345 as unknown as string,
+        promptVariables: { name: 'Ada' },
+      }),
+    (err: unknown) =>
+      (err as { kind?: string }).kind === 'configuration' &&
+      /promptTemplateId/.test((err as Error).message),
+  );
+});
+
 test('the emittable fields and the SPEC agree in BOTH directions', () => {
   // The pin that would have caught this defect. `extra_body_fields` in
   // spec/nrouter-sdk-spec.json is the Rule #14 source of truth, and it carried

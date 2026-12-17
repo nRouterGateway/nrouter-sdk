@@ -72,6 +72,28 @@ test('promptTemplate with versionId maps to nrouter_prompt_version_id and surviv
   assert.equal(applied.promptVersionId, VERSION);
 });
 
+test('a blank or absent versionId leaves no key on the selection, the options or the body', () => {
+  assert.deepEqual(promptTemplate(TEMPLATE, undefined, '   '), { templateId: TEMPLATE });
+  const applied = applyPrompt({ model: 'gpt-4o' }, promptTemplate(TEMPLATE));
+  assert.equal('promptVersionId' in applied, false);
+  assert.deepEqual(promptExtraBody(promptTemplate(TEMPLATE)), {
+    nrouter_prompt_template_id: TEMPLATE,
+  });
+});
+
+test('a versionId with no templateId is refused, never sent alone', () => {
+  assert.throws(() => promptExtraBody({ versionId: VERSION }), nRouterConfigurationError);
+});
+
+test('applying another template drops the previous template version pin', () => {
+  // A version belongs to one template, and the gateway answers 404 for a
+  // version of a different one, so the old pin must not follow the new id.
+  const OTHER = '33333333-3333-3333-3333-333333333333';
+  const pinned = applyPrompt({ model: 'gpt-4o' }, promptTemplate(TEMPLATE, undefined, VERSION));
+  const applied = applyPrompt(pinned, promptTemplate(OTHER));
+  assert.deepEqual(buildExtraBody(applied), { nrouter_prompt_template_id: OTHER });
+});
+
 test('this module INVENTS no wire field — every name it emits is one options.ts already emits', () => {
   // The extra_body set is CLOSED (spec extra_body_fields). A field invented
   // here would not be an error a caller ever sees: the gateway forwards what

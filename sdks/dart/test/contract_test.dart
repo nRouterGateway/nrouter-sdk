@@ -988,6 +988,27 @@ void main() {
       expect(conflicts, ['org_name', 'timestamp', 'user_id']);
     });
 
+    test('prompt version pin is trimmed, cleared when blank and never sent alone', () {
+      expect(promptTemplate('tpl', null, '  ver  ').versionId, 'ver');
+      expect(promptTemplate('tpl', null, '   ').versionId, isNull);
+      expect(promptTemplate('tpl').versionId, isNull);
+
+      final pinned = promptTemplate('tpl', {'a': '1'}, 'ver');
+      expect(pinned.withVersion('next').variables, {'a': '1'});
+      expect(pinned.withVersion('   ').versionId, isNull);
+      expect(pinned.withVersion(null).versionId, isNull);
+
+      final cleared = <String, dynamic>{};
+      promptTemplate('tpl').applyTo(cleared);
+      expect(cleared, {'nrouter_prompt_template_id': 'tpl'});
+
+      final alone = <String, dynamic>{};
+      promptVariables({'a': '1'}).withVersion('ver').applyTo(alone);
+      expect(alone, {
+        'nrouter_prompt_variables': {'a': '1'},
+      });
+    });
+
     test('renderPrompt safely interpolates variables', () {
       // 1. Whitespace tolerance & type formatting
       final tpl = 'Hello {{name}}! Age: {{  age  }}, active: {{ active }}.';

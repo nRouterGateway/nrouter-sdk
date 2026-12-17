@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.7
+
+- Tracks the coordinated 3.1.7 nRouter SDK release.
+- Adds Bearer/JWT secret redaction parity, Dart/Rust construction redaction, Python `auth_reason`/key rotation/MCP/WAF error classification, and cross-SDK contract test coverage.
+
 ## 3.1.6
 
 - Tracks the coordinated 3.1.6 nRouter SDK release.

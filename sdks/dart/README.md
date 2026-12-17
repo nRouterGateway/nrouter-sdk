@@ -17,7 +17,7 @@ Or specify directly in `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  nrouter: ^3.1.6
+  nrouter: ^3.1.7
 ```
 
 For development from a local repository checkout:

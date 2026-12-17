@@ -84,6 +84,8 @@ def apply_prompt(options: dict[str, object], selection: PromptSelection) -> dict
     """Return a new options dict with the prompt selection applied."""
     next_options = dict(options)
     if selection.template_id:
+        if next_options.get("prompt_template_id") != selection.template_id:
+            next_options.pop("prompt_version_id", None)
         next_options["prompt_template_id"] = selection.template_id
     if selection.version_id:
         next_options["prompt_version_id"] = selection.version_id

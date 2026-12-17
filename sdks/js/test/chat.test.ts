@@ -731,6 +731,49 @@ test('nrouter/auto /v1/responses and /v1/messages forward nrouter_optimize and n
   assert.equal(seen[1].body.nrouter_cost_band, 'low');
 });
 
+test('promptVersionId and webSearch reach the chat, responses and messages bodies', async () => {
+  const seen: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const client = new nRouter({
+    apiKey: 'sk-nrouter-test',
+    fetch: async (url: unknown, init: any) => {
+      const path = new URL(String(url)).pathname;
+      seen.push({ path, body: JSON.parse(new TextDecoder().decode(init.body)) });
+      const body = path.endsWith('/chat/completions')
+        ? { id: 'c', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }
+        : { id: 'r', output: [], content: [{ type: 'text', text: 'ok' }] };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  const opts = { promptTemplateId: 'tpl-1', promptVersionId: 'ver-1', webSearch: false };
+  await client.nr.chat({ model: 'gpt-5.4-mini', prompt: 'hi', ...opts });
+  await client.nr.responses({ model: 'gpt-5.4-mini', input: 'hi' }, opts);
+  await client.nr.messages(
+    { model: 'claude-haiku-4-5', messages: [{ role: 'user', content: 'hi' }], max_tokens: 8 },
+    opts,
+  );
+
+  assert.deepEqual(
+    seen.map((call) => call.path),
+    ['/v1/chat/completions', '/v1/responses', '/v1/messages'],
+  );
+  for (const { path, body } of seen) {
+    assert.equal(body.nrouter_prompt_template_id, 'tpl-1', path);
+    assert.equal(body.nrouter_prompt_version_id, 'ver-1', path);
+    assert.equal(body.nrouter_web_search, false, path);
+    assert.equal('promptVersionId' in body || 'webSearch' in body, false, path);
+  }
+
+  await assert.rejects(
+    () => client.nr.chat({ model: 'gpt-5.4-mini', prompt: 'hi', promptVersionId: 'ver-1' }),
+    (err: unknown) => (err as { kind?: string }).kind === 'configuration',
+  );
+  assert.equal(seen.length, 3, 'the refusal must happen before egress');
+});
+
 test('nrouter/auto 409 byok_credential_unavailable on /v1/responses and /v1/messages maps to non-retryable nRouterError', async () => {
   const client = new nRouter({
     apiKey: 'sk-nrouter-test',

@@ -80,6 +80,11 @@ function overrideNames(value: readonly string[], option: string, ceiling: number
 export function buildExtraBody(opts: NRouterFeatureOptions): NRouterExtraBody {
   const extra: NRouterExtraBody = {};
 
+  if (opts.promptTemplateId !== undefined && typeof opts.promptTemplateId !== 'string') {
+    throw configurationError(
+      'promptTemplateId must be a UUID string; it maps onto the gateway field `nrouter_prompt_template_id`.',
+    );
+  }
   const promptTemplateId =
     typeof opts.promptTemplateId === 'string' ? opts.promptTemplateId.trim() : '';
   if (promptTemplateId) {

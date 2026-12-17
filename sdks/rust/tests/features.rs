@@ -3,7 +3,7 @@ use nrouter::options::{
     build_extra_body, vet_extra, FeatureOptions, COST_BAND_VALUES, HOST_VALUES, OPTIMIZE_VALUES,
 };
 use nrouter::prompts::{
-    prompt_extra_body, prompt_template, prompt_variables, system_variable_conflicts,
+    apply_prompt, prompt_extra_body, prompt_template, prompt_variables, system_variable_conflicts,
     with_variables, with_version, PROMPT_WIRE_FIELDS,
 };
 use nrouter::sampling::build_sampling_params;
@@ -61,6 +61,70 @@ fn prompt_version_id_and_web_search_map_and_validate() {
     })
     .unwrap();
     assert_eq!(ws["nrouter_web_search"], json!(true));
+}
+
+#[test]
+fn web_search_false_is_sent_and_none_is_omitted() {
+    let off = build_extra_body(&FeatureOptions {
+        web_search: Some(false),
+        ..FeatureOptions::default()
+    })
+    .unwrap();
+    assert_eq!(Value::Object(off), json!({"nrouter_web_search": false}));
+    assert!(build_extra_body(&FeatureOptions::default())
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn blank_template_and_version_ids_are_never_emitted() {
+    let blank = build_extra_body(&FeatureOptions {
+        prompt_template_id: Some("   ".into()),
+        prompt_version_id: Some("   ".into()),
+        ..FeatureOptions::default()
+    })
+    .unwrap();
+    assert!(blank.is_empty());
+
+    let err = build_extra_body(&FeatureOptions {
+        prompt_template_id: Some("   ".into()),
+        prompt_version_id: Some("ver".into()),
+        ..FeatureOptions::default()
+    })
+    .unwrap_err();
+    assert!(matches!(err, NRouterError::Configuration(_)));
+
+    let pinned = with_version(&prompt_template("tpl", None).unwrap(), "ver");
+    assert_eq!(with_version(&pinned, "   ").version_id, None);
+    assert_eq!(prompt_variables(vars(&[("name", "Ada")])).version_id, None);
+}
+
+#[test]
+fn apply_prompt_carries_the_version_pin() {
+    let mut options = FeatureOptions::default();
+    let pinned = with_version(&prompt_template("tpl", None).unwrap(), "ver");
+    apply_prompt(&mut options, &pinned);
+    assert_eq!(
+        Value::Object(build_extra_body(&options).unwrap()),
+        json!({
+            "nrouter_prompt_template_id": "tpl",
+            "nrouter_prompt_version_id": "ver"
+        })
+    );
+}
+
+/// A version belongs to one template, and the gateway answers 404 for a version
+/// of a different one, so the old pin must not follow the new template id.
+#[test]
+fn applying_another_template_drops_the_previous_version_pin() {
+    let mut options = FeatureOptions::default();
+    let pinned = with_version(&prompt_template("tpl_a", None).unwrap(), "ver_a");
+    apply_prompt(&mut options, &pinned);
+    apply_prompt(&mut options, &prompt_template("tpl_b", None).unwrap());
+    assert_eq!(
+        Value::Object(build_extra_body(&options).unwrap()),
+        json!({"nrouter_prompt_template_id": "tpl_b"})
+    );
 }
 
 #[test]
