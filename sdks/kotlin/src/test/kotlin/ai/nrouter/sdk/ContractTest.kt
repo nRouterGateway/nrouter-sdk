@@ -177,6 +177,9 @@ class ContractTest {
             "model_denied_by_org" to NRouterError.Other::class,
             "model_denied_by_team" to NRouterError.Other::class,
             "model_denied_by_key" to NRouterError.Other::class,
+            // Key default host in only mode: 403, same class as the deny codes.
+            "model_not_on_key_host" to NRouterError.Other::class,
+            "host_not_allowed_for_key" to NRouterError.Other::class,
             "byok_plan_required" to NRouterError.Credit::class,
             "card_required" to NRouterError.Credit::class,
             "budget_exceeded" to NRouterError.BudgetExceeded::class,
@@ -503,6 +506,40 @@ class ContractTest {
         assertEquals("req_stream_misconfigured", error.body?.requestId)
         assertEquals("guardrail_misconfigured", error.body?.code)
         assertFalse(error.isRetryable)
+    }
+
+    // covers: spec errors.model_not_on_key_host / host_not_allowed_for_key —
+    // a 403 from a key whose default host is in only mode keeps its code.
+    @Test
+    fun `key default host refusals are 403 Other errors that keep the code`() {
+        listOf("model_not_on_key_host", "host_not_allowed_for_key").forEach { code ->
+            val error = NRouterError.fromCode(NRouterErrorBody("refused", code = code, status = 403))
+            assertEquals(NRouterError.Other::class, error::class, code)
+            assertEquals(code, error.body?.code)
+            assertEquals(403, error.body?.status)
+            assertFalse(error.isRetryable)
+        }
+    }
+
+    // A type-only stream error frame naming a key default host refusal keeps the code.
+    @Test
+    fun `stream type-only key host refusal frame keeps the code`() = runBlocking {
+        listOf("model_not_on_key_host", "host_not_allowed_for_key").forEach { code ->
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("content-type", "text/event-stream")
+                    .setBody(
+                        "event: error\n" +
+                            "data: {\"error\":{\"type\":\"$code\",\"message\":\"refused\"}}\n\n",
+                    ),
+            )
+            val error = assertFailsWith<NRouterError.Other> {
+                clientFor(server).chatCompletionsStream(JSONObject()).toList()
+            }
+            assertEquals(code, error.body?.code)
+            assertFalse(error.isRetryable)
+        }
     }
 
     @Test

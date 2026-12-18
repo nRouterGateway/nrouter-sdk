@@ -1431,9 +1431,6 @@ def check_option_builders(root: Path = ROOT, spec: dict | None = None) -> list[s
 # ---------------------------------------------------------------------------
 _SDKS_PENDING_REFUSAL_CODES: set[str] = set()
 _SDKS_PENDING_BYOK: frozenset[str] = frozenset()
-_SDKS_PENDING_KEY_HOST: frozenset[str] = frozenset(
-    {"java", "kotlin", "swift", "rust", "dart", "r", "go"}
-)
 
 CODES_PENDING_SDK_MAPPING: dict[str, set[str]] = {
     **{
@@ -1453,14 +1450,6 @@ CODES_PENDING_SDK_MAPPING: dict[str, set[str]] = {
             "byok_credential_rejected",
             "byok_credential_unavailable",
         )
-    },
-    # Key default host (only mode) refusals, both 403. Python and JS name them;
-    # the other native SDKs already surface them as their generic/other error
-    # carrying the code (the same class the 403 model deny codes use), and each
-    # entry expires through the stale check once that SDK names the code.
-    **{
-        code: set(_SDKS_PENDING_KEY_HOST)
-        for code in ("model_not_on_key_host", "host_not_allowed_for_key")
     },
 }
 

@@ -108,6 +108,9 @@ fn each_gateway_code_maps_to_its_variant() {
         ("model_denied_by_org", "Other"),
         ("model_denied_by_team", "Other"),
         ("model_denied_by_key", "Other"),
+        // Key default host in `only` mode (403, $0).
+        ("model_not_on_key_host", "Other"),
+        ("host_not_allowed_for_key", "Other"),
         // Promotional and hackathon pot refusals.
         ("insufficient_promo_credit", "Credit"),
         ("insufficient_hack_credit", "Credit"),
@@ -182,6 +185,8 @@ fn only_transient_failures_are_retryable() {
         "model_denied_by_org",
         "model_denied_by_team",
         "model_denied_by_key",
+        "model_not_on_key_host",
+        "host_not_allowed_for_key",
     ] {
         assert!(
             !NRouterError::from_code(body(permanent)).is_retryable(),

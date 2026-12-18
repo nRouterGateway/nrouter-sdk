@@ -106,9 +106,12 @@ sealed class NRouterError implements Exception {
       case 'model_denied_by_org':
       case 'model_denied_by_team':
       case 'model_denied_by_key':
+      case 'model_not_on_key_host':
+      case 'host_not_allowed_for_key':
       case 'byok_credential_unavailable':
-        // 403 model deny lists and 409 BYOK credential unavailable: no
-        // dedicated type, so NRouterOtherError carries the code and status.
+        // 403 model deny lists, 403 key default host (only mode) refusals and
+        // 409 BYOK credential unavailable: no dedicated type, so
+        // NRouterOtherError carries the code and status.
         return NRouterOtherError(body);
       case null:
         switch (body.status) {

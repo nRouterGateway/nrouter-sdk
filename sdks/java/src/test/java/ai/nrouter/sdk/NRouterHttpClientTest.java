@@ -29,6 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import org.junit.jupiter.api.Test;
@@ -426,6 +427,36 @@ class NRouterHttpClientTest {
     }
 
     @Test
+    void keyOnlyHostStreamFrameWithCodeOnlyInTypeKeepsTheCode() throws Exception {
+        for (String code : new String[] {"model_not_on_key_host", "host_not_allowed_for_key"}) {
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/v1/messages", exchange -> {
+                byte[] body = ("event: error\n"
+                        + "data: {\"error\":{\"type\":\"" + code + "\",\"message\":\"refused\"}}\n\n")
+                        .getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("content-type", "text/event-stream");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            server.start();
+            try {
+                String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+                try (NRouterStreamResponse stream = NRouter.httpClient("sk-nrouter-test", base)
+                        .messagesStream(Map.of("model", "claude"))) {
+                    NRouterException error = assertThrows(NRouterException.class, () ->
+                            stream.lines().forEach(ignored -> { }));
+                    assertEquals(code, error.code(), code);
+                    assertEquals(NRouterException.Kind.OTHER, error.kind(), code);
+                    assertFalse(error.isRetryable(), code);
+                }
+            } finally {
+                server.stop(0);
+            }
+        }
+    }
+
+    @Test
     void pathParametersRejectDotTraversalBeforeNetworkIO() {
         NRouterHttpClient client = NRouter.httpClient("sk-nrouter-test", "http://127.0.0.1:1/v1");
         assertThrows(IllegalArgumentException.class, () -> client.model("provider/../secret"));
@@ -579,7 +610,7 @@ class NRouterHttpClientTest {
             NRouterHttpClient client = NRouter.httpClient(
                     "sk-nrouter-test", base, NRouterHttpClient.defaultHttpClient(), Duration.ofMillis(200));
             try (NRouterStreamResponse stream = client.messagesStream(Map.of("model", "claude"))) {
-                List<String> lines = stream.lines().toList();
+                List<String> lines = stream.lines().collect(Collectors.toList());
                 assertEquals("req_slow_stream", stream.meta().requestId());
                 assertTrue(lines.contains("data: {\"delta\":\"two\"}"),
                         "the stream was cut before its second frame: " + lines);
@@ -743,7 +774,7 @@ class NRouterHttpClientTest {
                     Duration.ofMinutes(23),
                     Duration.ofMillis(250));
             try (NRouterStreamResponse response = client.responsesStream(Map.of())) {
-                assertTrue(response.lines().toList().contains("data: [DONE]"));
+                assertTrue(response.lines().collect(Collectors.toList()).contains("data: [DONE]"));
             }
         } finally {
             server.stop(0);
@@ -961,6 +992,19 @@ class NRouterHttpClientTest {
             assertEquals(NRouterException.Kind.OTHER, ex.kind());
             assertEquals(code, ex.code());
             assertEquals(403, ex.status());
+        }
+    }
+
+    @Test
+    void keyOnlyHostRefusalsKeepCodeAndStatusAsOtherKind() {
+        // 403, $0 charged: the key's default host is in "only" mode and either the
+        // model is not served there or the request pinned a different host.
+        for (String code : new String[] {"model_not_on_key_host", "host_not_allowed_for_key"}) {
+            NRouterException ex = NRouterException.gateway("host refused", code, null, null, 403, null, null);
+            assertEquals(NRouterException.Kind.OTHER, ex.kind(), code);
+            assertEquals(code, ex.code());
+            assertEquals(403, ex.status());
+            assertFalse(ex.isRetryable(), code);
         }
     }
 

@@ -115,6 +115,8 @@ void main() {
       expect(build('model_denied_by_org'), isA<NRouterOtherError>());
       expect(build('model_denied_by_team'), isA<NRouterOtherError>());
       expect(build('model_denied_by_key'), isA<NRouterOtherError>());
+      expect(build('model_not_on_key_host'), isA<NRouterOtherError>());
+      expect(build('host_not_allowed_for_key'), isA<NRouterOtherError>());
       expect(build('byok_plan_required'), isA<NRouterCreditError>());
       expect(build('byok_fair_use_exceeded'), isA<NRouterRateLimitError>());
       expect(build('byok_credential_rejected'), isA<NRouterAuthenticationError>());
@@ -674,6 +676,35 @@ void main() {
       expect(error.body?.requestId, 'req_stream_misconfigured');
       expect(error.isRetryable, isFalse);
     });
+
+    // covers: spec errors.model_not_on_key_host, errors.host_not_allowed_for_key
+    // — a type-only in-band stream frame keeps the code and is not retryable.
+    for (final code in ['model_not_on_key_host', 'host_not_allowed_for_key']) {
+      test('stream keeps the code of a type-only $code frame', () async {
+        final mock = MockClient.streaming((request, bodyStream) async {
+          await bodyStream.drain<void>();
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(
+              'event: error\ndata: {"error":{"type":"$code","message":"refused by the key default host"}}\n\n',
+            )),
+            200,
+            headers: {'content-type': 'text/event-stream'},
+          );
+        });
+        final client = NRouter(apiKey: 'sk-nrouter-test', httpClient: mock);
+
+        Object? caught;
+        try {
+          await client.chatCompletionsStream({'model': 'm'}).drain<void>();
+        } catch (error) {
+          caught = error;
+        }
+        expect(caught, isA<NRouterOtherError>());
+        final error = caught as NRouterOtherError;
+        expect(error.body?.code, code);
+        expect(error.isRetryable, isFalse);
+      });
+    }
 
     test('stream rejects EOF without a protocol terminator', () async {
       final mock = MockClient.streaming((request, bodyStream) async {

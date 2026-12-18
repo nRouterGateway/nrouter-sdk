@@ -142,9 +142,11 @@ public sealed class NRouterError(
             "byok_fair_use_exceeded",
             -> RateLimit(body)
             "credit_check_failed", "service_unavailable", "rate_limit_unavailable" -> Service(body)
-            // 403 model deny lists and 409 BYOK credential unavailable: no
-            // dedicated class, so Other carries the code and the status.
+            // 403 model deny lists, 403 key default host (only mode) refusals
+            // and 409 BYOK credential unavailable: no dedicated class, so
+            // Other carries the code and the status.
             "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
+            "model_not_on_key_host", "host_not_allowed_for_key",
             "byok_credential_unavailable",
             -> Other(body)
             null -> when (body.status) {

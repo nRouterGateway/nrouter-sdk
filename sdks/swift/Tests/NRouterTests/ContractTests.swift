@@ -96,6 +96,9 @@ final class ContractTests: XCTestCase {
             ("model_denied_by_org", "other"),
             ("model_denied_by_team", "other"),
             ("model_denied_by_key", "other"),
+            // 403 key default host in "only" mode, $0 charged.
+            ("model_not_on_key_host", "other"),
+            ("host_not_allowed_for_key", "other"),
             ("byok_plan_required", "credit"),
             ("card_required", "credit"),
             ("byok_fair_use_exceeded", "rateLimit"),

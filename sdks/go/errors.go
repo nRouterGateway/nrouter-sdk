@@ -321,8 +321,10 @@ func classify(code, message string, status int) Kind {
 	case "credit_check_failed", "service_unavailable", "rate_limit_unavailable":
 		return KindService
 	case "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
+		"model_not_on_key_host", "host_not_allowed_for_key",
 		"byok_credential_unavailable":
-		// 403 model deny lists and 409 BYOK credential unavailable. No dedicated
+		// 403 model deny lists, 403 key default-host refusals (the key's host is
+		// in "only" mode; $0 charged) and 409 BYOK credential unavailable. No dedicated
 		// kind exists: the base kind keeps the code and the status on the Error.
 		return KindOther
 	case "":
