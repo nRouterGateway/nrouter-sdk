@@ -501,7 +501,7 @@ class ModelCurlHealthCheck:
         wire asserts against a key that is never there.
         """
         endpoint = f"{self.base_url}{self.route}"
-        payload = json.dumps(build_body(self.route, self.model, "ping", max_tokens=2))
+        payload = json.dumps(build_body(self.route, self.model, "ping", max_tokens=16))
         args = self._auth_headers() + [
             "-H", "Content-Type: application/json",
             "-d", payload,
@@ -681,6 +681,8 @@ def _run_self_test_body() -> int:
     """The self-test proper; `run_self_test` owns the environment isolation."""
 
     # Mock curl responses
+    chat_probe_bodies: List[Dict[str, Any]] = []
+
     def mock_curl(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
         endpoint = args[-1]
         if endpoint.endswith("/models"):
@@ -716,6 +718,9 @@ def _run_self_test_body() -> int:
                 "nrouter_endpoints": ["/v1/chat/completions"],
             }), 6.0
         elif endpoint.endswith("/chat/completions"):
+            for idx, arg in enumerate(args):
+                if arg == "-d" and idx + 1 < len(args):
+                    chat_probe_bodies.append(json.loads(args[idx + 1]))
             mock_body = json.dumps({
                 "id": "chatcmpl-mock123",
                 "object": "chat.completion",
@@ -740,6 +745,9 @@ def _run_self_test_body() -> int:
     result = checker.run_all()
 
     assert result["passed"] is True, "Self-test failed: expected suite to pass"
+    assert chat_probe_bodies and chat_probe_bodies[0].get("max_tokens", 0) >= 16, (
+        f"Expected probe max_tokens >= 16 (OpenAI minimum), got {chat_probe_bodies!r}"
+    )
     assert result["summary"]["total_models"] == 11, f"Expected 11 entries, got {result['summary']['total_models']}"
     assert result["summary"]["total_providers"] >= 7, f"Expected >= 7 providers, got {result['summary']['total_providers']}"
 
