@@ -13,13 +13,16 @@ Skills: `nrouter-sdk`, `deploy` (`/deploy <plane> sdk`), `sdk-upkeep`, `release-
 - **Coordinated versioning & branching (Rule #20):** `spec/nrouter-sdk-spec.json` pins the single synchronized release version across all ten SDK manifests and lockfiles; develop on `development` and merge to `main` via PR.
 - **Dev endpoint & local checks:** Test against `https://api.dev.nrouter.ai/v1/*` with `Authorization: Bearer sk-nrouter-...`; run `python3 conformance/check_conformance.py`, `python3 scripts/check_sdk_parity.py`, `python3 -m pytest -q tests`, and `scripts/test-all.sh`.
 
-## Maintainer Workspace & Hub Integration
-External contributors can ignore this section; maintainers working inside a `nrouter-brain` checkout coordinate SDK verification and releases through the workspace harness:
-- **Subsystem spec & context:** `../nrouter-agents-hub/shared/subsystems/sdk.md` and `python3 ../nrouter-agents-hub/shared/lib/platform_context.py --repo sdk --release sdk`.
-- **Release preflight & workflows:** `python3 ../nrouter-agents-hub/sdlc/release-deploy/bin/release_harness.py --preflight --plane prod --scope sdk`, paired with hub skills `sdk-upkeep` (registry and example-agent drift), `release-deploy` (`/deploy <plane> sdk`), `feature-tests`, and `commit-tests`.
-- **Affected-test routing:** `../nrouter-agents-hub/core/tools/affected-tests.sh` routes `nrouter-sdk` changes through the `sdk` and `sdkrepo` suites (including public-repo privacy, conformance, contract tests, and shell guards).
+## Maintainer Workspace & Releases
+External contributors can ignore this section; maintainers coordinate releases, conformance checks, and drift audits via the `nrouter-platform-tier` contract below and skills `sdk-upkeep`, `release-deploy`, `feature-tests`, and `commit-tests`.
 
-<!-- BEGIN GENERATED: permanent-rules-pointer (bootstrap.sh) -->
-## Maintainer rules
-nRouter maintainers: read `~/nr/nrouter-brain/nrouter-agents-hub/core/rules/00-permanent-rules.md` (private workspace) before editing; external contributors can ignore this section.
-<!-- END GENERATED: permanent-rules-pointer -->
+<!-- BEGIN GENERATED: nrouter-platform-tier -->
+<!-- ssot-hash: 89ae659a164a -->
+## nRouter Public Wire & Maintainer Contract (SSOT)
+- **Base URL & Branching (`sdk` · Rules #14/#20/#28/#29):** `https://api.nrouter.ai/v1` · `development -> PR -> main` · SDK canonical; Always latest models + pricing, priced per host; Gateway provenance public, internals private.
+- **Mounted `/v1/*` (15) + Discovery (`INV-MODEL-SERVING-SURFACE`):** `/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1/completions`, `/v1/messages/count_tokens`, `/v1/embeddings`, `/v1/images/generations`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/audio/translations`, `/v1/videos`, `/v1/videos/{id}`, `/v1/videos/{id}/content`, `/v1/models`, `/v1/models/{*model_id}` + `/mcp`, `/mcp/{server_id}`, `/capabilities`.
+- **Modes & Unmounted `404`s:** buffered, sse_streaming_StreamSettlement, tools_json_schema, vision, inline_audio, tts_stt_translations, video_async_job, reasoning_thinking, prompt_cache, response_cache, prompt_compression, nrouter/auto, byok_vs_credits | `404 no_such_route`: /v2/*, /v1/images/edits, /v1/moderations, /v1/rerank, /v1/ocr, /v1/batches*, /v1/files*, /v1/fine_tuning*, /v1/beta, /v1/vector_stores*, WS/realtime voice.
+- **BP-SDK-TRANSPORT-PARITY:** Every SDK sets explicit connect and response-header/between-bytes timeouts (never severing an active SSE stream via a short whole-body cap) and forces 0 automatic retries on billed POST requests. Endpoints, x-nr-* headers, and error codes derive from nrouter-sdk/spec/nrouter-sdk-spec.json with zero private paths or credentials (public repo).
+- **`INV-SECURITY-WIRE` & `INV-RETRY-TIMEOUT-FAILOVER`:** Never leak/log `sk-nrouter-*` keys; strip `nrouter_*` egress fields; explicit connect/header timeouts with 0 automatic `POST` retries; `x-nr-request-cost` omitted when `x-nr-cost-status: unpriced` or `x-nr-funding-source: byok` (`x-nr-byok-fallback` on fallback).
+- **Maintainer rules:** nRouter maintainers read `~/nr/nrouter-brain/nrouter-agents-hub/core/rules/00-permanent-rules.md` (private workspace) before editing; external contributors can ignore this line.
+<!-- END GENERATED: nrouter-platform-tier -->
