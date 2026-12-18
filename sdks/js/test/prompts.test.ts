@@ -94,6 +94,19 @@ test('applying another template drops the previous template version pin', () => 
   assert.deepEqual(buildExtraBody(applied), { nrouter_prompt_template_id: OTHER });
 });
 
+test('re-applying the SAME template keeps its version pin', () => {
+  // The drop above is for a DIFFERENT template only. Re-applying the pinned
+  // template (e.g. to add variables) must not silently unpin the version and
+  // fall back to the template's current one.
+  const pinned = applyPrompt({ model: 'gpt-4o' }, promptTemplate(TEMPLATE, undefined, VERSION));
+  const applied = applyPrompt(pinned, promptTemplate(TEMPLATE, { tone: 'terse' }));
+  assert.deepEqual(buildExtraBody(applied), {
+    nrouter_prompt_template_id: TEMPLATE,
+    nrouter_prompt_version_id: VERSION,
+    nrouter_prompt_variables: { tone: 'terse' },
+  });
+});
+
 test('this module INVENTS no wire field — every name it emits is one options.ts already emits', () => {
   // The extra_body set is CLOSED (spec extra_body_fields). A field invented
   // here would not be an error a caller ever sees: the gateway forwards what

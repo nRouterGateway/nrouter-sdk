@@ -122,6 +122,17 @@ def test_applying_another_template_drops_the_previous_templates_version():
     assert apply_prompt(options, prompt_template("tpl_b")) == {"prompt_template_id": "tpl_b"}
 
 
+def test_reapplying_the_same_template_keeps_its_version_pin():
+    """The drop is for a DIFFERENT template only: re-applying the pinned
+    template (e.g. to add variables) must not silently unpin the version."""
+    options = apply_prompt({}, prompt_template("tpl_a", version_id="ver_a"))
+    assert apply_prompt(options, prompt_template("tpl_a", {"tone": "terse"})) == {
+        "prompt_template_id": "tpl_a",
+        "prompt_version_id": "ver_a",
+        "prompt_variables": {"tone": "terse"},
+    }
+
+
 def test_variables_only_is_a_supported_prompt_selection():
     assert prompt_extra_body(prompt_variables({"name": "Ada"})) == {
         "nrouter_prompt_variables": {"name": "Ada"}
@@ -223,26 +234,21 @@ def test_nrouter_auto_combines_optimize_cost_band_and_fallbacks_and_rejects_blan
         build_extra_body(fallbacks=["   "])
 
 
-def test_host_maps_onto_the_gateway_field_and_header_and_refuses_retired_aliases():
-    from nroutersdk import HOST_VALUES, format_host, nRouter
+def test_host_is_an_open_lowercase_key_mapped_onto_the_gateway_field_and_header():
+    from nroutersdk import HOST_EXAMPLES, format_host, nRouter
     from nroutersdk.client import _prepare_default_headers
 
-    assert HOST_VALUES == (
-        "openai",
-        "anthropic",
+    # Examples, not the set: the SDK must not refuse a host added after its
+    # release. The gateway is the one that refuses an unknown host.
+    assert HOST_EXAMPLES == (
         "azure",
         "bedrock",
         "vertex",
-        "alibaba",
+        "openai",
+        "anthropic",
         "deepinfra",
-        "meta",
-        "typesafe",
-        "deepseek",
-        "mistral",
-        "groq",
-        "together",
     )
-    for host in HOST_VALUES:
+    for host in (*HOST_EXAMPLES, "a-host-added-later", "new_host2"):
         assert build_extra_body(host=host) == {"nrouter_host": host}
         assert format_host(host) == host
         assert _prepare_default_headers(host=host)["x-nr-host"] == host
@@ -251,19 +257,26 @@ def test_host_maps_onto_the_gateway_field_and_header_and_refuses_retired_aliases
     assert client._nrouter_headers["x-nr-host"] == "azure"
     client.close()
 
-    for retired in (
-        "openai_direct",
-        "anthropic_direct",
-        "gcp_vertex_ai",
-        "aws_bedrock",
-        "alibaba_dashscope",
-        "typesafe_ai",
-        "azure\r\n",
-    ):
+    # Shape only: never a header-injection vector, never empty, never a value
+    # the gateway's exact lowercase match could not accept.
+    for bad in ("", " azure", "Azure", "azure\r\n", "az ure", "-azure", "azure/x", 7):
         with pytest.raises(nRouterConfigurationError, match="nrouter_host"):
-            build_extra_body(host=retired)  # type: ignore[arg-type]
+            build_extra_body(host=bad)  # type: ignore[arg-type]
         with pytest.raises(nRouterConfigurationError):
-            _prepare_default_headers(host=retired)
+            _prepare_default_headers(host=bad)  # type: ignore[arg-type]
+
+
+def test_served_host_header_is_parsed_next_to_cost():
+    from nroutersdk import nRouterResponseMeta
+
+    meta = nRouterResponseMeta.from_headers(
+        {"X-NR-Host": "bedrock", "x-nr-request-cost": "0.000042", "x-nr-cost-status": "exact"}
+    )
+    assert meta.host == "bedrock"
+    assert meta.cost == 0.000042
+    assert "x-nr-host" in nRouterResponseMeta.HEADER_NAMES
+    # Absent on a refusal before any provider call: never a guessed host.
+    assert nRouterResponseMeta.from_headers({"x-nr-request-id": "r"}).host is None
 
 
 def test_more_than_four_fallbacks_is_refused_locally():

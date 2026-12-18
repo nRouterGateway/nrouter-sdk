@@ -43,13 +43,13 @@ const SPEC = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8')) as {
 // Case 3 — the nine spec codes, asserted against the spec file.
 // ---------------------------------------------------------------------------
 
-test('the spec declares forty-two error codes including budget_exceeded, card_required, edge WAF, BYOK, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
+test('the spec declares forty-four error codes including budget_exceeded, card_required, edge WAF, BYOK, key default host, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
   // Thirty-two through budget_exceeded, card_required, cost_band_unsatisfiable
-  // and guardrail_misconfigured, plus the ten pre-authentication edge WAF
-  // request-shape refusal codes (waf_*).
+  // and guardrail_misconfigured, the ten pre-authentication edge WAF
+  // request-shape refusal codes (waf_*), and the two key-default-host 403s.
   assert.strictEqual(
     Object.keys(SPEC.errors).length,
-    42,
+    44,
     'The gateway shipped a new code. Map it in ERROR_CLASS_BY_CODE and add it here.',
   );
   assert.strictEqual(ERROR_STATUS_BY_CODE.budget_exceeded, 402);
@@ -62,6 +62,10 @@ test('the spec declares forty-two error codes including budget_exceeded, card_re
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_unsupported_media_type, 415);
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_body_too_large, 413);
   assert.strictEqual(ERROR_STATUS_BY_CODE.waf_body_read_timeout, 408);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.model_not_on_key_host, 403);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.host_not_allowed_for_key, 403);
+  assert.strictEqual(ERROR_CLASS_BY_CODE.model_not_on_key_host, nRouterError);
+  assert.strictEqual(ERROR_CLASS_BY_CODE.host_not_allowed_for_key, nRouterError);
 });
 
 test('a 402 card_required (no card on file) classifies as non-retryable nRouterCreditError', () => {

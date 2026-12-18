@@ -150,7 +150,7 @@ tryCatch(
 | `nrouter_not_found_error` | `model_not_found` | 404 |
 | `nrouter_rate_limit_error` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
 | `nrouter_service_error` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `nrouter_other_error` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `nrouter_other_error` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
 | `nrouter_transport_error` | never reached the gateway | — |
 
 Every one also carries `nrouter_error`, `error` and `condition`.

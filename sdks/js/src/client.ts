@@ -408,7 +408,11 @@ type NRouterOptions = Omit<
   tags?: Record<string, string> | string[] | string;
   /** Prompt compression instruction forwarded to the gateway via `x-nr-compress`. */
   compress?: boolean | string;
-  /** Pin the upstream host offering forwarded to the gateway via `x-nr-host`. */
+  /**
+   * Pin every call to one host (lowercase host key, e.g. `azure`), forwarded
+   * via `x-nr-host`. Calls are charged that host's list price; a pinned host
+   * that is down fails the call.
+   */
   host?: NRouterHost;
   /**
    * `headers` is omitted deliberately. The constructor discards it — the

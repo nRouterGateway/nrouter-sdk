@@ -146,7 +146,7 @@ to add money is a wrong answer delivered confidently.
 | `ErrNotFound` | `model_not_found` | 404 |
 | `ErrRateLimit` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
 | `ErrService` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `ErrOther` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `ErrOther` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
 | `ErrTransport` | never reached the gateway | — |
 
 `IsRetryable()` is true only for `ErrRateLimit`, `ErrService` and `ErrTransport`. Every

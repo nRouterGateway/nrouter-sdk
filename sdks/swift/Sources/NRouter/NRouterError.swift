@@ -90,9 +90,11 @@ public enum NRouterError: Error, Equatable {
             return .rateLimit(body)
         case "credit_check_failed", "service_unavailable", "rate_limit_unavailable":
             return .service(body)
-        // 403 model deny lists and 409 BYOK credential unavailable: no
-        // dedicated case, so `.other` carries the code and the status.
+        // 403 model deny lists, 403 key default host ("only" mode) and 409
+        // BYOK credential unavailable: no dedicated case, so `.other`
+        // carries the code and the status.
         case "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
+             "model_not_on_key_host", "host_not_allowed_for_key",
              "byok_credential_unavailable":
             return .other(body)
         case .some: return .other(body)

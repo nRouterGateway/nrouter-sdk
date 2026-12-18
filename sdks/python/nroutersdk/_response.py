@@ -27,6 +27,10 @@ class nRouterResponseMeta:
             funded by ``byok``.
         cost_status: Cost result (``exact``, ``unpriced``, or ``byok``).
         model: Model that served the request.
+        host: Lowercase key of the host that served the request
+            (``x-nr-host``, e.g. ``"azure"``). Price is per host: ``cost`` is
+            that host's list price for the call. ``None`` on a refusal before
+            any provider call and when every attempt failed.
         input_tokens: Input token count.
         output_tokens: Output token count.
         total_tokens: Total token count, including cache tokens.
@@ -75,6 +79,7 @@ class nRouterResponseMeta:
     cost: float | None = None
     cost_status: str | None = None
     model: str | None = None
+    host: str | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
     total_tokens: int | None = None
@@ -120,6 +125,7 @@ class nRouterResponseMeta:
         "x-nr-request-cost",
         "x-nr-cost-status",
         "x-nr-model",
+        "x-nr-host",
         "x-nr-input-tokens",
         "x-nr-output-tokens",
         "x-nr-total-tokens",
@@ -199,6 +205,7 @@ class nRouterResponseMeta:
             cost=cost,
             cost_status=norm.get("x-nr-cost-status"),
             model=norm.get("x-nr-model"),
+            host=norm.get("x-nr-host"),
             input_tokens=optional_int("x-nr-input-tokens"),
             output_tokens=optional_int("x-nr-output-tokens"),
             total_tokens=optional_int("x-nr-total-tokens"),

@@ -37,9 +37,39 @@ await client.nr.chat({ model: 'nrouter/auto', prompt });                // nRout
   a higher band; sending `nrouter_cost_band` on a Direct model or under
   `"quality"` or `"balanced"` returns `400 invalid_request`.
 
-Either way you pay 0% markup on the served model's exact list price, and
-`x-nr-model` (`res.meta.model`) always names the concrete model that served the
-request.
+Either way you pay 0% markup on the exact list price of the host that served
+the call: `x-nr-model` (`res.meta.model`) always names the concrete model that
+served the request, and `x-nr-host` (`res.meta.host`) the host.
+
+## Price is per host, and pinning a host
+
+Many models are served by more than one host, and each host keeps its own list
+price for the model (nrouter.ai/models shows every host's price). A call is
+charged the list price of the host that answered it — `res.meta.host` next to
+`res.meta.cost`.
+
+The `host` option pins a call to a single host by its lowercase host key, such
+as `'azure'`, `'bedrock'` or `'deepinfra'`. It is sent as `nrouter_host` in the
+body and as the `x-nr-host` request header:
+
+```ts
+const res = await client.nr.chat({
+  model: 'deepseek-v3.2',
+  prompt: 'Hello',
+  host: 'azure',
+});
+console.log(res.meta.host, res.meta.cost);
+```
+
+- The host set is open, so the SDK checks only the shape of the key
+  (`NROUTER_HOST_EXAMPLES` lists examples, not the set). The gateway refuses an
+  unknown host with `400 invalid_request` and a host that does not serve the
+  model with `404 model_not_found`, both before any provider call.
+- A pinned call pays the pinned host's price. If that host is down the call
+  fails; it never moves to another host.
+- Without a pin a call may fail over to another host serving the same model and
+  is charged only the price of the host that answered.
+- Not accepted with `nrouter/auto`.
 
 Model aliases carrying their own routing strategy are no longer offered: a
 former alias name in `model` now returns the unknown-model error

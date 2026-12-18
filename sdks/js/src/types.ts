@@ -47,6 +47,12 @@ export interface ResponseMeta {
   costStatus: string | null;
   /** The model that actually served the request, which is not always the alias asked for. */
   model: string | null;
+  /**
+   * Lowercase key of the host that served the request (`x-nr-host`, e.g.
+   * `azure`). Price is per host: `cost` is this host's list price for the call.
+   * Null on a refusal before any provider call and when every attempt failed.
+   */
+  host: string | null;
   inputTokens: number | null;
   outputTokens: number | null;
   totalTokens: number | null;
@@ -140,6 +146,7 @@ export const HEADER_NAMES = [
   'x-nr-request-cost',
   'x-nr-cost-status',
   'x-nr-model',
+  'x-nr-host',
   'x-nr-input-tokens',
   'x-nr-output-tokens',
   'x-nr-total-tokens',
@@ -222,31 +229,32 @@ export interface NRouterExtraBody {
    */
   nrouter_guardrails?: string[];
   /**
-   * Pin the upstream host offering for this request ('openai', 'anthropic',
-   * 'azure', 'bedrock', 'vertex', 'alibaba', 'deepinfra', 'meta', 'typesafe',
-   * 'deepseek', 'mistral', 'groq', or 'together').
+   * Pin the host that serves this request by its lowercase host key (e.g.
+   * 'azure', 'bedrock', 'deepinfra'). The call is charged that host's list
+   * price; a pinned host that is down fails the call.
    */
   nrouter_host?: NRouterHost;
 }
 
-/** Canonical upstream host keys accepted by `nrouter_host` and `x-nr-host`. */
-export const NROUTER_HOSTS = [
-  'openai',
-  'anthropic',
+/**
+ * Example host keys for `nrouter_host` / `x-nr-host`. EXAMPLES, not the set:
+ * hosts are an open set that grows without an SDK release, so the SDK accepts
+ * any lowercase host key and the gateway refuses one it does not know
+ * (`400 invalid_request`) or one that does not serve the model
+ * (`404 model_not_found`). Each model page on nrouter.ai/models lists the
+ * hosts that serve it and each host's price.
+ */
+export const NROUTER_HOST_EXAMPLES = [
   'azure',
   'bedrock',
   'vertex',
-  'alibaba',
+  'openai',
+  'anthropic',
   'deepinfra',
-  'meta',
-  'typesafe',
-  'deepseek',
-  'mistral',
-  'groq',
-  'together',
 ] as const;
 
-export type NRouterHost = (typeof NROUTER_HOSTS)[number];
+/** A lowercase host key (`'azure'`, `'bedrock'`, ...). Open string by design. */
+export type NRouterHost = string;
 
 /**
  * Everything the hosted playground can set on a request, in one place.
@@ -318,10 +326,12 @@ export interface NRouterFeatureOptions {
    */
   compress?: boolean | string;
   /**
-   * Pin the upstream host offering for this request via `nrouter_host` and
-   * `x-nr-host` ('openai', 'anthropic', 'azure', 'bedrock', 'vertex',
-   * 'alibaba', 'deepinfra', 'meta', 'typesafe', 'deepseek', 'mistral',
-   * 'groq', or 'together').
+   * Pin the host that serves this request via `nrouter_host` and `x-nr-host`:
+   * a lowercase host key such as 'azure', 'bedrock' or 'deepinfra' (see
+   * `NROUTER_HOST_EXAMPLES`; the set is open). Price is per host: the call is
+   * charged the pinned host's list price, and a pinned host that is down fails
+   * the call rather than moving to another host. Not accepted with
+   * `nrouter/auto`.
    */
   host?: NRouterHost;
 }

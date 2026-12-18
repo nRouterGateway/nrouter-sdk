@@ -213,6 +213,34 @@ func TestStreamTypeOnlyGuardrailMisconfiguredFrameIsARequestError(t *testing.T) 
 	}
 }
 
+// A stream error frame that names a key default-host refusal only in `type`
+// (no `code`) keeps the code and the base kind.
+func TestStreamTypeOnlyKeyHostFrameKeepsTheCode(t *testing.T) {
+	for _, code := range []string{"model_not_on_key_host", "host_not_allowed_for_key"} {
+		t.Run(code, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = fmt.Fprintf(w, "event: error\ndata: {\"error\":{\"type\":%q,\"message\":\"refused by the key's host policy\"}}\n\n", code)
+			})
+			stream, err := c.ChatCompletionsStream(context.Background(), map[string]any{"model": "gpt-4"})
+			if stream != nil {
+				defer stream.Close()
+				if stream.Next() {
+					t.Fatal("an error frame must never be yielded as a successful chunk")
+				}
+				err = stream.Err()
+			}
+			var e *Error
+			if !errors.As(err, &e) {
+				t.Fatalf("expected *Error, got %T (%v)", err, err)
+			}
+			if e.Kind != KindOther || e.Code != code || e.IsRetryable() {
+				t.Fatalf("got kind=%v code=%q retryable=%v; want non-retryable KindOther %s", e.Kind, e.Code, e.IsRetryable(), code)
+			}
+		})
+	}
+}
+
 func TestStreamHandlesKeepalivesCrBoundariesAndTrailingEvent(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -459,10 +487,11 @@ func TestEachGatewayCodeMapsToItsKind(t *testing.T) {
 	}
 }
 
-// The three 403 model deny-list codes have no dedicated kind: the base kind
-// carries the code and the status.
+// The 403 model deny-list codes and the two key default-host codes (a key whose
+// default host is in "only" mode) have no dedicated kind: the base kind carries
+// the code and the status.
 func TestModelDenyCodesKeepCodeAndStatus(t *testing.T) {
-	for _, code := range []string{"model_denied_by_org", "model_denied_by_team", "model_denied_by_key"} {
+	for _, code := range []string{"model_denied_by_org", "model_denied_by_team", "model_denied_by_key", "model_not_on_key_host", "host_not_allowed_for_key"} {
 		t.Run(code, func(t *testing.T) {
 			c := newTestClient(t, jsonHandler(403, nil, map[string]any{
 				"error": map[string]any{"code": code, "message": "model denied"},
@@ -1923,7 +1952,7 @@ func TestNRouterAutoWireHeadersAndCostBandErrors(t *testing.T) {
 		}
 	}
 
-	for _, acl := range []string{"model_denied_by_org", "model_denied_by_team", "model_denied_by_key"} {
+	for _, acl := range []string{"model_denied_by_org", "model_denied_by_team", "model_denied_by_key", "model_not_on_key_host", "host_not_allowed_for_key"} {
 		ac := newTestClient(t, jsonHandler(403, nil, map[string]any{
 			"error": map[string]any{"type": "permission_error", "code": acl, "message": "denied: " + acl},
 		}))

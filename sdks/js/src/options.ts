@@ -20,7 +20,7 @@
 import { configurationError } from './errors';
 import { dataUrlToPart } from './multimodal';
 import {
-  NROUTER_HOSTS,
+  NROUTER_HOST_EXAMPLES,
   type ChatContentPart,
   type ChatMessage,
   type NRouterCallOptions,
@@ -640,24 +640,22 @@ export function formatCompress(compress: boolean | string): string {
   return str;
 }
 
+const HOST_KEY = /^[a-z0-9][a-z0-9_-]*$/;
+
 /**
- * Validates one of the 13 canonical upstream host keys (`NROUTER_HOSTS`:
- * 'openai', 'anthropic', 'azure', 'bedrock', 'vertex', 'alibaba', 'deepinfra',
- * 'meta', 'typesafe', 'deepseek', 'mistral', 'groq', 'together') for
- * `nrouter_host` and `x-nr-host`.
+ * Validates the SHAPE of a host key for `nrouter_host` and `x-nr-host`: a
+ * lowercase key of letters, digits, `-` or `_`. Whether the host exists and
+ * serves the model is the gateway's decision, because the host set is open
+ * (`NROUTER_HOST_EXAMPLES` lists examples, not the set) — a list baked into
+ * this SDK would refuse a host added after the release.
  */
 export function formatHost(host: string): NRouterHost {
-  if (typeof host !== 'string' || /[\r\n]/.test(host)) {
+  if (typeof host !== 'string' || !HOST_KEY.test(host)) {
     throw configurationError(
-      `host must be one of ${NROUTER_HOSTS.map((h) => `"${h}"`).join(', ')}; ` +
+      "host must be a lowercase host key (letters, digits, '-' or '_'; e.g. " +
+        `${NROUTER_HOST_EXAMPLES.map((h) => `"${h}"`).join(', ')}); ` +
         'it maps onto the gateway field `nrouter_host` and header `x-nr-host`.',
     );
   }
-  if (!(NROUTER_HOSTS as readonly string[]).includes(host)) {
-    throw configurationError(
-      `host must be one of ${NROUTER_HOSTS.map((h) => `"${h}"`).join(', ')}; ` +
-        'it maps onto the gateway field `nrouter_host` and header `x-nr-host`.',
-    );
-  }
-  return host as NRouterHost;
+  return host;
 }

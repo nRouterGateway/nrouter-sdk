@@ -81,6 +81,8 @@ test_that("each gateway code maps to its condition class", {
     model_denied_by_org      = "nrouter_other_error",
     model_denied_by_team     = "nrouter_other_error",
     model_denied_by_key      = "nrouter_other_error",
+    model_not_on_key_host    = "nrouter_other_error",
+    host_not_allowed_for_key = "nrouter_other_error",
     byok_plan_required       = "nrouter_credit_error",
     card_required            = "nrouter_credit_error",
     byok_fair_use_exceeded   = "nrouter_rate_limit_error",

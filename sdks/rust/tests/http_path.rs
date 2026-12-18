@@ -204,6 +204,46 @@ async fn stream_type_only_guardrail_misconfigured_frame_is_a_request_error() {
     assert!(!err.is_retryable());
 }
 
+// covers: spec errors.model_not_on_key_host / errors.host_not_allowed_for_key —
+// a key whose default host is in `only` mode is refused 403 before any provider
+// call ($0); the code and status survive, like the model_denied_by_* refusals.
+#[tokio::test]
+async fn key_only_host_refusals_keep_code_and_403_status() {
+    for code in ["model_not_on_key_host", "host_not_allowed_for_key"] {
+        let body = format!(
+            r#"{{"error":{{"type":"permission_error","message":"refused by key host","code":"{code}"}}}}"#
+        );
+        let (base, _rx) = serve_once(403, "application/json", &body);
+        let err = client(&base)
+            .chat_completions(&json!({"model": "m", "messages": []}))
+            .await
+            .expect_err("must refuse");
+        assert!(matches!(err, NRouterError::Other(_)), "{code}: {err:?}");
+        assert_eq!(err.body().and_then(|b| b.code.as_deref()), Some(code));
+        assert_eq!(err.body().and_then(|b| b.status), Some(403));
+        assert!(!err.is_retryable(), "{code} must not be retryable");
+    }
+}
+
+// A type-only stream error frame naming a key-host refusal keeps the code.
+#[tokio::test]
+async fn stream_type_only_key_host_frames_keep_the_code() {
+    for code in ["model_not_on_key_host", "host_not_allowed_for_key"] {
+        let body = format!(
+            "event: error\ndata: {{\"error\":{{\"type\":\"{code}\",\"message\":\"refused by key host\"}}}}\n\n"
+        );
+        let (base, _rx) = serve_once(200, "text/event-stream", &body);
+        let mut stream = client(&base)
+            .chat_completions_stream(&json!({"model": "m", "messages": []}))
+            .await
+            .expect("open stream");
+        let err = stream.next().await.expect_err("must refuse");
+        assert!(matches!(err, NRouterError::Other(_)), "{code}: {err:?}");
+        assert_eq!(err.body().and_then(|b| b.code.as_deref()), Some(code));
+        assert!(!err.is_retryable(), "{code} must not be retryable");
+    }
+}
+
 #[tokio::test]
 async fn stream_handles_keepalive_cr_boundaries_and_trailing_event() {
     let body = concat!(
