@@ -15,6 +15,7 @@ Parent skill: nrouter-sdk
 - **`x-nr-response-cache`**: `hit` | `miss` | `bypass`.
 - **`x-nr-limit-source`** is present on 402 as well as 429; `budget` is a value.
 - A model outside the key's access list is **403 `x-nr-auth-reason: key_model_not_allowed`**, not 404; `model_not_found` = alias absent or invisible to the key.
+- **Key default host (spec `key_default_host`):** a key can carry a default host in `prefer` or `only` mode (a key property; SDKs send nothing). On `only`: `model_not_on_key_host` (403, message names the hosts that serve the model) and `host_not_allowed_for_key` (403, a per-call `nrouter_host` / `x-nr-host` naming another host); both before any provider call, $0, no `x-nr-host`. Python and JS name them (base `nRouterError`); the other SDKs surface them as their Other error carrying the code (`CODES_PENDING_SDK_MAPPING`, expires once each SDK names them). `x-nr-host` names the serving host on every served response.
 - **No card on file:** `card_required` (402, `x-nr-auth-reason: card_required`) — every organization, BYOK included, needs a card on file; refused before any provider call.
 - **Bring-your-own-key responses & errors:**
   - `x-nr-funding-source` can be `byok`; on `byok`, `x-nr-cost-status: byok` and `x-nr-request-cost` is absent.

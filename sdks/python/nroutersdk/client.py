@@ -587,10 +587,13 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
         "model_denied_by_org",
         "model_denied_by_team",
         "model_denied_by_key",
+        "model_not_on_key_host",
+        "host_not_allowed_for_key",
         "byok_credential_unavailable",
     ):
-        # 403 model deny lists. No permission class exists, so the base class
-        # carries the code and the status.
+        # 403 model deny lists and key default host (only mode) refusals. No
+        # permission class exists, so the base class carries the code and the
+        # status.
         raise nRouterError(
             message,
             request_id=request_id,

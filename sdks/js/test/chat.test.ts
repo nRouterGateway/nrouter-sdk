@@ -639,6 +639,8 @@ test('nrouter/auto routing and model-ACL refusals map to non-retryable nRouterEr
     [403, 'model_denied_by_org', 'other'],
     [403, 'model_denied_by_team', 'other'],
     [403, 'model_denied_by_key', 'other'],
+    [403, 'model_not_on_key_host', 'other'],
+    [403, 'host_not_allowed_for_key', 'other'],
     [409, 'byok_credential_unavailable', 'other'],
   ];
   for (const [status, code, expectedKind] of cases) {

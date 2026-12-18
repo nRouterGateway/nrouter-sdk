@@ -322,6 +322,48 @@ class SpecContractTests(unittest.TestCase):
         }
         self.assertEqual(actual, self.GUARDRAIL_BEARING_ENDPOINTS)
 
+    KEY_HOST_REFUSAL_CODES = ("model_not_on_key_host", "host_not_allowed_for_key")
+
+    def test_spec_publishes_key_default_host_modes_and_refusal_codes(self) -> None:
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        for code in self.KEY_HOST_REFUSAL_CODES:
+            self.assertIn(code, spec["errors"], f"spec missing key-host code {code}")
+            entry = spec["errors"][code]
+            self.assertEqual(sorted(entry), ["class", "description", "http"], code)
+            self.assertEqual(entry["http"], 403, code)
+            self.assertEqual(entry["class"], "nRouterError", code)
+            self.assertIn("nothing was spent", entry["description"], code)
+            self.assertIn("only", entry["description"], code)
+        self.assertIn(
+            "hosts that serve", spec["errors"]["model_not_on_key_host"]["description"]
+        )
+
+        key_host = spec["key_default_host"]
+        self.assertEqual(set(key_host["modes"]), {"prefer", "only"})
+        self.assertEqual(key_host["default_mode"], "prefer")
+        prefer = key_host["modes"]["prefer"]
+        only = key_host["modes"]["only"]
+        self.assertIn("BYOK", prefer)
+        self.assertIn("nrouter/auto", prefer)
+        self.assertIn("nrouter_host", prefer)
+        for code in self.KEY_HOST_REFUSAL_CODES:
+            self.assertIn(code, only)
+        self.assertIn("nrouter/auto", only)
+        self.assertIn("x-nr-host", key_host["description"])
+
+        # The per-call pin documents what an `only` key does to it.
+        host_field = spec["extra_body_fields"]["nrouter_host"]
+        host_header = spec["request_headers"]["x-nr-host"]
+        for text in (host_field["description"], host_header["description"]):
+            self.assertIn("host_not_allowed_for_key", text)
+
+        # Public repo: no internal storage or schema names leak into the contract.
+        blob = json.dumps(key_host) + json.dumps(
+            {c: spec["errors"][c] for c in self.KEY_HOST_REFUSAL_CODES}
+        )
+        for internal in ("VerificationToken", "default_host_mode", "nrouter.", "cogs"):
+            self.assertNotIn(internal, blob)
+
     def test_spec_errors_name_every_refusal_code_on_the_wire(self) -> None:
         spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
         missing = sorted(self.WIRE_REFUSAL_CODES - set(spec["errors"]))
@@ -672,10 +714,10 @@ class SpecContractTests(unittest.TestCase):
             self.assertIsNotNone(host_shape.fullmatch(example), example)
         for bad in ("Azure", " azure", "azure\r\n", ""):
             self.assertIsNone(host_shape.fullmatch(bad), repr(bad))
-        # A per-key default host does not exist on the gateway: the docs must
-        # not promise a virtual-key host tier.
+        # A per-call pin wins over a `prefer` key default host and is refused by
+        # an `only` key naming another host (spec `key_default_host`).
         for text in (host_field["description"], request_headers["x-nr-host"]["description"]):
-            self.assertNotRegex(text, r"(?i)virtual-key host")
+            self.assertIn("default host", text)
             self.assertIn("list price", text)
         gateway_request_options = (
             ROOT.parent / "nrouter-rust-gateway" / "src" / "http" / "request_options.rs"

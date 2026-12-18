@@ -338,7 +338,7 @@ with nRouter() as client:
 | `nRouterNotFoundError` | `model_not_found` | 404 |
 | `nRouterRateLimitError` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
 | `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
 
 Streams are typed too. A guardrail that withholds a streamed answer cannot change the `200` status line already sent, so the stream ends with a terminal `event: error` frame instead; iterating a `chat.completions.create(stream=True)` or `responses.create(stream=True)` stream (sync or async), including one opened through `.with_raw_response` or `.with_streaming_response`, then raises `nRouterGuardrailBlockedError`, with `request_id` read from `x-nr-request-id`. Any other in-band error frame raises the class its code maps to (a frame that names its code only in `type`, such as `guardrail_misconfigured`, keeps that code), or `nRouterError` for a code newer than this SDK.
 
@@ -467,6 +467,19 @@ print(client.last_response.host, client.last_response.cost)
 - Without a pin a call may fail over to another host that serves the same
   model; it is charged only the price of the host that answered.
 - Not accepted with `nrouter/auto`.
+
+**Key default host.** An API key can also carry a default host (set on the
+dashboard Keys page or through the keys API by an Owner or org admin; nothing
+changes in your code):
+
+- `prefer` (default mode): the key's host serves the model when it can,
+  otherwise another host serves it at that host's price; BYOK still wins,
+  `nrouter/auto` ignores it, and `host=` on a call overrides it.
+- `only`: a model the host does not serve raises `nRouterError` with
+  `code == "model_not_on_key_host"` (the message names the hosts that serve
+  it); `host=` naming another host raises `code == "host_not_allowed_for_key"`.
+  Both are 403 before any provider call, `$0`. `nrouter/auto` picks only among
+  models on that host.
 
 ## How guardrails, budgets and routing work
 

@@ -144,7 +144,7 @@ console.log(result.meta.requestId, result.meta.cost, result.meta.model);
 | `guardrails` | `nrouter_guardrails` | Up to **8** guardrail ids or names your org owns. **ADD-ONLY.** |
 | `optimize` | `nrouter_optimize` | `nrouter/auto` only: `'balanced'` (org default, all price bands, no ceiling), `'quality'` (zero cost weight, all price bands), or `'cost'` (within `costBand` ceiling). |
 | `costBand` | `nrouter_cost_band` | Cost-mode `nrouter/auto` only: `'low'` (blended list rate under $1 / 1M), `'mid'` (under $7, the default) or `'high'` (every band). Any other value throws locally; sent on a Direct model or under `'quality'` or `'balanced'` is refused with `400 invalid_request`, and a band with no eligible model is refused with `cost_band_unsatisfiable` before any spend. |
-| `host` | `nrouter_host` (+ `x-nr-host` header) | Pins the call to one host by its lowercase host key (e.g. `'azure'`, `'bedrock'`, `'deepinfra'`; the set is open — `NROUTER_HOST_EXAMPLES` lists examples). Price is per host: the call is charged the pinned host's list price, and a pinned host that is down fails the call. Unknown host → `400 invalid_request`; host not serving the model → `404 model_not_found`. Not with `nrouter/auto`. `result.meta.host` names the host that served any call. |
+| `host` | `nrouter_host` (+ `x-nr-host` header) | Pins the call to one host by its lowercase host key (e.g. `'azure'`, `'bedrock'`, `'deepinfra'`; the set is open — `NROUTER_HOST_EXAMPLES` lists examples). Price is per host: the call is charged the pinned host's list price, and a pinned host that is down fails the call. Unknown host → `400 invalid_request`; host not serving the model → `404 model_not_found`; on a key whose default host is in `only` mode, another host → `403 host_not_allowed_for_key`. Not with `nrouter/auto`. `result.meta.host` names the host that served any call. |
 
 `guardrails` is add-only by design: the listed guardrails run **in addition to**
 the ones assigned to your key, team or organization and to the platform
@@ -327,7 +327,7 @@ try {
 | `nRouterNotFoundError` | `model_not_found` | 404 |
 | `nRouterRateLimitError` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
 | `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
 | `nRouterTransportError` | never reached the gateway | — |
 
 Streams are typed too. A guardrail that withholds a streamed answer cannot change the

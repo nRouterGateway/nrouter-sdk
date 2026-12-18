@@ -268,7 +268,7 @@
     },
     "x-nr-host": {
       "type": "string",
-      "description": "Pin the host that serves this request, by its lowercase host key (an open set that grows as hosts are added; e.g. 'azure', 'bedrock', 'vertex', 'openai', 'anthropic', 'deepinfra'; each model page on nrouter.ai/models lists the hosts that serve it and each host's price). Equivalent to the nrouter_host request-body field; the two must agree when both are sent. A pinned call is charged that host's list price; when the pinned host is down the call fails and never moves to another host. A per-request pin takes precedence over the organization's BYOK host_priority. A host key the gateway does not know is refused with 400 invalid_request before any provider call.",
+      "description": "Pin the host that serves this request, by its lowercase host key (an open set that grows as hosts are added; e.g. 'azure', 'bedrock', 'vertex', 'openai', 'anthropic', 'deepinfra'; each model page on nrouter.ai/models lists the hosts that serve it and each host's price). Equivalent to the nrouter_host request-body field; the two must agree when both are sent. A pinned call is charged that host's list price; when the pinned host is down the call fails and never moves to another host. A per-request pin takes precedence over the organization's BYOK host_priority and over a prefer-mode key default host. On a key whose default host is in only mode, a pin naming any other host is refused with 403 host_not_allowed_for_key before any provider call ($0); see key_default_host. A host key the gateway does not know is refused with 400 invalid_request before any provider call.",
       "examples": [
         "azure",
         "bedrock",
@@ -435,6 +435,16 @@
       "http": 403,
       "class": "nRouterError",
       "description": "The requested model, or a model named in nrouter_fallbacks, is on this virtual key's own model deny list. A deny always wins over an allow list, and a denied model is also removed from nrouter/auto and promo/hack pot eligibility. Refused before any provider egress; nothing was reserved and nothing was spent."
+    },
+    "model_not_on_key_host": {
+      "http": 403,
+      "class": "nRouterError",
+      "description": "This virtual key has a default host in only mode (see key_default_host) and the requested model is not served on that host. The message names the hosts that serve the model. On nrouter/auto it is returned only when no eligible model is served on the key's host. Not retryable as sent: call a model served on the key's host, or ask an Owner or org admin to change the key's default host or switch it to prefer. Refused before any provider egress; nothing was reserved and nothing was spent."
+    },
+    "host_not_allowed_for_key": {
+      "http": 403,
+      "class": "nRouterError",
+      "description": "This virtual key has a default host in only mode (see key_default_host) and the request pinned a different host with nrouter_host or the x-nr-host request header. Not retryable as sent: drop the pin or pin the key's own host. Refused before any provider egress; nothing was reserved and nothing was spent."
     },
     "fallback_not_allowed": {
       "http": 400,
@@ -765,7 +775,15 @@
         "anthropic",
         "deepinfra"
       ],
-      "description": "Pin the host that serves this request, by its lowercase host key (also accepted via the x-nr-host request header). The set of hosts is open and grows as hosts are added, so SDKs accept any lowercase host key and the gateway decides: an unknown host key or a non-string value is refused before any provider egress with 400 invalid_request, and a known host that does not serve the requested model is refused with 404 model_not_found, also before any provider call ($0). Each model page on nrouter.ai/models lists the hosts that serve it and each host's price. Price is per host: a pinned call is charged the pinned host's list price, and a call without a pin is charged the list price of whichever host answered (x-nr-host). A pinned host that is down fails the call; it never falls back to another host. A per-request pin takes precedence over the organization's BYOK host_priority. Not accepted with nrouter/auto."
+      "description": "Pin the host that serves this request, by its lowercase host key (also accepted via the x-nr-host request header). The set of hosts is open and grows as hosts are added, so SDKs accept any lowercase host key and the gateway decides: an unknown host key or a non-string value is refused before any provider egress with 400 invalid_request, and a known host that does not serve the requested model is refused with 404 model_not_found, also before any provider call ($0). Each model page on nrouter.ai/models lists the hosts that serve it and each host's price. Price is per host: a pinned call is charged the pinned host's list price, and a call without a pin is charged the list price of whichever host answered (x-nr-host). A pinned host that is down fails the call; it never falls back to another host. A per-request pin takes precedence over the organization's BYOK host_priority and over a prefer-mode key default host. On a key whose default host is in only mode, a pin naming any other host is refused with 403 host_not_allowed_for_key before any provider call ($0); see key_default_host. Not accepted with nrouter/auto."
+    }
+  },
+  "key_default_host": {
+    "description": "A virtual key can carry a default host, set on the dashboard Keys page or through the keys API by an Owner or org admin (a team admin for their own team's keys). It is a property of the key, not a request field: SDKs send nothing for it, and a request needs no change to use it. Every served response still names the host that answered in the x-nr-host response header, and each call is charged the list price of the host that served it. Refusals caused by the key's host are 403 before any provider call and cost $0.",
+    "default_mode": "prefer",
+    "modes": {
+      "prefer": "Calls use the key's host when it serves the requested model; otherwise another host serves the call at that host's list price. If the preferred host fails, the call can fail over to another host like an unpinned call. When the organization's own provider keys (BYOK) cover the model, BYOK still wins. nrouter/auto ignores prefer. A per-request nrouter_host pin overrides the key's host.",
+      "only": "Calls are served only on the key's host. A model that host does not serve is refused with 403 model_not_on_key_host (the message names the hosts that serve it); a per-request nrouter_host pin naming another host is refused with 403 host_not_allowed_for_key. BYOK and any fallback stay on the key's host. nrouter/auto selects only among models served on the key's host and answers model_not_on_key_host only when none fits."
     }
   },
   "spend_row_metadata_fields": {

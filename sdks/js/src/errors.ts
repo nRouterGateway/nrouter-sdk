@@ -385,6 +385,10 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   model_denied_by_org: nRouterError,
   model_denied_by_team: nRouterError,
   model_denied_by_key: nRouterError,
+  // 403 key default host (only mode): model not on the key's host, or a
+  // per-request host pin naming another host.
+  model_not_on_key_host: nRouterError,
+  host_not_allowed_for_key: nRouterError,
   // Pre-authentication edge WAF request-shape refusals.
   waf_method_not_allowed: nRouterRequestError,
   waf_uri_too_long: nRouterRequestError,
@@ -432,6 +436,8 @@ export const ERROR_STATUS_BY_CODE: Readonly<Record<string, number>> = Object.fre
   model_denied_by_org: 403,
   model_denied_by_team: 403,
   model_denied_by_key: 403,
+  model_not_on_key_host: 403,
+  host_not_allowed_for_key: 403,
   waf_method_not_allowed: 405,
   waf_uri_too_long: 414,
   waf_malformed_path: 400,

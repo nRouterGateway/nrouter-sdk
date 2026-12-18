@@ -156,7 +156,14 @@ async def test_the_async_client_types_errors_too():
 
 
 @pytest.mark.parametrize(
-    "code", ["model_denied_by_org", "model_denied_by_team", "model_denied_by_key"]
+    "code",
+    [
+        "model_denied_by_org",
+        "model_denied_by_team",
+        "model_denied_by_key",
+        "model_not_on_key_host",
+        "host_not_allowed_for_key",
+    ],
 )
 def test_a_403_model_deny_code_keeps_its_code_and_status(code):
     """The deny-list refusals are 403s with no dedicated class: the base error
