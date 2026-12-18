@@ -808,3 +808,50 @@ test_that("response meta cache_age_seconds and is_priced work as properties and 
   expect_equal(meta_unpriced$cache_age_seconds, 0)
   expect_equal(nrouter_cache_age_seconds(meta_unpriced), 0)
 })
+
+test_that("nrouter_model rejects traversal and injection before network IO", {
+  client <- nrouter_client(api_key = "sk-nrouter-test", base_url = "http://127.0.0.1:1/v1")
+  bad_ids <- c(
+    "",
+    "  ",
+    ".",
+    "..",
+    "/openai/gpt-5.4-nano",
+    "openai/gpt-5.4-nano/",
+    "openai//gpt-5.4-nano",
+    "openai/ /gpt-5.4-nano",
+    "openai/../secret",
+    "openai/%2e%2e/admin",
+    "openai/%2E%2E/admin",
+    "%2e",
+    "%2e%2e",
+    "openai/%2f/admin",
+    "openai%2f..%2fadmin",
+    "openai\\secret",
+    "openai/%5c../admin",
+    "openai/gpt?x=1",
+    "openai/gpt%3Fx=1",
+    "openai/gpt#frag",
+    "openai/gpt%23frag",
+    "openai/gpt\n",
+    "openai/gpt%00"
+  )
+  for (bad in bad_ids) {
+    expect_error(
+      nrouter:::nrouter_endpoint_path("model", bad),
+      class = "nrouter_configuration_error"
+    )
+    expect_error(
+      nrouter_model(client, bad),
+      class = "nrouter_configuration_error"
+    )
+  }
+  expect_equal(
+    nrouter:::nrouter_endpoint_path("model", "gpt-5.4-nano"),
+    "/models/gpt-5.4-nano"
+  )
+  expect_equal(
+    nrouter:::nrouter_endpoint_path("model", "openai/gpt-5.4-nano"),
+    "/models/openai/gpt-5.4-nano"
+  )
+})

@@ -498,9 +498,57 @@ public class NRouter @JvmOverloads constructor(
     private fun pathSegment(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.toString()).replace("+", "%20")
 
+    private fun hasForbiddenModelChars(value: String, rejectSlash: Boolean): Boolean {
+        for (ch in value) {
+            val code = ch.code
+            if (code <= 0x1F || code == 0x7F || ch == '\\' || ch == '?' || ch == '#' || (rejectSlash && ch == '/')) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun decodePercentOnce(value: String): String {
+        val out = java.io.ByteArrayOutputStream(value.length)
+        var i = 0
+        while (i < value.length) {
+            val c = value[i]
+            if (c == '%' && i + 2 < value.length) {
+                val hi = Character.digit(value[i + 1], 16)
+                val lo = Character.digit(value[i + 2], 16)
+                if (hi >= 0 && lo >= 0) {
+                    out.write((hi shl 4) or lo)
+                    i += 3
+                    continue
+                }
+            }
+            val bytes = c.toString().toByteArray(StandardCharsets.UTF_8)
+            out.write(bytes, 0, bytes.size)
+            i++
+        }
+        return String(out.toByteArray(), StandardCharsets.UTF_8)
+    }
+
     // Model IDs are wildcard paths (for example `provider/model`), not one
-    // segment. Preserve their namespace separators while escaping each part.
-    private fun modelPath(value: String): String = value.split('/').joinToString("/") { pathSegment(it) }
+    // segment. Preserve their namespace separators while validating and escaping each part.
+    private fun modelPath(value: String): String {
+        if (value.isBlank()) {
+            throw NRouterError.Configuration("modelID must not be empty")
+        }
+        if (hasForbiddenModelChars(value, rejectSlash = false)) {
+            throw NRouterError.Configuration("modelID contains forbidden characters")
+        }
+        return value.split('/').joinToString("/") { segment ->
+            if (segment.isBlank() || segment == "." || segment == "..") {
+                throw NRouterError.Configuration("modelID contains invalid or dot-path segments")
+            }
+            val decoded = decodePercentOnce(segment)
+            if (decoded.isBlank() || decoded == "." || decoded == ".." || hasForbiddenModelChars(decoded, rejectSlash = true)) {
+                throw NRouterError.Configuration("modelID contains percent-encoded traversal or separator characters")
+            }
+            pathSegment(segment)
+        }
+    }
 
     /**
      * Run one call and read it, cancelling the call if the caller is cancelled.

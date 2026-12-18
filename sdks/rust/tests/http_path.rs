@@ -377,6 +377,62 @@ async fn named_helpers_cover_every_remaining_gateway_operation() {
         .contains("GET /v1/videos/video%2Fone/content"));
 }
 
+#[tokio::test]
+async fn model_id_rejects_traversal_and_injection_before_network_io() {
+    let dead_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let dead_addr = dead_listener.local_addr().unwrap();
+    drop(dead_listener);
+    let c = client(&format!("http://{dead_addr}/v1"));
+
+    for bad in [
+        "",
+        "  ",
+        ".",
+        "..",
+        "/openai/gpt-5.4-nano",
+        "openai/gpt-5.4-nano/",
+        "openai//gpt-5.4-nano",
+        "openai/ /gpt-5.4-nano",
+        "openai/../secret",
+        "openai/%2e%2e/admin",
+        "openai/%2E%2E/admin",
+        "%2e",
+        "%2e%2e",
+        "openai/%2f/admin",
+        "openai%2f..%2fadmin",
+        "openai\\secret",
+        "openai/%5c../admin",
+        "openai/gpt?x=1",
+        "openai/gpt%3Fx=1",
+        "openai/gpt#frag",
+        "openai/gpt%23frag",
+        "openai/gpt\n",
+        "openai/gpt\x00",
+        "openai/gpt%00",
+        "openai/gpt\x7f",
+    ] {
+        let err = c.model(bad).await.unwrap_err();
+        assert!(
+            matches!(err, NRouterError::Configuration(_)),
+            "expected Configuration error for {bad:?}, got {err:?}"
+        );
+    }
+
+    let (base1, rx1) = serve_once(200, "application/json", r#"{"id":"gpt-5.4-nano"}"#);
+    client(&base1).model("gpt-5.4-nano").await.expect("single");
+    assert!(rx1.recv().unwrap().contains("GET /v1/models/gpt-5.4-nano"));
+
+    let (base2, rx2) = serve_once(200, "application/json", r#"{"id":"openai/gpt-5.4-nano"}"#);
+    client(&base2)
+        .model("openai/gpt-5.4-nano")
+        .await
+        .expect("qualified");
+    assert!(rx2
+        .recv()
+        .unwrap()
+        .contains("GET /v1/models/openai/gpt-5.4-nano"));
+}
+
 // covers: SDK-10
 #[tokio::test]
 async fn a_codeless_guardrail_400_raises_the_guardrail_variant() {

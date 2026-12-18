@@ -1378,6 +1378,64 @@ final class ContractTests: XCTestCase {
             }
         }
     }
+
+    func testModelIDRejectsTraversalAndInjectionBeforeNetworkIO() async throws {
+        StubProtocol.captured = nil
+        StubProtocol.response = (200, ["content-type": "application/json"], Data(#"{"id":"ok"}"#.utf8))
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = try NRouter(
+            apiKey: "sk-nrouter-test",
+            session: URLSession(configuration: config)
+        )
+
+        let badIDs = [
+            "",
+            "  ",
+            ".",
+            "..",
+            "/openai/gpt-5.4-nano",
+            "openai/gpt-5.4-nano/",
+            "openai//gpt-5.4-nano",
+            "openai/ /gpt-5.4-nano",
+            "openai/../secret",
+            "openai/%2e%2e/admin",
+            "openai/%2E%2E/admin",
+            "%2e",
+            "%2e%2e",
+            "openai/%2f/admin",
+            "openai%2f..%2fadmin",
+            "openai\\secret",
+            "openai/%5c../admin",
+            "openai/gpt?x=1",
+            "openai/gpt%3Fx=1",
+            "openai/gpt#frag",
+            "openai/gpt%23frag",
+            "openai/gpt\n",
+            "openai/gpt\u{0000}",
+            "openai/gpt%00",
+            "openai/gpt\u{007f}",
+        ]
+        for bad in badIDs {
+            do {
+                _ = try await client.model(bad)
+                XCTFail("Expected NRouterError.configuration for \(bad)")
+            } catch let error as NRouterError {
+                if case .configuration = error {
+                    // expected
+                } else {
+                    XCTFail("Expected .configuration for \(bad), got \(error)")
+                }
+            }
+        }
+        XCTAssertNil(StubProtocol.captured, "invalid model IDs must not perform network IO")
+
+        _ = try await client.model("gpt-5.4-nano")
+        XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/models/gpt-5.4-nano")
+
+        _ = try await client.model("openai/gpt-5.4-nano")
+        XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/models/openai/gpt-5.4-nano")
+    }
 }
 
 /// Captures the request the SDK actually builds, so assertions are about the

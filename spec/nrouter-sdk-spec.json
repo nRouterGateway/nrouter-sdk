@@ -640,13 +640,100 @@
       "method": "GET",
       "path": "/v1/models",
       "sdk": "models.list()",
-      "features": []
+      "features": [],
+      "response_fields": {
+        "id": {
+          "type": "string",
+          "description": "Canonical model identifier (single-segment or provider/model)"
+        },
+        "object": {
+          "type": "string",
+          "value": "model",
+          "description": "Always 'model'"
+        },
+        "created": {
+          "type": "integer",
+          "description": "Unix timestamp integer (0 when omitted by catalog snapshot)"
+        },
+        "owned_by": {
+          "type": "string",
+          "value": "nrouter",
+          "description": "Always 'nrouter' (never the upstream provider)"
+        },
+        "nrouter_endpoints": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Gateway /v1/* paths on which this key may call the model"
+        }
+      },
+      "error_responses": {
+        "401": {
+          "code": "invalid_api_key",
+          "description": "Virtual-key authentication refused; see x-nr-auth-reason"
+        },
+        "503": {
+          "code": "service_unavailable",
+          "description": "Catalog projection or database temporarily unavailable"
+        }
+      }
     },
     {
       "method": "GET",
       "path": "/v1/models/{model_id}",
       "sdk": "models.retrieve()",
-      "features": []
+      "features": [],
+      "model_id_grammar": {
+        "description": "One or more non-empty '/' -separated segments matching Axum /v1/models/{*model_id}. Each valid segment is percent-encoded individually with '/' preserved between segments.",
+        "reject_empty_or_whitespace": true,
+        "reject_leading_trailing_or_empty_segments": true,
+        "reject_characters": ["\\", "?", "#"],
+        "reject_ascii_control_chars": "<= 0x1F or == 0x7F",
+        "reject_segments_before_and_after_percent_decode": [".", ".."],
+        "reject_decoded_characters": ["/", "\\", "?", "#"]
+      },
+      "response_fields": {
+        "id": {
+          "type": "string",
+          "description": "Canonical model identifier"
+        },
+        "object": {
+          "type": "string",
+          "value": "model",
+          "description": "Always 'model'"
+        },
+        "created": {
+          "type": "integer",
+          "description": "Unix timestamp integer (0 when omitted by catalog snapshot)"
+        },
+        "owned_by": {
+          "type": "string",
+          "value": "nrouter",
+          "description": "Always 'nrouter' (never the upstream provider)"
+        },
+        "nrouter_endpoints": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Gateway /v1/* paths on which this key may call the model"
+        }
+      },
+      "error_responses": {
+        "401": {
+          "code": "invalid_api_key",
+          "description": "Virtual-key authentication refused; see x-nr-auth-reason"
+        },
+        "403": {
+          "code": "key_model_not_allowed",
+          "description": "Virtual key is blocked or denied access to this model"
+        },
+        "404": {
+          "code": "model_not_found",
+          "description": "Model unknown or not visible to this key"
+        },
+        "503": {
+          "code": "service_unavailable",
+          "description": "Catalog projection or database temporarily unavailable"
+        }
+      }
     },
     {
       "method": "POST",

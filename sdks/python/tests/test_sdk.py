@@ -1,0 +1,193 @@
+"""Contract and model-discovery tests for the Python SDK."""
+
+from __future__ import annotations
+
+import json
+import pytest
+
+try:
+    import httpx2 as httpx
+except ImportError:
+    import httpx as httpx
+
+from nroutersdk import AsyncnRouter, nRouter, nRouterConfigurationError
+
+
+BAD_MODEL_IDS = [
+    "",
+    "  ",
+    ".",
+    "..",
+    "/openai/gpt-5.4-nano",
+    "openai/gpt-5.4-nano/",
+    "openai//gpt-5.4-nano",
+    "openai/ /gpt-5.4-nano",
+    "openai/../secret",
+    "openai/%2e%2e/admin",
+    "openai/%2E%2E/admin",
+    "%2e",
+    "%2e%2e",
+    "openai/%2f/admin",
+    "openai%2f..%2fadmin",
+    "openai\\secret",
+    "openai/%5c../admin",
+    "openai/gpt?x=1",
+    "openai/gpt%3Fx=1",
+    "openai/gpt#frag",
+    "openai/gpt%23frag",
+    "openai/gpt\n",
+    "openai/gpt\x00",
+    "openai/gpt%00",
+    "openai/gpt\x7f",
+]
+
+
+def _gateway_model_payload(model_id: str) -> dict:
+    return {
+        "id": model_id,
+        "object": "model",
+        "created": 0,
+        "owned_by": "nrouter",
+        "nrouter_endpoints": ["/v1/chat/completions"],
+    }
+
+
+def _mock_sync_client(seen_paths: list[str]) -> nRouter:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_paths.append(request.url.raw_path.decode("ascii"))
+        if request.url.path == "/v1/models":
+            body = {
+                "object": "list",
+                "data": [
+                    _gateway_model_payload("gpt-5.4-nano"),
+                    _gateway_model_payload("openai/gpt-5.4-nano"),
+                ],
+            }
+        else:
+            model_id = request.url.path.removeprefix("/v1/models/")
+            body = _gateway_model_payload(model_id)
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "application/json",
+                "x-nr-request-id": "req-py-models-1",
+            },
+            content=json.dumps(body).encode("utf-8"),
+        )
+
+    transport = httpx.MockTransport(handler)
+    return nRouter(
+        api_key="sk-nrouter-test-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=transport),
+    )
+
+
+def _mock_async_client(seen_paths: list[str]) -> AsyncnRouter:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        seen_paths.append(request.url.raw_path.decode("ascii"))
+        if request.url.path == "/v1/models":
+            body = {
+                "object": "list",
+                "data": [
+                    _gateway_model_payload("gpt-5.4-nano"),
+                    _gateway_model_payload("openai/gpt-5.4-nano"),
+                ],
+            }
+        else:
+            model_id = request.url.path.removeprefix("/v1/models/")
+            body = _gateway_model_payload(model_id)
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "application/json",
+                "x-nr-request-id": "req-py-models-async-1",
+            },
+            content=json.dumps(body).encode("utf-8"),
+        )
+
+    transport = httpx.MockTransport(handler)
+    return AsyncnRouter(
+        api_key="sk-nrouter-test-key",
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.AsyncClient(transport=transport),
+    )
+
+
+def test_sync_models_list_and_retrieve_parse_gateway_shape():
+    seen: list[str] = []
+    with _mock_sync_client(seen) as client:
+        listed = client.models.list()
+        assert len(listed.data) == 2
+        assert listed.data[0].id == "gpt-5.4-nano"
+        assert listed.data[0].created == 0
+        assert listed.data[0].owned_by == "nrouter"
+        assert listed.data[0].nrouter_endpoints == ["/v1/chat/completions"]  # type: ignore[attr-defined]
+
+        retrieved = client.models.retrieve("openai/gpt-5.4-nano")
+        assert retrieved.created == 0
+        assert retrieved.owned_by == "nrouter"
+        assert retrieved.nrouter_endpoints == ["/v1/chat/completions"]  # type: ignore[attr-defined]
+
+        native_single = client.nrouter_models.retrieve("gpt-5.4-nano")
+        assert native_single["id"] == "gpt-5.4-nano"
+        assert native_single["created"] == 0
+        assert native_single["owned_by"] == "nrouter"
+        assert native_single["nrouter_endpoints"] == ["/v1/chat/completions"]
+
+        native_qualified = client.nrouter_models.get("openai/gpt-5.4-nano")
+        assert native_qualified["id"] == "openai/gpt-5.4-nano"
+        assert "/v1/models/gpt-5.4-nano" in seen
+        assert "/v1/models/openai/gpt-5.4-nano" in seen
+
+
+@pytest.mark.asyncio
+async def test_async_models_list_and_retrieve_parse_gateway_shape():
+    seen: list[str] = []
+    async with _mock_async_client(seen) as client:
+        listed = await client.models.list()
+        assert len(listed.data) == 2
+        assert listed.data[1].id == "openai/gpt-5.4-nano"
+        assert listed.data[1].created == 0
+        assert listed.data[1].owned_by == "nrouter"
+        assert listed.data[1].nrouter_endpoints == ["/v1/chat/completions"]  # type: ignore[attr-defined]
+
+        retrieved = await client.models.retrieve("openai/gpt-5.4-nano")
+        assert retrieved.created == 0
+        assert retrieved.owned_by == "nrouter"
+        assert retrieved.nrouter_endpoints == ["/v1/chat/completions"]  # type: ignore[attr-defined]
+
+        native_single = await client.nrouter_models.retrieve("gpt-5.4-nano")
+        assert native_single["id"] == "gpt-5.4-nano"
+
+        native_qualified = await client.nrouter_models.get("openai/gpt-5.4-nano")
+        assert native_qualified["id"] == "openai/gpt-5.4-nano"
+        assert "/v1/models/gpt-5.4-nano" in seen
+        assert "/v1/models/openai/gpt-5.4-nano" in seen
+
+
+@pytest.mark.parametrize("bad_id", BAD_MODEL_IDS)
+def test_sync_rejects_traversal_and_injection_before_network(bad_id: str):
+    seen: list[str] = []
+    with _mock_sync_client(seen) as client:
+        with pytest.raises(nRouterConfigurationError):
+            client.nrouter_models.retrieve(bad_id)
+        with pytest.raises(nRouterConfigurationError):
+            client.nrouter_models.get(bad_id)
+        with pytest.raises(nRouterConfigurationError):
+            client.models.retrieve(bad_id)
+    assert seen == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_id", BAD_MODEL_IDS)
+async def test_async_rejects_traversal_and_injection_before_network(bad_id: str):
+    seen: list[str] = []
+    async with _mock_async_client(seen) as client:
+        with pytest.raises(nRouterConfigurationError):
+            await client.nrouter_models.retrieve(bad_id)
+        with pytest.raises(nRouterConfigurationError):
+            await client.nrouter_models.get(bad_id)
+        with pytest.raises(nRouterConfigurationError):
+            await client.models.retrieve(bad_id)
+    assert seen == []

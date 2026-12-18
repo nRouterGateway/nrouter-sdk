@@ -40,6 +40,7 @@ import sys
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 # This module keeps its own transport and its own report shape. What it borrows
 # is the directory's shared CONTRACTS: `--json` puts exactly one JSON document
@@ -75,6 +76,84 @@ DEFAULT_PROBE_MODEL = resolve_model()
 # models legitimately lists two, so a built-in floor of ten reported a correct
 # gateway as broken. A floor now exists only when an operator asks for one.
 MIN_MODELS_ENV = "NROUTER_HEALTH_MIN_MODELS"
+
+INTERNAL_LEAK_KEYS = frozenset({
+    "cogs",
+    "regional_cogs",
+    "provider_account_id",
+    "key_vault_secret_name",
+    "api_key",
+    "api_base",
+    "pending_changes",
+})
+
+
+def find_internal_leak(value: Any, path: str = "") -> Optional[str]:
+    """Return the first internal/buy-side key path leaked in a response payload, or None."""
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            key_str = str(key)
+            key_lower = key_str.lower()
+            here = f"{path}.{key_str}" if path else key_str
+            if key_lower in INTERNAL_LEAK_KEYS or key_lower.startswith("mo_"):
+                return here
+            nested = find_internal_leak(inner, here)
+            if nested is not None:
+                return nested
+    elif isinstance(value, list):
+        for idx, inner in enumerate(value):
+            nested = find_internal_leak(inner, f"{path}[{idx}]")
+            if nested is not None:
+                return nested
+    return None
+
+
+def validate_model_entry(entry: Any) -> Optional[str]:
+    """Validate one gateway model descriptor against the public /v1/models contract."""
+    if not isinstance(entry, dict):
+        return "model entry is not a JSON object"
+    model_id = entry.get("id")
+    if not isinstance(model_id, str) or not model_id.strip():
+        return "model entry missing non-empty string 'id'"
+    if entry.get("owned_by") != "nrouter":
+        return f"model '{model_id}' has owned_by={entry.get('owned_by')!r}; expected 'nrouter'"
+    created = entry.get("created")
+    if type(created) is not int:
+        return f"model '{model_id}' has non-integer created={created!r}"
+    endpoints = entry.get("nrouter_endpoints")
+    if (
+        not isinstance(endpoints, list)
+        or not endpoints
+        or not all(isinstance(ep, str) and ep.startswith("/") for ep in endpoints)
+    ):
+        return f"model '{model_id}' missing non-empty nrouter_endpoints string list"
+    leak = find_internal_leak(entry)
+    if leak is not None:
+        return f"model '{model_id}' leaked internal field '{leak}'"
+    return None
+
+
+def encode_model_path(model_id: str) -> str:
+    """Validate and percent-encode each segment of model_id, preserving '/'."""
+    from urllib.parse import unquote
+
+    if not isinstance(model_id, str) or not model_id.strip():
+        raise ValueError("model_id must be a non-empty string")
+    if any(ord(c) <= 0x1F or ord(c) == 0x7F or c in ("\\", "?", "#") for c in model_id):
+        raise ValueError("model_id contains forbidden characters")
+    encoded: List[str] = []
+    for seg in model_id.split("/"):
+        if not seg.strip() or seg in (".", ".."):
+            raise ValueError("model_id contains invalid or dot-path segments")
+        decoded = unquote(seg)
+        if (
+            not decoded.strip()
+            or decoded in (".", "..")
+            or any(ord(c) <= 0x1F or ord(c) == 0x7F or c in ("/", "\\", "?", "#") for c in decoded)
+        ):
+            raise ValueError("model_id contains percent-encoded traversal or separator characters")
+        encoded.append(quote(seg, safe=""))
+    return "/".join(encoded)
 
 
 def resolve_min_models() -> Optional[int]:
@@ -219,7 +298,7 @@ class ModelCurlHealthCheck:
         return headers
 
     def check_models_catalog(self) -> Dict[str, Any]:
-        """Verify GET /v1/models catalog endpoint and provider distribution."""
+        """Verify GET /v1/models catalog endpoint (metadata-only, zero paid spend)."""
         endpoint = f"{self.base_url}/models"
         args = self._auth_headers() + [endpoint]
         status, headers, body, latency = self.curl_fn(args)
@@ -229,56 +308,71 @@ class ModelCurlHealthCheck:
         models_count = 0
         providers_map: Dict[str, int] = {}
         sample_models: List[str] = []
+        catalog_ids: List[str] = []
+        request_id = headers.get("x-nr-request-id", "").strip()
 
         min_models = resolve_min_models()
 
         if status == 200:
-            try:
-                data = json.loads(body)
-                model_list = data.get("data", [])
-                if isinstance(model_list, list):
-                    models_count = len(model_list)
-                    sample_models = [m.get("id", "") for m in model_list[:10] if isinstance(m, dict)]
-                    for m in model_list:
-                        if isinstance(m, dict) and "id" in m:
-                            prov = extract_provider(str(m["id"]))
+            if not request_id:
+                error_msg = "GET /v1/models response missing non-empty x-nr-request-id header"
+            else:
+                try:
+                    data = json.loads(body)
+                    leak = find_internal_leak(data)
+                    model_list = data.get("data", []) if isinstance(data, dict) else None
+                    if leak is not None:
+                        error_msg = f"GET /v1/models leaked internal field '{leak}'"
+                    elif isinstance(model_list, list):
+                        models_count = len(model_list)
+                        catalog_ids = [
+                            m.get("id", "")
+                            for m in model_list
+                            if isinstance(m, dict) and isinstance(m.get("id"), str) and m.get("id", "").strip()
+                        ]
+                        sample_models = catalog_ids[:10]
+                        for mid in catalog_ids:
+                            prov = extract_provider(str(mid))
                             providers_map[prov] = providers_map.get(prov, 0) + 1
 
-                    # Every entry must NAME a model. An entry with a missing,
-                    # non-string or empty id cannot be requested by any client,
-                    # so it is a catalog defect however many siblings it has —
-                    # and the old count-only gate could not see it at all.
-                    unnamed = [
-                        index
-                        for index, entry in enumerate(model_list)
-                        if not isinstance(entry, dict)
-                        or not isinstance(entry.get("id"), str)
-                        or not entry.get("id", "").strip()
-                    ]
+                        unnamed = [
+                            index
+                            for index, entry in enumerate(model_list)
+                            if not isinstance(entry, dict)
+                            or not isinstance(entry.get("id"), str)
+                            or not entry.get("id", "").strip()
+                        ]
+                        contract_errors = [
+                            f"[{index}] {err}"
+                            for index, entry in enumerate(model_list)
+                            if (err := validate_model_entry(entry)) is not None
+                        ]
 
-                    if models_count < 1:
-                        error_msg = (
-                            "the catalog is EMPTY: GET /v1/models returned zero entries, so this "
-                            "key can reach no model at all"
-                        )
-                    elif unnamed:
-                        error_msg = (
-                            f"{len(unnamed)} of {models_count} catalog entries carry no usable "
-                            f"string 'id' (positions {unnamed[:5]}) — a client cannot request them"
-                        )
-                    elif min_models is not None and models_count < min_models:
-                        error_msg = (
-                            f"the catalog lists {models_count} models, below the floor the operator "
-                            f"set with {MIN_MODELS_ENV}={min_models}. This is a PLANE expectation, "
-                            "not a gateway contract: a virtual key scoped to a few models "
-                            "legitimately lists a few."
-                        )
+                        if models_count < 1:
+                            error_msg = (
+                                "the catalog is EMPTY: GET /v1/models returned zero entries, so this "
+                                "key can reach no model at all"
+                            )
+                        elif unnamed:
+                            error_msg = (
+                                f"{len(unnamed)} of {models_count} catalog entries carry no usable "
+                                f"string 'id' (positions {unnamed[:5]}) — a client cannot request them"
+                            )
+                        elif contract_errors:
+                            error_msg = "; ".join(contract_errors[:3])
+                        elif min_models is not None and models_count < min_models:
+                            error_msg = (
+                                f"the catalog lists {models_count} models, below the floor the operator "
+                                f"set with {MIN_MODELS_ENV}={min_models}. This is a PLANE expectation, "
+                                "not a gateway contract: a virtual key scoped to a few models "
+                                "legitimately lists a few."
+                            )
+                        else:
+                            passed = True
                     else:
-                        passed = True
-                else:
-                    error_msg = "Field 'data' in response is not a list"
-            except Exception as exc:
-                error_msg = f"Failed to parse models JSON response: {exc}"
+                        error_msg = "Field 'data' in response is not a list"
+                except Exception as exc:
+                    error_msg = f"Failed to parse models JSON response: {exc}"
         else:
             error_msg = f"HTTP {status}: {sanitize(body)}"
 
@@ -291,13 +385,107 @@ class ModelCurlHealthCheck:
             "not_configured": False,
             "http_status": status,
             "latency_ms": latency,
-            "request_id": headers.get("x-nr-request-id", "N/A"),
+            "request_id": request_id or "N/A",
             "models_count": models_count,
             # Reported, never judged, unless the operator set a floor.
             "min_models_required": min_models,
             "providers_count": len(providers_map),
             "providers_distribution": dict(sorted(providers_map.items(), key=lambda item: -item[1])),
             "sample_models": sample_models,
+            "catalog_ids": catalog_ids,
+            "error": error_msg,
+        }
+        self.results.append(res)
+        return res
+
+    def check_model_retrieve(self, model_id: str) -> Dict[str, Any]:
+        """Verify GET /v1/models/{id} metadata endpoint (zero paid inference spend)."""
+        encoded_path = encode_model_path(model_id)
+        endpoint = f"{self.base_url}/models/{encoded_path}"
+        args = self._auth_headers() + [endpoint]
+        status, headers, body, latency = self.curl_fn(args)
+
+        passed = False
+        error_msg = None
+        request_id = headers.get("x-nr-request-id", "").strip()
+
+        if status == 200:
+            if not request_id:
+                error_msg = "GET /v1/models/{id} response missing non-empty x-nr-request-id header"
+            else:
+                try:
+                    data = json.loads(body)
+                    if not isinstance(data, dict):
+                        error_msg = "GET /v1/models/{id} did not return a JSON object"
+                    elif data.get("object") != "model":
+                        error_msg = f"expected object='model', got {data.get('object')!r}"
+                    else:
+                        entry_err = validate_model_entry(data)
+                        if entry_err is not None:
+                            error_msg = entry_err
+                        else:
+                            passed = True
+                except Exception as exc:
+                    error_msg = f"Failed to parse model detail JSON response: {exc}"
+        else:
+            error_msg = f"HTTP {status}: {sanitize(body)}"
+
+        res = {
+            "check": "model_retrieve",
+            "name": f"Model Detail (GET /v1/models/{model_id})",
+            "method": "GET",
+            "endpoint": f"/v1/models/{encoded_path}",
+            "passed": passed,
+            "not_configured": False,
+            "http_status": status,
+            "latency_ms": latency,
+            "request_id": request_id or "N/A",
+            "error": error_msg,
+        }
+        self.results.append(res)
+        return res
+
+    def check_model_not_found(self) -> Dict[str, Any]:
+        """Verify GET /v1/models/{unknown} returns 404 model_not_found (metadata-only)."""
+        unknown_id = "nrouter/nonexistent-catalog-probe-0000"
+        endpoint = f"{self.base_url}/models/{unknown_id}"
+        args = self._auth_headers() + [endpoint]
+        status, headers, body, latency = self.curl_fn(args)
+
+        passed = False
+        error_msg = None
+        request_id = headers.get("x-nr-request-id", "").strip()
+
+        if status == 404:
+            if not request_id:
+                error_msg = "404 model_not_found response missing non-empty x-nr-request-id header"
+            else:
+                try:
+                    data = json.loads(body)
+                    leak = find_internal_leak(data)
+                    err_node = data.get("error", {}) if isinstance(data, dict) else {}
+                    code = err_node.get("code") if isinstance(err_node, dict) else None
+                    if leak is not None:
+                        error_msg = f"404 response leaked internal field '{leak}'"
+                    elif code != "model_not_found":
+                        error_msg = f"expected error.code='model_not_found', got {code!r}"
+                    else:
+                        passed = True
+                except Exception as exc:
+                    error_msg = f"Failed to parse 404 error JSON response: {exc}"
+        else:
+            error_msg = f"Expected HTTP 404 model_not_found, got HTTP {status}: {sanitize(body)}"
+
+        res = {
+            "check": "model_not_found",
+            "name": "Unknown Model Refusal (GET /v1/models/{unknown} -> 404)",
+            "method": "GET",
+            "endpoint": f"/v1/models/{unknown_id}",
+            "passed": passed,
+            "not_configured": False,
+            "http_status": status,
+            "latency_ms": latency,
+            "request_id": request_id or "N/A",
             "error": error_msg,
         }
         self.results.append(res)
@@ -370,6 +558,10 @@ class ModelCurlHealthCheck:
         """Run full model and provider health check suite."""
         self.results.clear()
         catalog_res = self.check_models_catalog()
+        catalog_ids = catalog_res.get("catalog_ids") or []
+        retrieve_target = self.model if self.model in catalog_ids else (catalog_ids[0] if catalog_ids else self.model)
+        self.check_model_retrieve(retrieve_target)
+        self.check_model_not_found()
         probe_res = self.check_provider_inference_probe()
 
         # NOT-CONFIGURED is not a pass: it is recorded, counted and surfaced as
@@ -495,21 +687,34 @@ def _run_self_test_body() -> int:
             mock_body = json.dumps({
                 "object": "list",
                 "data": [
-                    {"id": "openai/gpt-4o", "object": "model", "owned_by": "openai"},
-                    {"id": "openai/gpt-4o-mini", "object": "model", "owned_by": "openai"},
-                    {"id": "anthropic/claude-3-5-sonnet", "object": "model", "owned_by": "anthropic"},
-                    {"id": "anthropic/claude-3-haiku", "object": "model", "owned_by": "anthropic"},
-                    {"id": "google/gemini-1.5-pro", "object": "model", "owned_by": "google"},
-                    {"id": "google/gemini-1.5-flash", "object": "model", "owned_by": "google"},
-                    {"id": "meta/llama-3.1-70b", "object": "model", "owned_by": "meta"},
-                    {"id": "mistral/mistral-large", "object": "model", "owned_by": "mistral"},
-                    {"id": "deepseek/deepseek-chat", "object": "model", "owned_by": "deepseek"},
-                    {"id": "qwen/qwen-2.5-72b", "object": "model", "owned_by": "alibaba"},
-                    {"id": "nrouter/auto", "object": "model", "owned_by": "nrouter"},
+                    {"id": "openai/gpt-4o", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "openai/gpt-4o-mini", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "anthropic/claude-3-5-sonnet", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/messages"]},
+                    {"id": "anthropic/claude-3-haiku", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/messages"]},
+                    {"id": "google/gemini-1.5-pro", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "google/gemini-1.5-flash", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "meta/llama-3.1-70b", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "mistral/mistral-large", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "deepseek/deepseek-chat", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "qwen/qwen-2.5-72b", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+                    {"id": "nrouter/auto", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions", "/v1/messages", "/v1/responses"]},
                 ],
             })
             headers = {"x-nr-request-id": "req-mock-models-catalog", "content-type": "application/json"}
             return 200, headers, mock_body, 12.5
+        elif endpoint.endswith("/models/nrouter/nonexistent-catalog-probe-0000"):
+            return 404, {"x-nr-request-id": "req-mock-model-404", "content-type": "application/json"}, json.dumps({
+                "error": {"type": "gateway_error", "code": "model_not_found", "message": "model not found"}
+            }), 4.0
+        elif "/models/" in endpoint:
+            model_id = endpoint.split("/models/", 1)[1]
+            return 200, {"x-nr-request-id": "req-mock-model-detail", "content-type": "application/json"}, json.dumps({
+                "id": model_id,
+                "object": "model",
+                "created": 0,
+                "owned_by": "nrouter",
+                "nrouter_endpoints": ["/v1/chat/completions"],
+            }), 6.0
         elif endpoint.endswith("/chat/completions"):
             mock_body = json.dumps({
                 "id": "chatcmpl-mock123",
@@ -542,6 +747,96 @@ def _run_self_test_body() -> int:
     md = checker.render_markdown_summary(result)
     assert "nRouter Pure-Curl Health Check: Models & Providers" in md, "Missing title in markdown"
     assert "Provider Distribution" in md, "Missing provider distribution table"
+
+    # RED-FIRST metadata-only catalog hardening checks:
+    catalog_check = next((c for c in result["checks"] if c["check"] == "models_catalog"), None)
+    retrieve_check = next((c for c in result["checks"] if c["check"] == "model_retrieve"), None)
+    not_found_check = next((c for c in result["checks"] if c["check"] == "model_not_found"), None)
+    assert catalog_check is not None and catalog_check["passed"] is True
+    assert retrieve_check is not None and retrieve_check["passed"] is True, "check_model_retrieve must run in run_all"
+    assert not_found_check is not None and not_found_check["passed"] is True, "check_model_not_found must run in run_all"
+
+    # Missing x-nr-request-id must FAIL catalog check
+    def mock_missing_req_id(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
+        if args[-1].endswith("/models"):
+            return 200, {}, json.dumps({
+                "object": "list",
+                "data": [{"id": "openai/gpt-4o", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]}],
+            }), 5.0
+        return 200, {"x-nr-request-id": "req-ok"}, json.dumps({"choices": [{"message": {"content": "pong"}}]}), 5.0
+
+    missing_req = ModelCurlHealthCheck(
+        base_url="https://mock.api.nrouter.ai/v1",
+        api_key="sk-nrouter-mock-key-for-test",
+        curl_fn=mock_missing_req_id,
+    ).check_models_catalog()
+    assert missing_req["passed"] is False, "missing x-nr-request-id must fail"
+
+    # Upstream owned_by != "nrouter" must FAIL catalog check
+    def mock_wrong_owned_by(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
+        return 200, {"x-nr-request-id": "req-owned"}, json.dumps({
+            "object": "list",
+            "data": [{"id": "openai/gpt-4o", "object": "model", "created": 0, "owned_by": "openai", "nrouter_endpoints": ["/v1/chat/completions"]}],
+        }), 5.0
+
+    wrong_owned = ModelCurlHealthCheck(
+        base_url="https://mock.api.nrouter.ai/v1",
+        api_key="sk-nrouter-mock-key-for-test",
+        curl_fn=mock_wrong_owned_by,
+    ).check_models_catalog()
+    assert wrong_owned["passed"] is False, "owned_by != 'nrouter' must fail"
+
+    # Internal leak (cogs / mo_* / provider_account_id) must FAIL catalog check
+    def mock_internal_leak(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
+        return 200, {"x-nr-request-id": "req-leak"}, json.dumps({
+            "object": "list",
+            "data": [{"id": "openai/gpt-4o", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"], "cogs": 0.01}],
+        }), 5.0
+
+    leaked = ModelCurlHealthCheck(
+        base_url="https://mock.api.nrouter.ai/v1",
+        api_key="sk-nrouter-mock-key-for-test",
+        curl_fn=mock_internal_leak,
+    ).check_models_catalog()
+    assert leaked["passed"] is False, "internal leak field must fail"
+
+    # Non-integer created (or bool) and missing nrouter_endpoints must FAIL
+    for bad_entry in (
+        {"id": "openai/gpt-4o", "object": "model", "created": "0", "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+        {"id": "openai/gpt-4o", "object": "model", "created": True, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]},
+        {"id": "openai/gpt-4o", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": []},
+    ):
+        bad_res = ModelCurlHealthCheck(
+            base_url="https://mock.api.nrouter.ai/v1",
+            api_key="sk-nrouter-mock-key-for-test",
+            curl_fn=lambda _args, _t=25, e=bad_entry: (
+                200,
+                {"x-nr-request-id": "req-bad-entry"},
+                json.dumps({"object": "list", "data": [e]}),
+                5.0,
+            ),
+        ).check_models_catalog()
+        assert bad_res["passed"] is False, f"invalid entry must fail: {bad_entry!r}"
+
+    # 404 probe returning 200 or missing x-nr-request-id must FAIL
+    bad_404 = ModelCurlHealthCheck(
+        base_url="https://mock.api.nrouter.ai/v1",
+        api_key="sk-nrouter-mock-key-for-test",
+        curl_fn=lambda _args, _t=25: (200, {"x-nr-request-id": "req-200"}, "{}", 5.0),
+    ).check_model_not_found()
+    assert bad_404["passed"] is False, "200 on unknown model probe must fail"
+
+    bad_detail = ModelCurlHealthCheck(
+        base_url="https://mock.api.nrouter.ai/v1",
+        api_key="sk-nrouter-mock-key-for-test",
+        curl_fn=lambda _args, _t=25: (
+            200,
+            {},
+            json.dumps({"id": "openai/gpt-4o", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/chat/completions"]}),
+            5.0,
+        ),
+    ).check_model_retrieve("openai/gpt-4o")
+    assert bad_detail["passed"] is False, "missing x-nr-request-id on detail probe must fail"
 
     # Test failure branch
     def mock_failing_curl(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
@@ -579,10 +874,22 @@ def _run_self_test_body() -> int:
             return 200, {"x-nr-request-id": "req-scoped-catalog"}, json.dumps({
                 "object": "list",
                 "data": [
-                    {"id": "claude-haiku-4-5", "object": "model"},
-                    {"id": "claude-sonnet-4-6", "object": "model"},
+                    {"id": "claude-haiku-4-5", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/messages"]},
+                    {"id": "claude-sonnet-4-6", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/messages"]},
                 ],
             }), 11.0
+        if endpoint.endswith("/models/nrouter/nonexistent-catalog-probe-0000"):
+            return 404, {"x-nr-request-id": "req-scoped-404"}, json.dumps({
+                "error": {"type": "gateway_error", "code": "model_not_found", "message": "model not found"}
+            }), 5.0
+        if endpoint.endswith("/models/claude-haiku-4-5"):
+            return 200, {"x-nr-request-id": "req-scoped-detail"}, json.dumps({
+                "id": "claude-haiku-4-5",
+                "object": "model",
+                "created": 0,
+                "owned_by": "nrouter",
+                "nrouter_endpoints": ["/v1/messages"],
+            }), 6.0
         if endpoint.endswith("/messages"):
             # The Anthropic-shaped wire puts the completion at content[0].text,
             # NOT at choices[0].message.content.
@@ -636,7 +943,15 @@ def _run_self_test_body() -> int:
     # denial, which is the opposite of what it is for.
     def mock_model_denied(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
         if args[-1].endswith("/models"):
-            return 200, {}, json.dumps({"data": [{"id": "m-1", "object": "model"}]}), 5.0
+            return 200, {"x-nr-request-id": "req-denied-cat"}, json.dumps({
+                "data": [{"id": "m-1", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/messages"]}]
+            }), 5.0
+        if args[-1].endswith("/models/nrouter/nonexistent-catalog-probe-0000"):
+            return 404, {"x-nr-request-id": "req-denied-404"}, json.dumps({"error": {"code": "model_not_found"}}), 5.0
+        if "/models/" in args[-1]:
+            return 200, {"x-nr-request-id": "req-denied-det"}, json.dumps({
+                "id": "m-1", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/messages"]
+            }), 5.0
         return 403, {"x-nr-auth-reason": "key_model_not_allowed"}, json.dumps({
             "error": {"message": "this API key is not allowed to use this model", "type": "gateway_error"}
         }), 6.0
@@ -675,6 +990,8 @@ def _run_self_test_body() -> int:
         return record
 
     absent.check_models_catalog = absent_check("models_catalog")  # type: ignore[method-assign]
+    absent.check_model_retrieve = lambda _model_id: absent_check("model_retrieve")()  # type: ignore[method-assign]
+    absent.check_model_not_found = absent_check("model_not_found")  # type: ignore[method-assign]
     absent.check_provider_inference_probe = absent_check("model_probe")  # type: ignore[method-assign]
     absent_result = absent.run_all()
     assert absent_result["not_configured_checks"] == len(absent_result["checks"]), absent_result
@@ -706,8 +1023,10 @@ def _run_self_test_body() -> int:
 
     def mock_empty_catalog(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
         if args[-1].endswith("/models"):
-            return 200, {}, json.dumps({"object": "list", "data": []}), 4.0
-        return 200, {}, json.dumps({"content": [{"type": "text", "text": "ok"}]}), 4.0
+            return 200, {"x-nr-request-id": "req-empty-cat"}, json.dumps({"object": "list", "data": []}), 4.0
+        if args[-1].endswith("/models/nrouter/nonexistent-catalog-probe-0000"):
+            return 404, {"x-nr-request-id": "req-empty-404"}, json.dumps({"error": {"code": "model_not_found"}}), 4.0
+        return 200, {"x-nr-request-id": "req-empty-ok"}, json.dumps({"content": [{"type": "text", "text": "ok"}]}), 4.0
 
     empty_catalog = ModelCurlHealthCheck(
         base_url="https://mock.api.nrouter.ai/v1",
@@ -720,8 +1039,15 @@ def _run_self_test_body() -> int:
 
     def mock_unnamed_model(args: List[str], timeout_s: int = 25) -> Tuple[int, Dict[str, str], str, float]:
         if args[-1].endswith("/models"):
-            return 200, {}, json.dumps({"data": [{"id": "ok-1"}, {"id": 7}]}), 4.0
-        return 200, {}, json.dumps({"content": [{"type": "text", "text": "ok"}]}), 4.0
+            return 200, {"x-nr-request-id": "req-unnamed-cat"}, json.dumps({
+                "data": [
+                    {"id": "ok-1", "object": "model", "created": 0, "owned_by": "nrouter", "nrouter_endpoints": ["/v1/messages"]},
+                    {"id": 7},
+                ]
+            }), 4.0
+        if args[-1].endswith("/models/nrouter/nonexistent-catalog-probe-0000"):
+            return 404, {"x-nr-request-id": "req-unnamed-404"}, json.dumps({"error": {"code": "model_not_found"}}), 4.0
+        return 200, {"x-nr-request-id": "req-unnamed-ok"}, json.dumps({"content": [{"type": "text", "text": "ok"}]}), 4.0
 
     unnamed = ModelCurlHealthCheck(
         base_url="https://mock.api.nrouter.ai/v1",
