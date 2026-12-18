@@ -19,7 +19,9 @@
 export type NRouterModel = {
   id: string;
   object?: string;
+  created?: number;
   owned_by?: string;
+  nrouter_endpoints?: string[];
   [key: string]: unknown;
 };
 
@@ -1413,8 +1415,50 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Encoding each component protects spaces, query markers and fragments without
  * changing the gateway's model-id semantics.
  */
+function hasForbiddenModelChars(value: string, rejectSlash: boolean): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+    const ch = value[i];
+    if (ch === '\\' || ch === '?' || ch === '#') return true;
+    if (rejectSlash && ch === '/') return true;
+  }
+  return false;
+}
+
+function decodePercentOnce(value: string): string {
+  return value.replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16))
+  );
+}
+
 function encodeModelId(modelId: string): string {
-  return modelId.split('/').map(encodeURIComponent).join('/');
+  if (typeof modelId !== 'string' || modelId.trim() === '') {
+    throw new TypeError('modelId must be a non-empty string.');
+  }
+  if (hasForbiddenModelChars(modelId, false)) {
+    throw new TypeError(
+      'modelId contains forbidden characters (\\, ?, #, or ASCII control characters).'
+    );
+  }
+  const segments = modelId.split('/');
+  const encoded: string[] = [];
+  for (const segment of segments) {
+    if (segment.trim() === '' || segment === '.' || segment === '..') {
+      throw new TypeError('modelId contains invalid or dot-path segments.');
+    }
+    const decoded = decodePercentOnce(segment);
+    if (
+      decoded.trim() === '' ||
+      decoded === '.' ||
+      decoded === '..' ||
+      hasForbiddenModelChars(decoded, true)
+    ) {
+      throw new TypeError('modelId contains invalid or traversal percent-encoded segments.');
+    }
+    encoded.push(encodeURIComponent(segment));
+  }
+  return encoded.join('/');
 }
 
 async function fetchCapabilities(client: RawRequester): Promise<NRouterCapabilities> {

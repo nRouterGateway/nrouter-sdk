@@ -624,9 +624,68 @@ class NRouter {
   /// `GET /models` — what this key is allowed to route to.
   Future<NRouterResponse> models() => get('/models');
 
+  static bool _hasForbiddenModelChars(String value, {required bool rejectSlash}) {
+    for (final code in value.codeUnits) {
+      if (code <= 0x1F || code == 0x7F || code == 0x5C || code == 0x3F || code == 0x23 || (rejectSlash && code == 0x2F)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static String _decodePercentOnce(String value) {
+    final bytes = utf8.encode(value);
+    final out = <int>[];
+    int hexVal(int b) {
+      if (b >= 0x30 && b <= 0x39) return b - 0x30;
+      if (b >= 0x41 && b <= 0x46) return b - 0x41 + 10;
+      if (b >= 0x61 && b <= 0x66) return b - 0x61 + 10;
+      return -1;
+    }
+
+    for (var i = 0; i < bytes.length; i++) {
+      if (bytes[i] == 0x25 && i + 2 < bytes.length) {
+        final hi = hexVal(bytes[i + 1]);
+        final lo = hexVal(bytes[i + 2]);
+        if (hi >= 0 && lo >= 0) {
+          out.add((hi << 4) | lo);
+          i += 2;
+          continue;
+        }
+      }
+      out.add(bytes[i]);
+    }
+    return utf8.decode(out, allowMalformed: true);
+  }
+
+  static void _validateModelId(String modelId) {
+    if (modelId.trim().isEmpty) {
+      throw const NRouterConfigurationError('modelId must not be empty.');
+    }
+    if (_hasForbiddenModelChars(modelId, rejectSlash: false)) {
+      throw const NRouterConfigurationError('modelId contains forbidden characters.');
+    }
+    for (final segment in modelId.split('/')) {
+      if (segment.trim().isEmpty || segment == '.' || segment == '..') {
+        throw const NRouterConfigurationError('modelId contains invalid or dot-path segments.');
+      }
+      final decoded = _decodePercentOnce(segment);
+      if (decoded.trim().isEmpty ||
+          decoded == '.' ||
+          decoded == '..' ||
+          _hasForbiddenModelChars(decoded, rejectSlash: true)) {
+        throw const NRouterConfigurationError(
+          'modelId contains percent-encoded traversal or separator characters.',
+        );
+      }
+    }
+  }
+
   /// `GET /models/{model_id}` — one model visible to this key.
-  Future<NRouterResponse> model(String modelId) =>
-      get('/models/${modelId.split('/').map(Uri.encodeComponent).join('/')}');
+  Future<NRouterResponse> model(String modelId) async {
+    _validateModelId(modelId);
+    return get('/models/${modelId.split('/').map(Uri.encodeComponent).join('/')}');
+  }
 
   /// `POST /videos` — starts a video generation job.
   Future<NRouterResponse> createVideo(Map<String, dynamic> body) =>

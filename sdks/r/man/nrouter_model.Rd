@@ -9,7 +9,7 @@ nrouter_model(client, model_id)
 \arguments{
 \item{client}{An \code{nrouter_client}.}
 
-\item{model_id}{Model identifier. It is encoded as one URL path segment.}
+\item{model_id}{Model identifier (single-segment or \code{provider/model}). Each validated segment is percent-encoded individually with \code{/} preserved between segments.}
 }
 \value{
 A list with \code{body}, \code{meta} and \code{status_code}.

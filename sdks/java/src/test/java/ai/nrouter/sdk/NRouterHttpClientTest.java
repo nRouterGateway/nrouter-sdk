@@ -295,7 +295,7 @@ class NRouterHttpClientTest {
             assertArrayEquals(new byte[] {0, 1, 2, (byte) 255}, client.audioSpeech(json).body());
             client.audioTranscriptions("sample.wav", new byte[] {7, 8}, Map.of("model", "test"));
             client.models();
-            client.model("anthropic/claude sonnet?beta#1");
+            client.model("anthropic/claude sonnet:1");
             client.messages(json);
             client.countTokens(json);
             client.responses(json);
@@ -331,7 +331,7 @@ class NRouterHttpClientTest {
                     "POST /v1/audio/speech",
                     "POST /v1/audio/transcriptions",
                     "GET /v1/models",
-                    "GET /v1/models/anthropic/claude%20sonnet%3Fbeta%231",
+                    "GET /v1/models/anthropic/claude%20sonnet%3A1",
                     "POST /v1/messages",
                     "POST /v1/messages/count_tokens",
                     "POST /v1/responses",
@@ -459,7 +459,35 @@ class NRouterHttpClientTest {
     @Test
     void pathParametersRejectDotTraversalBeforeNetworkIO() {
         NRouterHttpClient client = NRouter.httpClient("sk-nrouter-test", "http://127.0.0.1:1/v1");
-        assertThrows(IllegalArgumentException.class, () -> client.model("provider/../secret"));
+        for (String bad : new String[] {
+                "",
+                "  ",
+                ".",
+                "..",
+                "/openai/gpt-5.4-nano",
+                "openai/gpt-5.4-nano/",
+                "openai//gpt-5.4-nano",
+                "openai/ /gpt-5.4-nano",
+                "openai/../secret",
+                "openai/%2e%2e/admin",
+                "openai/%2E%2E/admin",
+                "%2e",
+                "%2e%2e",
+                "openai/%2f/admin",
+                "openai%2f..%2fadmin",
+                "openai\\secret",
+                "openai/%5c../admin",
+                "openai/gpt?x=1",
+                "openai/gpt%3Fx=1",
+                "openai/gpt#frag",
+                "openai/gpt%23frag",
+                "openai/gpt\n",
+                "openai/gpt\0",
+                "openai/gpt%00",
+                "openai/gpt\u007f"
+        }) {
+            assertThrows(IllegalArgumentException.class, () -> client.model(bad), "expected rejection for: " + bad);
+        }
         assertThrows(IllegalArgumentException.class, () -> client.retrieveVideo(".."));
         assertThrows(IllegalArgumentException.class, () -> client.downloadVideoContent("."));
     }

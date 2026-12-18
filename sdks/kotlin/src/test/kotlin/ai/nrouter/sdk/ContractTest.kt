@@ -1689,4 +1689,51 @@ class ContractTest {
         assertEquals("req-auto-kt-err-3", byokErr.requestId)
         assertFalse(byokErr.isRetryable)
     }
+
+    @Test
+    fun `model rejects traversal and injection before network IO`() = runBlocking {
+        val client = clientFor(server)
+        val initialCount = server.requestCount
+        val badIDs = listOf(
+            "",
+            "  ",
+            ".",
+            "..",
+            "/openai/gpt-5.4-nano",
+            "openai/gpt-5.4-nano/",
+            "openai//gpt-5.4-nano",
+            "openai/ /gpt-5.4-nano",
+            "openai/../secret",
+            "openai/%2e%2e/admin",
+            "openai/%2E%2E/admin",
+            "%2e",
+            "%2e%2e",
+            "openai/%2f/admin",
+            "openai%2f..%2fadmin",
+            "openai\\secret",
+            "openai/%5c../admin",
+            "openai/gpt?x=1",
+            "openai/gpt%3Fx=1",
+            "openai/gpt#frag",
+            "openai/gpt%23frag",
+            "openai/gpt\n",
+            "openai/gpt\u0000",
+            "openai/gpt%00",
+            "openai/gpt\u007f",
+        )
+        for (bad in badIDs) {
+            assertFailsWith<NRouterError.Configuration>("expected Configuration error for '$bad'") {
+                client.model(bad)
+            }
+        }
+        assertEquals(initialCount, server.requestCount, "invalid model IDs must not trigger HTTP requests")
+
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("content-type", "application/json").setBody("""{"id":"gpt-5.4-nano"}"""))
+        client.model("gpt-5.4-nano")
+        assertEquals("/v1/models/gpt-5.4-nano", server.takeRequest().path)
+
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("content-type", "application/json").setBody("""{"id":"openai/gpt-5.4-nano"}"""))
+        client.model("openai/gpt-5.4-nano")
+        assertEquals("/v1/models/openai/gpt-5.4-nano", server.takeRequest().path)
+    }
 }

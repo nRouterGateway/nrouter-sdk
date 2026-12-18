@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import builtins
+from functools import cached_property
+import ipaddress
 import json
 import os
 import re
 import time
-import ipaddress
 from typing import TYPE_CHECKING, Any, AsyncIterator, Iterator, Literal, Mapping, Sequence, cast
 from urllib.parse import quote, urlparse
 
@@ -37,10 +39,13 @@ from openai import OpenAI as _OpenAI
 from openai import Stream as _Stream
 from openai._legacy_response import LegacyAPIResponse as _LegacyAPIResponse
 from openai._response import BaseAPIResponse as _BaseAPIResponse
+from openai.resources.models import AsyncModels as _OpenAIAsyncModels
+from openai.resources.models import Models as _OpenAIModels
 
 from nroutersdk._errors import (
     nRouterAuthenticationError,
     nRouterBudgetExceededError,
+    nRouterConfigurationError,
     nRouterCreditError,
     nRouterError,
     nRouterGuardrailBlockedError,
@@ -794,8 +799,65 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
 # ---------------------------------------------------------------------------
 
 
+_PERCENT_HEX_RE = re.compile(r"%([0-9A-Fa-f]{2})")
+
+
+def _has_forbidden_model_chars(value: str, *, reject_slash: bool) -> bool:
+    for ch in value:
+        code = ord(ch)
+        if code <= 0x1F or code == 0x7F or ch in ("\\", "?", "#"):
+            return True
+        if reject_slash and ch == "/":
+            return True
+    return False
+
+
+def _decode_percent_once(value: str) -> str:
+    return _PERCENT_HEX_RE.sub(lambda m: chr(int(m.group(1), 16)), value)
+
+
+def _encode_model_id(model_id: str) -> str:
+    if not isinstance(model_id, str) or not model_id.strip():
+        raise nRouterConfigurationError("model_id must be a non-empty string")
+    if _has_forbidden_model_chars(model_id, reject_slash=False):
+        raise nRouterConfigurationError(
+            "model_id contains forbidden characters (\\, ?, #, or ASCII control characters)"
+        )
+    encoded: list[str] = []
+    for segment in model_id.split("/"):
+        if not segment.strip() or segment in (".", ".."):
+            raise nRouterConfigurationError("model_id contains invalid or dot-path segments")
+        decoded = _decode_percent_once(segment)
+        if (
+            not decoded.strip()
+            or decoded in (".", "..")
+            or _has_forbidden_model_chars(decoded, reject_slash=True)
+        ):
+            raise nRouterConfigurationError(
+                "model_id contains percent-encoded traversal or separator characters"
+            )
+        encoded.append(quote(segment, safe=""))
+    return "/".join(encoded)
+
+
+class _ValidatedModels(_OpenAIModels):
+    """OpenAI Models resource with canonical model_id traversal validation."""
+
+    def retrieve(self, model: str, *args: Any, **kwargs: Any):  # type: ignore[override]
+        _encode_model_id(model)
+        return super().retrieve(model, *args, **kwargs)
+
+
+class _ValidatedAsyncModels(_OpenAIAsyncModels):
+    """Async OpenAI Models resource with canonical model_id traversal validation."""
+
+    async def retrieve(self, model: str, *args: Any, **kwargs: Any):  # type: ignore[override]
+        _encode_model_id(model)
+        return await super().retrieve(model, *args, **kwargs)
+
+
 class _nRouterModels:
-    """List the models this key can reach."""
+    """List and retrieve the models this key can reach."""
 
     def __init__(self, client) -> None:
         self._c = client
@@ -803,6 +865,15 @@ class _nRouterModels:
     def list(self) -> dict:
         """List all models available through nRouter."""
         return cast(dict, self._c._nrouter_get("/v1/models"))
+
+    def retrieve(self, model_id: str) -> dict:
+        """Fetch one model's descriptor from /v1/models/{model_id}."""
+        encoded = _encode_model_id(model_id)
+        return cast(dict, self._c._nrouter_get(f"/v1/models/{encoded}"))
+
+    def get(self, model_id: str) -> dict:
+        """Alias for :meth:`retrieve`."""
+        return self.retrieve(model_id)
 
     def capabilities(self) -> Any:
         """Fetch the gateway's self-described capabilities from /capabilities."""
@@ -817,6 +888,36 @@ class _nRouterModels:
                 return caps.get("providers", []) if isinstance(caps, dict) else []
             return _providers()
         return res.get("providers", []) if isinstance(res, dict) else []
+
+
+class _AsyncnRouterModels:
+    """Async model discovery against /v1/models and /v1/models/{model_id}."""
+
+    def __init__(self, client) -> None:
+        self._c = client
+
+    async def list(self) -> dict:
+        """List all models available through nRouter."""
+        return cast(dict, await self._c._nrouter_get("/v1/models"))
+
+    async def retrieve(self, model_id: str) -> dict:
+        """Fetch one model's descriptor from /v1/models/{model_id}."""
+        encoded = _encode_model_id(model_id)
+        return cast(dict, await self._c._nrouter_get(f"/v1/models/{encoded}"))
+
+    async def get(self, model_id: str) -> dict:
+        """Alias for :meth:`retrieve`."""
+        return await self.retrieve(model_id)
+
+    async def capabilities(self) -> dict:
+        """Fetch the gateway's self-described capabilities from /capabilities."""
+        return cast(dict, await self._c._nrouter_get("/capabilities"))
+
+    async def providers(self) -> builtins.list[str]:
+        """List the distinct upstream providers available through this gateway."""
+        caps = await self.capabilities()
+        raw = caps.get("providers", []) if isinstance(caps, dict) else []
+        return [str(p) for p in raw] if isinstance(raw, list) else []
 
 
 def _messages_payload(
@@ -1403,6 +1504,10 @@ class nRouter(_OpenAI):
         headers.update(self._nrouter_extra_headers)
         return headers
 
+    @cached_property
+    def models(self) -> _ValidatedModels:
+        return _ValidatedModels(self)
+
     def __enter__(self) -> Self:
         return self
 
@@ -1548,7 +1653,7 @@ class AsyncnRouter(_AsyncOpenAI):
     evals = UNSUPPORTED["evals"]  # type: ignore[assignment]
     webhooks = UNSUPPORTED["webhooks"]  # type: ignore[assignment]
 
-    nrouter_models: _nRouterModels
+    nrouter_models: _AsyncnRouterModels
     messages: _AsyncMessages
     videos: _AsyncVideos  # type: ignore[assignment]
     nrouter: _nRouterChat
@@ -1611,7 +1716,7 @@ class AsyncnRouter(_AsyncOpenAI):
         self.trace_id = trace_id
         self.session_id = session_id
 
-        self.nrouter_models = _nRouterModels(self)
+        self.nrouter_models = _AsyncnRouterModels(self)
         self.messages = _AsyncMessages(self)
         self.videos = _AsyncVideos(self)  # type: ignore[assignment]
         self.nrouter = _nRouterChat(self)
@@ -1629,6 +1734,10 @@ class AsyncnRouter(_AsyncOpenAI):
             headers["Authorization"] = f"Bearer {self.api_key}"
         headers.update(self._nrouter_extra_headers)
         return headers
+
+    @cached_property
+    def models(self) -> _ValidatedAsyncModels:
+        return _ValidatedAsyncModels(self)
 
     async def __aenter__(self) -> Self:
         return self
@@ -1731,7 +1840,7 @@ class AsyncnRouter(_AsyncOpenAI):
         # clients; awaiting it here is what fixes the type.
         return cast(dict, await self.nrouter_models.capabilities())
 
-    async def providers(self) -> list[str]:
+    async def providers(self) -> builtins.list[str]:
         """List the distinct upstream providers available through this gateway."""
         return cast("list[str]", await self.nrouter_models.providers())
 

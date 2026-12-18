@@ -745,11 +745,66 @@ public struct NRouter: Sendable {
         return encoded
     }
 
+    private static func hasForbiddenModelChars(_ value: String, rejectSlash: Bool) -> Bool {
+        for scalar in value.unicodeScalars {
+            let v = scalar.value
+            if v <= 0x1F || v == 0x7F || scalar == "\\" || scalar == "?" || scalar == "#" || (rejectSlash && scalar == "/") {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func decodePercentOnce(_ value: String) -> String {
+        let bytes = Array(value.utf8)
+        var out: [UInt8] = []
+        out.reserveCapacity(bytes.count)
+        var i = 0
+        func hexVal(_ b: UInt8) -> UInt8? {
+            switch b {
+            case 0x30...0x39: return b - 0x30
+            case 0x41...0x46: return b - 0x41 + 10
+            case 0x61...0x66: return b - 0x61 + 10
+            default: return nil
+            }
+        }
+        while i < bytes.count {
+            if bytes[i] == 0x25, i + 2 < bytes.count, let hi = hexVal(bytes[i + 1]), let lo = hexVal(bytes[i + 2]) {
+                out.append((hi << 4) | lo)
+                i += 3
+            } else {
+                out.append(bytes[i])
+                i += 1
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
+    }
+
     // The gateway's model lookup is a wildcard route because provider model
-    // IDs contain `/`. Preserve those separators and escape each component.
+    // IDs contain `/`. Preserve those separators and validate/escape each component.
     private func modelPath(_ value: String) throws -> String {
-        try value.split(separator: "/", omittingEmptySubsequences: false)
-            .map { try pathSegment(String($0)) }
+        if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw NRouterError.configuration("modelID must not be empty.")
+        }
+        if Self.hasForbiddenModelChars(value, rejectSlash: false) {
+            throw NRouterError.configuration("modelID contains forbidden characters.")
+        }
+        return try value.split(separator: "/", omittingEmptySubsequences: false)
+            .map { part in
+                let segment = String(part)
+                if segment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || segment == "." || segment == ".." {
+                    throw NRouterError.configuration("modelID contains invalid or dot-path segments.")
+                }
+                let decoded = Self.decodePercentOnce(segment)
+                if decoded.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || decoded == "."
+                    || decoded == ".."
+                    || Self.hasForbiddenModelChars(decoded, rejectSlash: true)
+                {
+                    throw NRouterError.configuration("modelID contains percent-encoded traversal or separator characters.")
+                }
+                return try pathSegment(segment)
+            }
             .joined(separator: "/")
     }
 

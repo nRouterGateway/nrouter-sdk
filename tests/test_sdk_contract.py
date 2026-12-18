@@ -2647,6 +2647,94 @@ class WorkflowHardeningContractTests(unittest.TestCase):
                 self.assertIsInstance(job.get("timeout-minutes"), int)
 
 
+class ModelCatalogContractTests(unittest.TestCase):
+    def test_spec_documents_models_fields_errors_and_model_id_grammar(self) -> None:
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        by_path = {ep["path"]: ep for ep in spec["supported_endpoints"]}
+        models_ep = by_path["/v1/models"]
+        model_ep = by_path["/v1/models/{model_id}"]
+
+        for ep in (models_ep, model_ep):
+            fields = ep.get("response_fields", {})
+            for req_field in ("id", "object", "created", "owned_by", "nrouter_endpoints"):
+                self.assertIn(req_field, fields, f"{ep['path']} missing response_fields.{req_field}")
+            self.assertEqual(fields["owned_by"].get("value"), "nrouter")
+            self.assertEqual(fields["object"].get("value"), "model")
+            self.assertEqual(fields["created"].get("type"), "integer")
+            self.assertEqual(fields["nrouter_endpoints"].get("type"), "array")
+
+            errs = ep.get("error_responses", {})
+            for status_key in ("401", "503"):
+                self.assertIn(status_key, errs, f"{ep['path']} missing error {status_key}")
+            self.assertEqual(errs["401"]["code"], "invalid_api_key")
+
+        detail_errs = model_ep.get("error_responses", {})
+        self.assertEqual(detail_errs.get("403", {}).get("code"), "key_model_not_allowed")
+        self.assertEqual(detail_errs.get("404", {}).get("code"), "model_not_found")
+
+        grammar = model_ep.get("model_id_grammar") or spec.get("model_id_grammar")
+        self.assertIsInstance(grammar, dict)
+        self.assertIn("reject_segments_before_and_after_percent_decode", grammar)
+        self.assertIn("..", grammar["reject_segments_before_and_after_percent_decode"])
+        self.assertIn(".", grammar["reject_segments_before_and_after_percent_decode"])
+
+    def test_python_models_and_nrouter_models_contract(self) -> None:
+        from nroutersdk import nRouterConfigurationError
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/v1/models":
+                body = {
+                    "object": "list",
+                    "data": [
+                        {
+                            "id": "openai/gpt-5.4-nano",
+                            "object": "model",
+                            "created": 0,
+                            "owned_by": "nrouter",
+                            "nrouter_endpoints": ["/v1/chat/completions"],
+                        }
+                    ],
+                }
+            else:
+                body = {
+                    "id": "openai/gpt-5.4-nano",
+                    "object": "model",
+                    "created": 0,
+                    "owned_by": "nrouter",
+                    "nrouter_endpoints": ["/v1/chat/completions"],
+                }
+            return httpx.Response(
+                200,
+                headers={"content-type": "application/json", "x-nr-request-id": "req-contract-models"},
+                content=json.dumps(body).encode("utf-8"),
+            )
+
+        client = nRouter(
+            api_key="sk-nrouter-contract-test",
+            base_url="https://api.nrouter.ai/v1",
+            http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        )
+        self.addCleanup(client.close)
+
+        listed = client.models.list()
+        self.assertEqual(len(listed.data), 1)
+        self.assertEqual(listed.data[0].id, "openai/gpt-5.4-nano")
+        self.assertEqual(listed.data[0].created, 0)
+        self.assertEqual(listed.data[0].owned_by, "nrouter")
+        self.assertEqual(listed.data[0].nrouter_endpoints, ["/v1/chat/completions"])
+
+        retrieved = client.models.retrieve("openai/gpt-5.4-nano")
+        self.assertEqual(retrieved.id, "openai/gpt-5.4-nano")
+        self.assertEqual(retrieved.created, 0)
+        self.assertEqual(retrieved.owned_by, "nrouter")
+        self.assertEqual(retrieved.nrouter_endpoints, ["/v1/chat/completions"])
+
+        native = client.nrouter_models.retrieve("openai/gpt-5.4-nano")
+        self.assertEqual(native["id"], "openai/gpt-5.4-nano")
+        with self.assertRaises(nRouterConfigurationError):
+            client.nrouter_models.retrieve("openai/%2e%2e/admin")
+
+
 # AT THE BOTTOM, and that is the whole point. This block used to sit at line
 # 492 with THREE test classes defined after it, so `unittest.main()` ran
 # before they existed: `python3 tests/test_sdk_contract.py` printed "OK" with

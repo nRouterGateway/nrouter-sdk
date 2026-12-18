@@ -922,9 +922,51 @@ public final class NRouterHttpClient {
         if (modelId == null || modelId.isBlank()) {
             throw new IllegalArgumentException("modelId must not be empty");
         }
-        return Stream.of(modelId.split("/", -1))
-                .map(part -> encodeSegment(part, "modelId"))
-                .collect(Collectors.joining("/"));
+        if (hasForbiddenModelChars(modelId, false)) {
+            throw new IllegalArgumentException("modelId contains forbidden characters");
+        }
+        String[] parts = modelId.split("/", -1);
+        List<String> encoded = new ArrayList<>(parts.length);
+        for (String part : parts) {
+            if (part.isBlank() || ".".equals(part) || "..".equals(part)) {
+                throw new IllegalArgumentException("modelId must not contain empty or dot-path segments");
+            }
+            String decoded = decodePercentOnce(part);
+            if (decoded.isBlank() || ".".equals(decoded) || "..".equals(decoded)
+                    || hasForbiddenModelChars(decoded, true)) {
+                throw new IllegalArgumentException("modelId must not contain percent-encoded traversal or separator characters");
+            }
+            encoded.add(encodeSegment(part, "modelId"));
+        }
+        return String.join("/", encoded);
+    }
+
+    private static boolean hasForbiddenModelChars(String value, boolean rejectSlash) {
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c <= 0x1F || c == 0x7F || c == '\\' || c == '?' || c == '#' || (rejectSlash && c == '/')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String decodePercentOnce(String value) {
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '%' && i + 2 < value.length()) {
+                int hi = Character.digit(value.charAt(i + 1), 16);
+                int lo = Character.digit(value.charAt(i + 2), 16);
+                if (hi >= 0 && lo >= 0) {
+                    sb.append((char) ((hi << 4) | lo));
+                    i += 2;
+                    continue;
+                }
+            }
+            sb.append(c);
+        }
+        return sb.toString();
     }
 
     private static String encodeSegment(String value, String label) {

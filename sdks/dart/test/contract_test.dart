@@ -1632,5 +1632,57 @@ void main() {
         ),
       );
     });
+
+    test('model() rejects traversal and injection before network IO', () async {
+      final seen = <String>[];
+      final mock = MockClient((request) async {
+        seen.add(request.url.path);
+        return http.Response(
+          '{"id":"ok","object":"model","created":0,"owned_by":"nrouter"}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = NRouter(apiKey: 'sk-nrouter-test', httpClient: mock);
+
+      const badIds = [
+        '',
+        '  ',
+        '.',
+        '..',
+        '/openai/gpt-5.4-nano',
+        'openai/gpt-5.4-nano/',
+        'openai//gpt-5.4-nano',
+        'openai/ /gpt-5.4-nano',
+        'openai/../secret',
+        'openai/%2e%2e/admin',
+        'openai/%2E%2E/admin',
+        '%2e',
+        '%2e%2e',
+        'openai/%2f/admin',
+        'openai%2f..%2fadmin',
+        'openai\\secret',
+        'openai/%5c../admin',
+        'openai/gpt?x=1',
+        'openai/gpt%3Fx=1',
+        'openai/gpt#frag',
+        'openai/gpt%23frag',
+        'openai/gpt\n',
+        'openai/gpt\x00',
+        'openai/gpt%00',
+        'openai/gpt\x7f',
+      ];
+      for (final bad in badIds) {
+        await expectLater(
+          client.model(bad),
+          throwsA(isA<NRouterConfigurationError>()),
+        );
+      }
+      expect(seen, isEmpty);
+
+      await client.model('gpt-5.4-nano');
+      await client.model('openai/gpt-5.4-nano');
+      expect(seen, ['/v1/models/gpt-5.4-nano', '/v1/models/openai/gpt-5.4-nano']);
+    });
   });
 }

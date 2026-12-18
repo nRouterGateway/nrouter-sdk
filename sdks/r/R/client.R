@@ -482,8 +482,50 @@ nrouter_chat_completions <- function(client, body) {
 # makes every public wrapper use the same segment-only escaping rule.
 nrouter_endpoint_path <- function(operation, id = NULL) {
   segment <- function(value) utils::URLencode(value, reserved = TRUE)
+  has_forbidden_model_chars <- function(value, reject_slash = FALSE) {
+    codes <- utf8ToInt(value)
+    if (any(codes <= 31L | codes == 127L)) return(TRUE)
+    if (grepl("[\\\\?#]", value)) return(TRUE)
+    if (reject_slash && grepl("/", value, fixed = TRUE)) return(TRUE)
+    FALSE
+  }
+  decode_percent_once <- function(value) {
+    # Replace valid %XX sequences without turning '+' into space.
+    m <- gregexpr("%[0-9A-Fa-f]{2}", value, perl = TRUE)
+    matches <- regmatches(value, m)[[1]]
+    if (length(matches) == 0L) return(value)
+    decoded <- vapply(matches, function(tok) {
+      byte_val <- strtoi(substr(tok, 2L, 3L), base = 16L)
+      if (is.na(byte_val) || byte_val <= 31L || byte_val == 127L) {
+        stop(nrouter_configuration_condition("model_id contains percent-encoded control characters"))
+      }
+      intToUtf8(byte_val)
+    }, character(1))
+    regmatches(value, m) <- list(decoded)
+    value
+  }
   model_id <- function(value) {
+    if (!is.character(value) || length(value) != 1L || is.na(value) || !nzchar(trimws(value))) {
+      stop(nrouter_configuration_condition("model_id must be a non-empty string"))
+    }
+    if (has_forbidden_model_chars(value, reject_slash = FALSE)) {
+      stop(nrouter_configuration_condition("model_id contains forbidden characters"))
+    }
     parts <- strsplit(value, "/", fixed = TRUE)[[1]]
+    # strsplit drops a trailing empty field when value ends with "/"; check explicitly.
+    if (startsWith(value, "/") || endsWith(value, "/")) {
+      stop(nrouter_configuration_condition("model_id must not start or end with '/'"))
+    }
+    for (part in parts) {
+      if (!nzchar(trimws(part)) || identical(part, ".") || identical(part, "..")) {
+        stop(nrouter_configuration_condition("model_id contains invalid or dot-path segments"))
+      }
+      decoded <- decode_percent_once(part)
+      if (!nzchar(trimws(decoded)) || identical(decoded, ".") || identical(decoded, "..") ||
+          has_forbidden_model_chars(decoded, reject_slash = TRUE)) {
+        stop(nrouter_configuration_condition("model_id contains percent-encoded traversal or separator characters"))
+      }
+    }
     paste(vapply(parts, segment, character(1)), collapse = "/")
   }
   switch(
@@ -722,7 +764,7 @@ nrouter_models <- function(client) {
 
 #' GET /models/(model_id)
 #' @param client An \code{nrouter_client}.
-#' @param model_id Model identifier. It is encoded as one URL path segment.
+#' @param model_id Model identifier (single-segment or \code{provider/model}). Each validated segment is percent-encoded individually with \code{/} preserved between segments.
 #' @return A list with \code{body}, \code{meta} and \code{status_code}.
 #' @export
 nrouter_model <- function(client, model_id) {

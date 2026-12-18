@@ -586,6 +586,7 @@ impl Client {
 
     /// `GET /models/{model_id}` — one model visible to this key.
     pub async fn model(&self, model_id: &str) -> Result<Response<Value>, NRouterError> {
+        validate_model_id(model_id)?;
         self.get(&format!("/models/{}", percent_encode_model_id(model_id)))
             .await
     }
@@ -1012,6 +1013,63 @@ fn percent_encode_segment(value: &str) -> String {
         }
     }
     encoded
+}
+
+fn has_forbidden_model_char(c: char, reject_slash: bool) -> bool {
+    let code = c as u32;
+    code <= 0x1F || code == 0x7F || matches!(c, '\\' | '?' | '#') || (reject_slash && c == '/')
+}
+
+fn decode_percent_once(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((hi << 4) | lo) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn validate_model_id(value: &str) -> Result<(), NRouterError> {
+    if value.trim().is_empty() {
+        return Err(NRouterError::Configuration(
+            "model_id must not be empty".to_string(),
+        ));
+    }
+    if value.chars().any(|c| has_forbidden_model_char(c, false)) {
+        return Err(NRouterError::Configuration(
+            "model_id contains forbidden characters".to_string(),
+        ));
+    }
+    for segment in value.split('/') {
+        if segment.trim().is_empty() || segment == "." || segment == ".." {
+            return Err(NRouterError::Configuration(
+                "model_id contains invalid or dot-path segments".to_string(),
+            ));
+        }
+        let decoded = decode_percent_once(segment);
+        if decoded.trim().is_empty()
+            || decoded == "."
+            || decoded == ".."
+            || decoded.chars().any(|c| has_forbidden_model_char(c, true))
+        {
+            return Err(NRouterError::Configuration(
+                "model_id contains percent-encoded traversal or separator characters".to_string(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 // Provider model IDs are wildcard paths (`provider/model`), whereas video IDs

@@ -530,8 +530,71 @@ func (c *Client) Models(ctx context.Context) (*Response[map[string]any], error) 
 	return c.Get(ctx, "/models")
 }
 
+func hasForbiddenModelChars(value string, rejectSlash bool) bool {
+	for i := 0; i < len(value); i++ {
+		b := value[i]
+		if b <= 0x1f || b == 0x7f || b == '\\' || b == '?' || b == '#' || (rejectSlash && b == '/') {
+			return true
+		}
+	}
+	return false
+}
+
+func decodePercentOnce(value string) string {
+	var b strings.Builder
+	b.Grow(len(value))
+	for i := 0; i < len(value); i++ {
+		if value[i] == '%' && i+2 < len(value) {
+			hi := hexVal(value[i+1])
+			lo := hexVal(value[i+2])
+			if hi >= 0 && lo >= 0 {
+				b.WriteByte(byte((hi << 4) | lo))
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(value[i])
+	}
+	return b.String()
+}
+
+func hexVal(c byte) int {
+	switch {
+	case c >= '0' && c <= '9':
+		return int(c - '0')
+	case c >= 'a' && c <= 'f':
+		return int(c-'a') + 10
+	case c >= 'A' && c <= 'F':
+		return int(c-'A') + 10
+	default:
+		return -1
+	}
+}
+
+func validateModelID(id string) error {
+	if strings.TrimSpace(id) == "" {
+		return configErr("model_id must not be empty")
+	}
+	if hasForbiddenModelChars(id, false) {
+		return configErr("model_id contains forbidden characters")
+	}
+	for _, seg := range strings.Split(id, "/") {
+		if strings.TrimSpace(seg) == "" || seg == "." || seg == ".." {
+			return configErr("model_id contains invalid or dot-path segments")
+		}
+		decoded := decodePercentOnce(seg)
+		if strings.TrimSpace(decoded) == "" || decoded == "." || decoded == ".." || hasForbiddenModelChars(decoded, true) {
+			return configErr("model_id contains percent-encoded traversal or separator characters")
+		}
+	}
+	return nil
+}
+
 // Model gets /models/{id}.
 func (c *Client) Model(ctx context.Context, id string) (*Response[map[string]any], error) {
+	if err := validateModelID(id); err != nil {
+		return nil, err
+	}
 	parts := strings.Split(id, "/")
 	for i := range parts {
 		parts[i] = url.PathEscape(parts[i])

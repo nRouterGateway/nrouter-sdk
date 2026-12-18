@@ -2139,3 +2139,65 @@ func TestNRouterAutoMessagesAndResponsesWireRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestModelIDValidation(t *testing.T) {
+	var seen []string
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.EscapedPath())
+		jsonHandler(200, nil, map[string]any{
+			"id":                strings.TrimPrefix(r.URL.Path, "/v1/models/"),
+			"object":            "model",
+			"created":           0,
+			"owned_by":          "nrouter",
+			"nrouter_endpoints": []string{"/v1/chat/completions"},
+		})(w, r)
+	})
+
+	badIDs := []string{
+		"",
+		"  ",
+		".",
+		"..",
+		"/openai/gpt-5.4-nano",
+		"openai/gpt-5.4-nano/",
+		"openai//gpt-5.4-nano",
+		"openai/ /gpt-5.4-nano",
+		"openai/../secret",
+		"openai/%2e%2e/admin",
+		"openai/%2E%2E/admin",
+		"%2e",
+		"%2e%2e",
+		"openai/%2f/admin",
+		"openai%2f..%2fadmin",
+		"openai\\secret",
+		"openai/%5c../admin",
+		"openai/gpt?x=1",
+		"openai/gpt%3Fx=1",
+		"openai/gpt#frag",
+		"openai/gpt%23frag",
+		"openai/gpt\n",
+		"openai/gpt\x00",
+		"openai/gpt%00",
+		"openai/gpt\x7f",
+	}
+	for _, bad := range badIDs {
+		_, err := client.Model(context.Background(), bad)
+		var e *Error
+		if !errors.As(err, &e) || e.Kind != KindConfiguration {
+			t.Fatalf("Model(%q) got err=%v; want KindConfiguration", bad, err)
+		}
+	}
+	if len(seen) != 0 {
+		t.Fatalf("expected zero network calls for invalid model IDs, saw %#v", seen)
+	}
+
+	if _, err := client.Model(context.Background(), "gpt-5.4-nano"); err != nil {
+		t.Fatalf("single-segment model failed: %v", err)
+	}
+	if _, err := client.Model(context.Background(), "openai/gpt-5.4-nano"); err != nil {
+		t.Fatalf("provider-qualified model failed: %v", err)
+	}
+	if len(seen) != 2 || seen[0] != "/models/gpt-5.4-nano" || seen[1] != "/models/openai/gpt-5.4-nano" {
+		t.Fatalf("unexpected paths: %#v", seen)
+	}
+}

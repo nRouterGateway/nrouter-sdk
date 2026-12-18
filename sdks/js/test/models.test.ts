@@ -81,23 +81,64 @@ test('ids() returns ids in gateway order and drops entries without one', async (
 test('get() preserves model namespace slashes and encodes each component', async () => {
   // `meta/llama-3.1-70b` interpolated unencoded splits into two path segments
   // and silently addresses a DIFFERENT resource.
-  const client = fakeClient((path: string) => ({ id: decodeURIComponent(path.slice('/models/'.length)) }));
+  const client = fakeClient((path: string) => ({
+    id: decodeURIComponent(path.slice('/models/'.length)),
+    object: 'model',
+    created: 0,
+    owned_by: 'nrouter',
+    nrouter_endpoints: ['/v1/chat/completions'],
+  }));
   const models = new NRouterModels(client);
+
+  const single = await models.get('gpt-5.4-nano');
+  assert.equal(client.seen[0], '/models/gpt-5.4-nano');
+  assert.equal(single.created, 0);
+  assert.deepEqual(single.nrouter_endpoints, ['/v1/chat/completions']);
+
+  const qualified = await models.get('openai/gpt-5.4-nano');
+  assert.equal(client.seen[1], '/models/openai/gpt-5.4-nano');
+  assert.equal(qualified.owned_by, 'nrouter');
 
   await models.get('meta/llama-3.1-70b');
-  assert.equal(client.seen[0], '/models/meta/llama-3.1-70b');
+  assert.equal(client.seen[2], '/models/meta/llama-3.1-70b');
 
   await models.get('anthropic.claude-sonnet-4-5:0');
-  assert.equal(client.seen[1], '/models/anthropic.claude-sonnet-4-5%3A0');
+  assert.equal(client.seen[3], '/models/anthropic.claude-sonnet-4-5%3A0');
 });
 
-test('get() refuses an empty id rather than silently calling the LIST endpoint', async () => {
+test('get() refuses empty, traversal, and query/fragment injection model ids before network IO', async () => {
   const client = fakeClient({});
   const models = new NRouterModels(client);
-  for (const bad of ['', '   ']) {
-    await assert.rejects(() => models.get(bad), TypeError);
+  for (const bad of [
+    '',
+    '   ',
+    '.',
+    '..',
+    '/openai/gpt-5.4-nano',
+    'openai/gpt-5.4-nano/',
+    'openai//gpt-5.4-nano',
+    'openai/ /gpt-5.4-nano',
+    'openai/../secret',
+    'openai/%2e%2e/admin',
+    'openai/%2E%2E/admin',
+    '%2e',
+    '%2e%2e',
+    'openai/%2f/admin',
+    'openai%2f..%2fadmin',
+    'openai\\secret',
+    'openai/%5c../admin',
+    'openai/gpt?x=1',
+    'openai/gpt%3Fx=1',
+    'openai/gpt#frag',
+    'openai/gpt%23frag',
+    'openai/gpt\n',
+    'openai/gpt\x00',
+    'openai/gpt%00',
+    'openai/gpt\x7f',
+  ]) {
+    await assert.rejects(() => models.get(bad), TypeError, `expected TypeError for ${JSON.stringify(bad)}`);
   }
-  assert.deepEqual(client.seen, [], 'nothing may be sent for a missing id');
+  assert.deepEqual(client.seen, [], 'nothing may be sent for an invalid model id');
 });
 
 test('get() refuses a 2xx body with no string id', async () => {

@@ -499,4 +499,43 @@ class NRouterAndroidTest {
         assertFalse(cfg.message.orEmpty().contains("eyJhbGciOi"))
         assertFalse(NRouterAndroid.formatDiagnosticMessage(cfg).contains("eyJhbGciOi"))
     }
+
+    @Test
+    fun `Android client model rejects traversal and injection before network IO`() = runBlocking {
+        val server = MockWebServer().also { it.start() }
+        try {
+            val client = NRouterAndroid.create(
+                context,
+                apiKey = "sk-nrouter-test",
+                baseURL = server.url("/v1").toString(),
+            )
+            for (bad in listOf(
+                "",
+                "  ",
+                ".",
+                "..",
+                "openai/../secret",
+                "openai/%2e%2e/admin",
+                "openai/%2f/admin",
+                "openai/gpt?x=1",
+                "openai/gpt#frag",
+            )) {
+                assertFailsWith<NRouterError.Configuration>("expected rejection for '$bad'") {
+                    client.model(bad)
+                }
+            }
+            assertEquals(0, server.requestCount)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("content-type", "application/json")
+                    .setBody("""{"id":"openai/gpt-5.4-nano","object":"model","created":0,"owned_by":"nrouter"}"""),
+            )
+            client.model("openai/gpt-5.4-nano")
+            assertEquals("/v1/models/openai/gpt-5.4-nano", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
 }
