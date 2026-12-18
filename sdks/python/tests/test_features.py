@@ -122,6 +122,17 @@ def test_applying_another_template_drops_the_previous_templates_version():
     assert apply_prompt(options, prompt_template("tpl_b")) == {"prompt_template_id": "tpl_b"}
 
 
+def test_reapplying_the_same_template_keeps_its_version_pin():
+    """The drop is for a DIFFERENT template only: re-applying the pinned
+    template (e.g. to add variables) must not silently unpin the version."""
+    options = apply_prompt({}, prompt_template("tpl_a", version_id="ver_a"))
+    assert apply_prompt(options, prompt_template("tpl_a", {"tone": "terse"})) == {
+        "prompt_template_id": "tpl_a",
+        "prompt_version_id": "ver_a",
+        "prompt_variables": {"tone": "terse"},
+    }
+
+
 def test_variables_only_is_a_supported_prompt_selection():
     assert prompt_extra_body(prompt_variables({"name": "Ada"})) == {
         "nrouter_prompt_variables": {"name": "Ada"}

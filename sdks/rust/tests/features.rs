@@ -127,6 +127,27 @@ fn applying_another_template_drops_the_previous_version_pin() {
     );
 }
 
+/// The drop is for a DIFFERENT template only: re-applying the pinned template
+/// (e.g. to add variables) must not silently unpin the version.
+#[test]
+fn reapplying_the_same_template_keeps_its_version_pin() {
+    let mut options = FeatureOptions::default();
+    let pinned = with_version(&prompt_template("tpl_a", None).unwrap(), "ver_a");
+    apply_prompt(&mut options, &pinned);
+    apply_prompt(
+        &mut options,
+        &prompt_template("tpl_a", Some(vars(&[("tone", "terse")]))).unwrap(),
+    );
+    assert_eq!(
+        Value::Object(build_extra_body(&options).unwrap()),
+        json!({
+            "nrouter_prompt_template_id": "tpl_a",
+            "nrouter_prompt_version_id": "ver_a",
+            "nrouter_prompt_variables": {"tone": "terse"}
+        })
+    );
+}
+
 #[test]
 fn variables_only_is_supported() {
     let body = prompt_extra_body(&prompt_variables(vars(&[("name", "Ada")]))).unwrap();
