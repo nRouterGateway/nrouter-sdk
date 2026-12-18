@@ -147,6 +147,7 @@
         "model_denied_by_key",
         "key_ip_not_allowed",
         "key_network_policy_invalid",
+        "key_host_policy_invalid",
         "platform_maintenance",
         "card_required",
         "auth_backend_unavailable"
