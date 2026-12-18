@@ -657,21 +657,26 @@ class SpecContractTests(unittest.TestCase):
             "x-nr-trace-stages",
         }
         self.assertEqual(set(request_headers), expected)
-        canonical_hosts = [
-            "openai",
-            "anthropic",
-            "azure",
-            "bedrock",
-            "vertex",
-            "alibaba",
-            "deepinfra",
-            "meta",
-            "typesafe",
-            "deepseek",
-            "mistral",
-            "groq",
-            "together",
-        ]
+        # The host set is OPEN: the spec publishes examples and a shape, never
+        # a closed enum an SDK would bake in and use to refuse a host added
+        # after its release. Every example must still be a host the gateway
+        # accepts today.
+        host_examples = ["azure", "bedrock", "vertex", "openai", "anthropic", "deepinfra"]
+        host_field = spec["extra_body_fields"]["nrouter_host"]
+        self.assertNotIn("enum", host_field)
+        self.assertNotIn("values", request_headers["x-nr-host"])
+        self.assertEqual(host_field["examples"], host_examples)
+        self.assertEqual(request_headers["x-nr-host"]["examples"], host_examples)
+        host_shape = re.compile(host_field["pattern"])
+        for example in host_examples:
+            self.assertIsNotNone(host_shape.fullmatch(example), example)
+        for bad in ("Azure", " azure", "azure\r\n", ""):
+            self.assertIsNone(host_shape.fullmatch(bad), repr(bad))
+        # A per-key default host does not exist on the gateway: the docs must
+        # not promise a virtual-key host tier.
+        for text in (host_field["description"], request_headers["x-nr-host"]["description"]):
+            self.assertNotRegex(text, r"(?i)virtual-key host")
+            self.assertIn("list price", text)
         gateway_request_options = (
             ROOT.parent / "nrouter-rust-gateway" / "src" / "http" / "request_options.rs"
         )
@@ -695,15 +700,10 @@ class SpecContractTests(unittest.TestCase):
                     r'"([^"]+)"',
                     re.sub(r"//.*$", "", host_block.group(1), flags=re.MULTILINE),
                 )
-                self.assertEqual(canonical_hosts, gateway_hosts)
+                self.assertEqual(set(host_examples) - set(gateway_hosts), set())
         except (OSError, PermissionError):
             pass
 
-        self.assertEqual(len(canonical_hosts), 13)
-        self.assertEqual(request_headers["x-nr-host"]["values"], canonical_hosts)
-        self.assertEqual(
-            spec["extra_body_fields"]["nrouter_host"]["enum"], canonical_hosts
-        )
         for name, entry in request_headers.items():
             self.assertEqual(entry.get("type"), "string", name)
             self.assertTrue(entry.get("description", "").strip(), name)
@@ -966,6 +966,7 @@ class ClientContractTests(unittest.TestCase):
                 "x-nr-request-cost": "0.0123",
                 "x-nr-cost-status": "exact",
                 "x-nr-model": "gpt-4o",
+                "x-nr-host": "azure",
                 "x-nr-input-tokens": "11",
                 "x-nr-output-tokens": "13",
                 "x-nr-total-tokens": "24",
@@ -986,6 +987,7 @@ class ClientContractTests(unittest.TestCase):
         self.assertEqual(metadata.cost, 0.0123)
         self.assertEqual(metadata.cost_status, "exact")
         self.assertEqual(metadata.model, "gpt-4o")
+        self.assertEqual(metadata.host, "azure")
         self.assertEqual(metadata.input_tokens, 11)
         self.assertEqual(metadata.output_tokens, 13)
         self.assertEqual(metadata.total_tokens, 24)

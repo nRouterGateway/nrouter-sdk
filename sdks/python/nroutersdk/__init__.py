@@ -32,7 +32,7 @@ from nroutersdk._errors import (
     MAX_RETRY_AFTER_SECONDS,
 )
 from nroutersdk._options import (
-    HOST_VALUES,
+    HOST_EXAMPLES,
     PROMPT_TEMPLATE_ID_FIELD,
     PROMPT_VARIABLES_FIELD,
     PROMPT_VERSION_ID_FIELD,
@@ -108,7 +108,7 @@ from nroutersdk.models import (
 
 __all__ = [
     "DEFAULT_MODEL",
-    "HOST_VALUES",
+    "HOST_EXAMPLES",
     "HostName",
     "PROMPT_TEMPLATE_ID_FIELD",
     "PROMPT_VARIABLES_FIELD",

@@ -436,6 +436,38 @@ locally so you do not pay a round trip to learn the ceiling.
 
 An empty list means *no selection* and is omitted rather than sent.
 
+### Pinning a host, and what it costs
+
+Many models are served by more than one host, and **price is per host**: each
+host keeps its own list price for the model (nrouter.ai/models shows every
+host's price). Every call is charged, at 0% markup, the list price of the host
+that answered it, and `client.last_response.host` (`x-nr-host`) names that
+host next to `client.last_response.cost` (`x-nr-request-cost`).
+
+`host=` pins the call to one host (`nrouter_host` in the body, `x-nr-host` as a
+header — on the client constructor it applies to every call):
+
+```python
+result = client.nrouter.chat(
+    messages=[{"role": "user", "content": "Hello"}],
+    model="deepseek-v3.2",
+    host="azure",
+)
+print(client.last_response.host, client.last_response.cost)
+```
+
+- The value is a lowercase host key such as `"azure"`, `"bedrock"`,
+  `"vertex"`, `"openai"`, `"anthropic"` or `"deepinfra"`. The host set is open,
+  so the SDK checks only the shape (`HOST_EXAMPLES` lists examples, not the
+  set); the gateway refuses an unknown host with `400 invalid_request` and a
+  host that does not serve the model with `404 model_not_found`, both before
+  any provider call.
+- A pinned call pays the pinned host's price. If that host is down the call
+  fails — it never moves to another host.
+- Without a pin a call may fail over to another host that serves the same
+  model; it is charged only the price of the host that answered.
+- Not accepted with `nrouter/auto`.
+
 ## How guardrails, budgets and routing work
 
 They are configured in the dashboard and enforced at the **gateway**, not in
@@ -464,8 +496,8 @@ enabled:
   model is never re-routed and inherits no hidden fallback — a different model
   answers only through a fallback you configured yourself (Router Settings, or
   `nrouter_fallbacks` on the request). *`nrouter/auto`*: nRouter chooses an
-  eligible model for you. Either way you pay the served model's list price,
-  and `x-nr-model` names it.
+  eligible model for you. Either way you pay the list price of the host that
+  served the call: `x-nr-model` names the model and `x-nr-host` the host.
 - **Text wires only** — chat completions, responses, messages and legacy
   completions. Audio, image and video calls take a single-provider route and
   have no cross-provider failover.

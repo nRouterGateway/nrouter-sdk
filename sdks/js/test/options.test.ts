@@ -36,7 +36,7 @@ const path = require('node:path');
 const SPEC_PATH = path.resolve(__dirname, '..', '..', '..', 'spec', 'nrouter-sdk-spec.json');
 
 const { buildExtraBody, buildMessages, buildChatBody, formatHost } = require('../dist/options');
-const { NROUTER_HOSTS } = require('../dist/types');
+const { NROUTER_HOST_EXAMPLES } = require('../dist/types');
 
 // ---------------------------------------------------------------------------
 // Case 8 — buildExtraBody
@@ -175,39 +175,24 @@ test('nrouter/auto combines optimize, costBand, and up to 4 fallbacks and reject
   );
 });
 
-test('host MAPS onto nrouter_host / formatHost and refuses retired host aliases', () => {
-  assert.deepEqual(NROUTER_HOSTS, [
-    'openai',
-    'anthropic',
-    'azure',
-    'bedrock',
-    'vertex',
-    'alibaba',
-    'deepinfra',
-    'meta',
-    'typesafe',
-    'deepseek',
-    'mistral',
-    'groq',
-    'together',
-  ]);
-  for (const h of NROUTER_HOSTS) {
+test('host is an open lowercase key that MAPS onto nrouter_host / formatHost', () => {
+  // Examples, not the set: the SDK must not refuse a host added after its
+  // release. The gateway is the one that refuses an unknown host.
+  assert.deepEqual(NROUTER_HOST_EXAMPLES, ['azure', 'bedrock', 'vertex', 'openai', 'anthropic', 'deepinfra']);
+  const spec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
+  assert.deepEqual([...NROUTER_HOST_EXAMPLES], spec.extra_body_fields.nrouter_host.examples);
+  assert.equal(spec.extra_body_fields.nrouter_host.enum, undefined, 'the host set is open: no enum');
+  for (const h of [...NROUTER_HOST_EXAMPLES, 'a-host-added-later', 'new_host2']) {
     assert.deepEqual(buildExtraBody({ model: 'openai/gpt-4o', host: h }), {
       nrouter_host: h,
     });
     assert.equal(formatHost(h), h);
   }
-  for (const retired of [
-    'openai_direct',
-    'anthropic_direct',
-    'gcp_vertex_ai',
-    'aws_bedrock',
-    'alibaba_dashscope',
-    'typesafe_ai',
-    'azure\r\n',
-  ]) {
+  // Shape only: never a header-injection vector, never empty, never a value
+  // the gateway's exact lowercase match could not accept.
+  for (const bad of ['', ' azure', 'Azure', 'azure\r\n', 'azure\n', 'az ure', '-azure', 'azure/x', 7]) {
     assert.throws(
-      () => buildExtraBody({ model: 'openai/gpt-4o', host: retired as never }),
+      () => buildExtraBody({ model: 'openai/gpt-4o', host: bad as never }),
       (err: unknown) => {
         const e = err as { kind?: string; message?: string };
         assert.equal(e.kind, 'configuration');
@@ -215,7 +200,7 @@ test('host MAPS onto nrouter_host / formatHost and refuses retired host aliases'
         return true;
       },
     );
-    assert.throws(() => formatHost(retired), (err: unknown) => (err as { kind?: string }).kind === 'configuration');
+    assert.throws(() => formatHost(bad as never), (err: unknown) => (err as { kind?: string }).kind === 'configuration');
   }
 });
 

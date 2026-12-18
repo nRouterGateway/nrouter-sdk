@@ -1457,6 +1457,11 @@ CODES_PENDING_SDK_MAPPING: dict[str, set[str]] = {
 # pending entry expires via the stale check below.
 HEADERS_PENDING_SDK_MAPPING: dict[str, set[str]] = {
     "x-nr-byok-fallback": set(_SDKS_PENDING_BYOK),
+    # The served-host response header. Python and JS parse it; the other native
+    # SDKs read it in a follow-up. Until then their callers read the raw
+    # header. Each entry expires through the stale check once that SDK names
+    # the header twice (list entry + parse site).
+    "x-nr-host": {"java", "kotlin", "swift", "rust", "dart", "r", "go"},
 }
 
 _BYOK_EXPECTED_FALLBACK_REASONS: list[str] = [

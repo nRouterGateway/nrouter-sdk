@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
@@ -37,38 +38,26 @@ OPTIMIZE_VALUES = ("quality", "balanced", "cost")
 #: The three ceilings ``nrouter_cost_band`` accepts on cost-mode ``nrouter/auto``.
 COST_BAND_VALUES = ("low", "mid", "high")
 
-#: Canonical upstream host keys accepted by ``nrouter_host`` and ``x-nr-host``.
-HOST_VALUES = (
-    "openai",
-    "anthropic",
+#: Example host keys for ``nrouter_host`` / ``x-nr-host``. EXAMPLES, not the
+#: set: hosts are an open set that grows without an SDK release, so the SDK
+#: accepts any lowercase host key and the gateway refuses one it does not know
+#: (``400 invalid_request``) or one that does not serve the model
+#: (``404 model_not_found``). Each model page on nrouter.ai/models lists the
+#: hosts that serve it and each host's price.
+HOST_EXAMPLES = (
     "azure",
     "bedrock",
     "vertex",
-    "alibaba",
+    "openai",
+    "anthropic",
     "deepinfra",
-    "meta",
-    "typesafe",
-    "deepseek",
-    "mistral",
-    "groq",
-    "together",
 )
 
-HostName = Literal[
-    "openai",
-    "anthropic",
-    "azure",
-    "bedrock",
-    "vertex",
-    "alibaba",
-    "deepinfra",
-    "meta",
-    "typesafe",
-    "deepseek",
-    "mistral",
-    "groq",
-    "together",
-]
+#: A lowercase host key (``"azure"``, ``"bedrock"``, ...). Open string by
+#: design — see :data:`HOST_EXAMPLES`.
+HostName = str
+
+_HOST_KEY = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
 #: Published ceilings, from ``spec/nrouter-sdk-spec.json`` (``extra_body_fields``).
 #:
@@ -126,17 +115,20 @@ def _names(value: Sequence[str], *, argument: str, ceiling: int) -> list[str]:
 
 
 def format_host(host: str) -> str:
-    """Validate a canonical host key for ``nrouter_host`` or ``x-nr-host``."""
-    if not isinstance(host, str) or any(c in host for c in "\r\n"):
+    """Validate the SHAPE of a host key for ``nrouter_host`` or ``x-nr-host``.
+
+    Only the shape is checked here (a lowercase key: letters, digits, ``-`` or
+    ``_``). Whether the host exists and serves the model is the gateway's
+    decision, because the host set is open — a list baked into this SDK would
+    refuse a host added after the release. A pinned call is charged that
+    host's list price, and a pinned host that is down fails the call rather
+    than moving to another host.
+    """
+    if not isinstance(host, str) or _HOST_KEY.fullmatch(host) is None:
         raise _configuration_error(
-            "host must be a canonical host key without control characters "
-            f"({', '.join(repr(h) for h in HOST_VALUES)}); it maps onto "
-            "nrouter_host and x-nr-host."
-        )
-    if host not in HOST_VALUES:
-        raise _configuration_error(
-            f"host must be one of {', '.join(repr(h) for h in HOST_VALUES)}; "
-            "it maps onto the gateway field nrouter_host and header x-nr-host."
+            "host must be a lowercase host key (letters, digits, '-' or '_'; "
+            f"e.g. {', '.join(repr(h) for h in HOST_EXAMPLES)}); it maps onto "
+            "the gateway field nrouter_host and header x-nr-host."
         )
     return host
 

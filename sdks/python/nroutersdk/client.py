@@ -257,7 +257,7 @@ def _prepare_default_headers(
     session_id: str | None = None,
     tags: Mapping[str, str] | Sequence[str] | str | None = None,
     compress: bool | str | None = None,
-    host: HostName | str | None = None,
+    host: HostName | None = None,
 ) -> dict[str, str]:
     if trace_id is not None and any(c in trace_id for c in "\r\n"):
         raise ValueError("trace_id must not contain CRLF characters")
@@ -971,7 +971,9 @@ class _Messages:
                 id too — the gateway then renders the assigned template with
                 them.
             web_search: Enable or disable built-in web search grounding (``nrouter_web_search``).
-            host: Optional upstream host offering pin (``nrouter_host``).
+            host: Optional host pin (``nrouter_host``), a lowercase host key
+                such as ``"azure"``. The call is charged that host's list
+                price; a pinned host that is down fails the call.
             **kwargs: Any other body field, vetted by `vet_extra`.
         """
         if stream:
@@ -1329,7 +1331,7 @@ class nRouter(_OpenAI):
         session_id: str | None = None,
         tags: Mapping[str, str] | Sequence[str] | str | None = None,
         compress: bool | str | None = None,
-        host: HostName | str | None = None,
+        host: HostName | None = None,
         **kwargs,
     ) -> None:
         """Initialize the nRouter client.
@@ -1559,7 +1561,7 @@ class AsyncnRouter(_AsyncOpenAI):
         session_id: str | None = None,
         tags: Mapping[str, str] | Sequence[str] | str | None = None,
         compress: bool | str | None = None,
-        host: HostName | str | None = None,
+        host: HostName | None = None,
         **kwargs,
     ) -> None:
         """Initialize the AsyncnRouter client.
