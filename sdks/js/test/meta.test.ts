@@ -58,6 +58,8 @@ const FIXTURE: Record<string, string> = {
   'x-nr-request-cost': '0.00347',
   'x-nr-cost-status': 'exact',
   'x-nr-model': 'claude-sonnet-4-5',
+  // The host that served the call; its list price is the one charged.
+  'x-nr-host': 'bedrock',
   'x-nr-input-tokens': '42',
   'x-nr-output-tokens': '18',
   'x-nr-total-tokens': '60',
@@ -120,6 +122,7 @@ test('every one of the declared headers is actually read', () => {
   assert.equal(parsed.cost, 0.00347);
   assert.equal(parsed.costStatus, 'exact');
   assert.equal(parsed.model, 'claude-sonnet-4-5');
+  assert.equal(parsed.host, 'bedrock');
   assert.equal(parsed.inputTokens, 42);
   assert.equal(parsed.outputTokens, 18);
   assert.equal(parsed.totalTokens, 60);
@@ -399,3 +402,15 @@ test('every x-nr-guardrails posture token in the spec reaches meta.guardrails ve
   assert.equal(metaFromHeaders({ 'x-nr-guardrails': 'Blocked' }).guardrails, 'Blocked');
 });
 
+
+test('x-nr-host names the serving host next to the cost it priced; absent stays null', () => {
+  const parsed = metaFromHeaders({
+    'x-nr-host': 'deepinfra',
+    'x-nr-request-cost': '0.000042',
+    'x-nr-cost-status': 'exact',
+  });
+  assert.equal(parsed.host, 'deepinfra');
+  assert.equal(parsed.cost, 0.000042);
+  // A refusal before any provider call carries no host: never a guessed one.
+  assert.equal(metaFromHeaders({ 'x-nr-request-id': 'r' }).host, null);
+});

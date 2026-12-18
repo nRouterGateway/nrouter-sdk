@@ -108,11 +108,14 @@ public final class NRouterException extends RuntimeException {
                 case "credit_check_failed":
                 case "service_unavailable":
                 case "rate_limit_unavailable": return Kind.SERVICE;
-                // 403 model deny lists and 409 BYOK credential unavailable: no
-                // dedicated kind, so OTHER carries the code and the status.
+                // 403 model deny lists, 403 key-only-host refusals ($0 charged)
+                // and 409 BYOK credential unavailable: no dedicated kind, so
+                // OTHER carries the code and the status.
                 case "model_denied_by_org":
                 case "model_denied_by_team":
                 case "model_denied_by_key":
+                case "model_not_on_key_host":
+                case "host_not_allowed_for_key":
                 case "byok_credential_unavailable": return Kind.OTHER;
                 default: return Kind.OTHER;
             }

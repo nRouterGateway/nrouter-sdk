@@ -45,11 +45,13 @@ NROUTER_ERROR_CLASSES <- c(
   byok_fair_use_exceeded   = "nrouter_rate_limit_error",
   byok_credential_rejected = "nrouter_authentication_error",
   byok_credential_unavailable = "nrouter_other_error",
-  # 403 model deny lists: no permission class, so the base class carries the
-  # code and the status.
+  # 403 model deny lists and key-host policy: no permission class, so the base
+  # class carries the code and the status.
   model_denied_by_org      = "nrouter_other_error",
   model_denied_by_team     = "nrouter_other_error",
   model_denied_by_key      = "nrouter_other_error",
+  model_not_on_key_host    = "nrouter_other_error",
+  host_not_allowed_for_key = "nrouter_other_error",
   waf_method_not_allowed   = "nrouter_request_error",
   waf_uri_too_long         = "nrouter_request_error",
   waf_malformed_path       = "nrouter_request_error",

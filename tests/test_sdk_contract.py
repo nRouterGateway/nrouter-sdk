@@ -322,6 +322,48 @@ class SpecContractTests(unittest.TestCase):
         }
         self.assertEqual(actual, self.GUARDRAIL_BEARING_ENDPOINTS)
 
+    KEY_HOST_REFUSAL_CODES = ("model_not_on_key_host", "host_not_allowed_for_key")
+
+    def test_spec_publishes_key_default_host_modes_and_refusal_codes(self) -> None:
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        for code in self.KEY_HOST_REFUSAL_CODES:
+            self.assertIn(code, spec["errors"], f"spec missing key-host code {code}")
+            entry = spec["errors"][code]
+            self.assertEqual(sorted(entry), ["class", "description", "http"], code)
+            self.assertEqual(entry["http"], 403, code)
+            self.assertEqual(entry["class"], "nRouterError", code)
+            self.assertIn("nothing was spent", entry["description"], code)
+            self.assertIn("only", entry["description"], code)
+        self.assertIn(
+            "hosts that serve", spec["errors"]["model_not_on_key_host"]["description"]
+        )
+
+        key_host = spec["key_default_host"]
+        self.assertEqual(set(key_host["modes"]), {"prefer", "only"})
+        self.assertEqual(key_host["default_mode"], "prefer")
+        prefer = key_host["modes"]["prefer"]
+        only = key_host["modes"]["only"]
+        self.assertIn("BYOK", prefer)
+        self.assertIn("nrouter/auto", prefer)
+        self.assertIn("nrouter_host", prefer)
+        for code in self.KEY_HOST_REFUSAL_CODES:
+            self.assertIn(code, only)
+        self.assertIn("nrouter/auto", only)
+        self.assertIn("x-nr-host", key_host["description"])
+
+        # The per-call pin documents what an `only` key does to it.
+        host_field = spec["extra_body_fields"]["nrouter_host"]
+        host_header = spec["request_headers"]["x-nr-host"]
+        for text in (host_field["description"], host_header["description"]):
+            self.assertIn("host_not_allowed_for_key", text)
+
+        # Public repo: no internal storage or schema names leak into the contract.
+        blob = json.dumps(key_host) + json.dumps(
+            {c: spec["errors"][c] for c in self.KEY_HOST_REFUSAL_CODES}
+        )
+        for internal in ("VerificationToken", "default_host_mode", "nrouter.", "cogs"):
+            self.assertNotIn(internal, blob)
+
     def test_spec_errors_name_every_refusal_code_on_the_wire(self) -> None:
         spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
         missing = sorted(self.WIRE_REFUSAL_CODES - set(spec["errors"]))
@@ -657,21 +699,26 @@ class SpecContractTests(unittest.TestCase):
             "x-nr-trace-stages",
         }
         self.assertEqual(set(request_headers), expected)
-        canonical_hosts = [
-            "openai",
-            "anthropic",
-            "azure",
-            "bedrock",
-            "vertex",
-            "alibaba",
-            "deepinfra",
-            "meta",
-            "typesafe",
-            "deepseek",
-            "mistral",
-            "groq",
-            "together",
-        ]
+        # The host set is OPEN: the spec publishes examples and a shape, never
+        # a closed enum an SDK would bake in and use to refuse a host added
+        # after its release. Every example must still be a host the gateway
+        # accepts today.
+        host_examples = ["azure", "bedrock", "vertex", "openai", "anthropic", "deepinfra"]
+        host_field = spec["extra_body_fields"]["nrouter_host"]
+        self.assertNotIn("enum", host_field)
+        self.assertNotIn("values", request_headers["x-nr-host"])
+        self.assertEqual(host_field["examples"], host_examples)
+        self.assertEqual(request_headers["x-nr-host"]["examples"], host_examples)
+        host_shape = re.compile(host_field["pattern"])
+        for example in host_examples:
+            self.assertIsNotNone(host_shape.fullmatch(example), example)
+        for bad in ("Azure", " azure", "azure\r\n", ""):
+            self.assertIsNone(host_shape.fullmatch(bad), repr(bad))
+        # A per-call pin wins over a `prefer` key default host and is refused by
+        # an `only` key naming another host (spec `key_default_host`).
+        for text in (host_field["description"], request_headers["x-nr-host"]["description"]):
+            self.assertIn("default host", text)
+            self.assertIn("list price", text)
         gateway_request_options = (
             ROOT.parent / "nrouter-rust-gateway" / "src" / "http" / "request_options.rs"
         )
@@ -695,15 +742,10 @@ class SpecContractTests(unittest.TestCase):
                     r'"([^"]+)"',
                     re.sub(r"//.*$", "", host_block.group(1), flags=re.MULTILINE),
                 )
-                self.assertEqual(canonical_hosts, gateway_hosts)
+                self.assertEqual(set(host_examples) - set(gateway_hosts), set())
         except (OSError, PermissionError):
             pass
 
-        self.assertEqual(len(canonical_hosts), 13)
-        self.assertEqual(request_headers["x-nr-host"]["values"], canonical_hosts)
-        self.assertEqual(
-            spec["extra_body_fields"]["nrouter_host"]["enum"], canonical_hosts
-        )
         for name, entry in request_headers.items():
             self.assertEqual(entry.get("type"), "string", name)
             self.assertTrue(entry.get("description", "").strip(), name)
@@ -966,6 +1008,7 @@ class ClientContractTests(unittest.TestCase):
                 "x-nr-request-cost": "0.0123",
                 "x-nr-cost-status": "exact",
                 "x-nr-model": "gpt-4o",
+                "x-nr-host": "azure",
                 "x-nr-input-tokens": "11",
                 "x-nr-output-tokens": "13",
                 "x-nr-total-tokens": "24",
@@ -986,6 +1029,7 @@ class ClientContractTests(unittest.TestCase):
         self.assertEqual(metadata.cost, 0.0123)
         self.assertEqual(metadata.cost_status, "exact")
         self.assertEqual(metadata.model, "gpt-4o")
+        self.assertEqual(metadata.host, "azure")
         self.assertEqual(metadata.input_tokens, 11)
         self.assertEqual(metadata.output_tokens, 13)
         self.assertEqual(metadata.total_tokens, 24)

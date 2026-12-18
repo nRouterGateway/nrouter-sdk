@@ -33,7 +33,7 @@ export {
 // The contract: metadata, options and the wire shapes.
 export {
   HEADER_NAMES,
-  NROUTER_HOSTS,
+  NROUTER_HOST_EXAMPLES,
   type ResponseMeta,
   type HeaderName,
   type NRouterHost,
