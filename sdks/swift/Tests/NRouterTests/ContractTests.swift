@@ -1439,6 +1439,106 @@ final class ContractTests: XCTestCase {
         _ = try await client.model("openai/gpt-5.4-nano")
         XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/models/openai/gpt-5.4-nano")
     }
+
+    func testHTTP429And503PropagateRetryAfterAcrossSendBytesAndStream() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let session = URLSession(configuration: config)
+        let client = try NRouter(apiKey: "sk-nrouter-test", session: session)
+
+        let body429 = Data(#"{"error":{"code":"rate_limit_exceeded","message":"rate limit exceeded"}}"#.utf8)
+        let headers429 = [
+            "content-type": "application/json",
+            "Retry-After": "30",
+            "x-nr-request-id": "req-rl-swift",
+            "x-nr-limit-source": "key",
+        ]
+        let body503 = Data(#"{"error":{"code":"rate_limit_unavailable","message":"rate limiter unavailable"}}"#.utf8)
+        let headers503 = [
+            "content-type": "application/json",
+            "Retry-After": "1",
+            "x-nr-request-id": "req-503-swift",
+        ]
+
+        // 1. send() — 429 with Retry-After: 30
+        StubProtocol.response = (429, headers429, body429)
+        do {
+            _ = try await client.chatCompletions(["model": "openai/gpt-5.4-nano"])
+            XCTFail("Expected .rateLimit for send() 429")
+        } catch let error as NRouterError {
+            guard case .rateLimit = error else { return XCTFail("Expected .rateLimit, got \(error)") }
+            XCTAssertEqual(error.retryAfter, 30)
+            XCTAssertEqual(error.body?.retryAfter, 30)
+            XCTAssertEqual(error.limitSource, "key")
+            XCTAssertTrue(error.isRetryable)
+        }
+
+        // 2. send() — 503 with Retry-After: 1
+        StubProtocol.response = (503, headers503, body503)
+        do {
+            _ = try await client.chatCompletions(["model": "openai/gpt-5.4-nano"])
+            XCTFail("Expected .service for send() 503")
+        } catch let error as NRouterError {
+            guard case .service = error else { return XCTFail("Expected .service, got \(error)") }
+            XCTAssertEqual(error.retryAfter, 1)
+            XCTAssertEqual(error.body?.retryAfter, 1)
+            XCTAssertTrue(error.isRetryable)
+        }
+
+        // 3. bytes() — 429 with Retry-After: 30 and 503 with Retry-After: 1
+        StubProtocol.response = (429, headers429, body429)
+        do {
+            _ = try await client.bytes("/audio/speech", ["model": "openai/gpt-4o-mini-tts"])
+            XCTFail("Expected .rateLimit for bytes() 429")
+        } catch let error as NRouterError {
+            guard case .rateLimit = error else { return XCTFail("Expected .rateLimit, got \(error)") }
+            XCTAssertEqual(error.retryAfter, 30)
+        }
+
+        StubProtocol.response = (503, headers503, body503)
+        do {
+            _ = try await client.bytes("/audio/speech", ["model": "openai/gpt-4o-mini-tts"])
+            XCTFail("Expected .service for bytes() 503")
+        } catch let error as NRouterError {
+            guard case .service = error else { return XCTFail("Expected .service, got \(error)") }
+            XCTAssertEqual(error.retryAfter, 1)
+        }
+
+        // 4. stream() — 429 with Retry-After: 30 and 503 with Retry-After: 1
+        StubProtocol.response = (429, headers429, body429)
+        do {
+            _ = try await client.chatCompletionsStream(["model": "openai/gpt-5.4-nano"])
+            XCTFail("Expected .rateLimit for stream() 429")
+        } catch let error as NRouterError {
+            guard case .rateLimit = error else { return XCTFail("Expected .rateLimit, got \(error)") }
+            XCTAssertEqual(error.retryAfter, 30)
+        }
+
+        StubProtocol.response = (503, headers503, body503)
+        do {
+            _ = try await client.chatCompletionsStream(["model": "openai/gpt-5.4-nano"])
+            XCTFail("Expected .service for stream() 503")
+        } catch let error as NRouterError {
+            guard case .service = error else { return XCTFail("Expected .service, got \(error)") }
+            XCTAssertEqual(error.retryAfter, 1)
+        }
+
+        // 5. 402 budget_exceeded without Retry-After keeps retryAfter == nil and isRetryable == false
+        StubProtocol.response = (
+            402,
+            ["content-type": "application/json", "x-nr-limit-source": "budget"],
+            Data(#"{"error":{"code":"budget_exceeded","message":"budget exceeded"}}"#.utf8)
+        )
+        do {
+            _ = try await client.chatCompletions(["model": "openai/gpt-5.4-nano"])
+            XCTFail("Expected .budgetExceeded for 402")
+        } catch let error as NRouterError {
+            guard case .budgetExceeded = error else { return XCTFail("Expected .budgetExceeded, got \(error)") }
+            XCTAssertNil(error.retryAfter)
+            XCTAssertEqual(error.limitSource, "budget")
+            XCTAssertFalse(error.isRetryable)
+        }
+    }
 }
 
 /// Captures the request the SDK actually builds, so assertions are about the

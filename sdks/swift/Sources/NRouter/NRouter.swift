@@ -554,7 +554,12 @@ public struct NRouter: Sendable {
             for try await byte in bytes.prefix(1 << 20) { data.append(byte) }
             let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             throw NRouterError.fromCode(
-                NRouter.errorBody(status: http.statusCode, payload: parsed, meta: meta)
+                NRouter.errorBody(
+                    status: http.statusCode,
+                    payload: parsed,
+                    meta: meta,
+                    retryAfter: parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+                )
             )
         }
         let contentType = (http.value(forHTTPHeaderField: "content-type") ?? "").lowercased()
@@ -703,7 +708,12 @@ public struct NRouter: Sendable {
         }
         let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         throw NRouterError.fromCode(
-            NRouter.errorBody(status: http.statusCode, payload: parsed, meta: meta)
+            NRouter.errorBody(
+                status: http.statusCode,
+                payload: parsed,
+                meta: meta,
+                retryAfter: parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+            )
         )
     }
 
@@ -868,7 +878,12 @@ public struct NRouter: Sendable {
         }
         let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         throw NRouterError.fromCode(
-            NRouter.errorBody(status: http.statusCode, payload: parsed, meta: meta)
+            NRouter.errorBody(
+                status: http.statusCode,
+                payload: parsed,
+                meta: meta,
+                retryAfter: parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+            )
         )
     }
 
@@ -885,7 +900,8 @@ public struct NRouter: Sendable {
     static func errorBody(
         status: Int,
         payload: [String: Any],
-        meta: NRouterResponseMeta
+        meta: NRouterResponseMeta,
+        retryAfter: UInt64? = nil
     ) -> NRouterErrorBody {
         let node = (payload["error"] as? [String: Any]) ?? payload
         var code = node["code"] as? String
@@ -905,7 +921,7 @@ public struct NRouter: Sendable {
             requestID: meta.requestID,
             limitSource: meta.limitSource,
             authReason: meta.authReason,
-            retryAfter: nil,
+            retryAfter: retryAfter,
             guardrails: meta.guardrails,
             meta: meta
         )
