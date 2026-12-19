@@ -355,7 +355,16 @@ public class NRouter @JvmOverloads constructor(
                     response.use {
                         val parsed = runCatching { JSONObject(it.body?.string().orEmpty()) }
                             .getOrElse { JSONObject() }
-                        close(NRouterError.fromCode(errorBody(it.code, parsed, meta)))
+                        close(
+                            NRouterError.fromCode(
+                                errorBody(
+                                    it.code,
+                                    parsed,
+                                    meta,
+                                    NRouterError.parseRetryAfter(it.header("Retry-After")),
+                                )
+                            )
+                        )
                     }
                     return
                 }
@@ -495,7 +504,9 @@ public class NRouter @JvmOverloads constructor(
                 RawResponse(raw, meta, status)
             } else {
                 val parsed = runCatching { JSONObject(String(raw)) }.getOrElse { JSONObject() }
-                throw NRouterError.fromCode(errorBody(status, parsed, meta))
+                throw NRouterError.fromCode(
+                    errorBody(status, parsed, meta, NRouterError.parseRetryAfter(it.header("Retry-After")))
+                )
             }
         }
     }
@@ -678,7 +689,9 @@ public class NRouter @JvmOverloads constructor(
                 Response(body, meta, status)
             } else {
                 val parsed = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
-                throw NRouterError.fromCode(errorBody(status, parsed, meta))
+                throw NRouterError.fromCode(
+                    errorBody(status, parsed, meta, NRouterError.parseRetryAfter(it.header("Retry-After")))
+                )
             }
     }
 
@@ -905,10 +918,12 @@ public class NRouter @JvmOverloads constructor(
          * into a generic one.
          */
         @JvmStatic
+        @JvmOverloads
         public fun errorBody(
             status: Int,
             payload: JSONObject,
             meta: NRouterResponseMeta,
+            retryAfter: Long? = null,
         ): NRouterErrorBody {
             val node = payload.optJSONObject("error") ?: payload
             var code = node.optString("code").ifEmpty { null }
@@ -928,6 +943,7 @@ public class NRouter @JvmOverloads constructor(
                 requestId = meta.requestId,
                 limitSource = meta.limitSource,
                 authReason = meta.authReason,
+                retryAfter = retryAfter,
                 guardrails = meta.guardrails,
                 meta = meta,
             )

@@ -1800,4 +1800,118 @@ class ContractTest {
         assertEquals(12L, resp.usage.totalTokens)
         assertEquals("/v1/decisions", server.takeRequest().path)
     }
+
+    @Test
+    fun `HTTP 429 and 503 propagate parsed Retry-After across send, bytes, and stream`() = runBlocking {
+        val client = clientFor(server)
+
+        // 1. Buffered send() — 429 with Retry-After: 30
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(429)
+                .setHeader("content-type", "application/json")
+                .setHeader("Retry-After", "30")
+                .setHeader("x-nr-request-id", "req-rl-send")
+                .setHeader("x-nr-limit-source", "key")
+                .setBody("""{"error":{"code":"rate_limit_exceeded","message":"rate limit exceeded"}}"""),
+        )
+        val send429 = assertFailsWith<NRouterError.RateLimit> {
+            client.chatCompletions(
+                JSONObject()
+                    .put("model", "openai/gpt-5.4-nano")
+                    .put("messages", listOf(mapOf("role" to "user", "content" to "hi"))),
+            )
+        }
+        assertEquals(30L, send429.retryAfter)
+        assertEquals(30L, send429.body?.retryAfter)
+        assertEquals("key", send429.limitSource)
+        assertTrue(send429.isRetryable)
+
+        // 2. Buffered send() — 503 with Retry-After: 1
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(503)
+                .setHeader("content-type", "application/json")
+                .setHeader("Retry-After", "1")
+                .setHeader("x-nr-request-id", "req-503-send")
+                .setBody("""{"error":{"code":"rate_limit_unavailable","message":"rate limiter unavailable"}}"""),
+        )
+        val send503 = assertFailsWith<NRouterError.Service> {
+            client.chatCompletions(
+                JSONObject()
+                    .put("model", "openai/gpt-5.4-nano")
+                    .put("messages", listOf(mapOf("role" to "user", "content" to "hi"))),
+            )
+        }
+        assertEquals(1L, send503.retryAfter)
+        assertEquals(1L, send503.body?.retryAfter)
+        assertTrue(send503.isRetryable)
+
+        // 3. Binary bytes() — 429 with Retry-After: 30 and 503 with Retry-After: 1
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(429)
+                .setHeader("content-type", "application/json")
+                .setHeader("Retry-After", "30")
+                .setHeader("x-nr-limit-source", "key")
+                .setBody("""{"error":{"code":"rate_limit_exceeded","message":"rate limit exceeded"}}"""),
+        )
+        val bytes429 = assertFailsWith<NRouterError.RateLimit> {
+            client.bytes("/audio/speech", JSONObject().put("model", "openai/gpt-4o-mini-tts"))
+        }
+        assertEquals(30L, bytes429.retryAfter)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(503)
+                .setHeader("content-type", "application/json")
+                .setHeader("Retry-After", "1")
+                .setBody("""{"error":{"code":"rate_limit_unavailable","message":"rate limiter unavailable"}}"""),
+        )
+        val bytes503 = assertFailsWith<NRouterError.Service> {
+            client.bytes("/audio/speech", JSONObject().put("model", "openai/gpt-4o-mini-tts"))
+        }
+        assertEquals(1L, bytes503.retryAfter)
+
+        // 4. Streaming chatCompletionsStream() — 429 with Retry-After: 30 and 503 with Retry-After: 1
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(429)
+                .setHeader("content-type", "application/json")
+                .setHeader("Retry-After", "30")
+                .setHeader("x-nr-limit-source", "key")
+                .setBody("""{"error":{"code":"rate_limit_exceeded","message":"rate limit exceeded"}}"""),
+        )
+        val stream429 = assertFailsWith<NRouterError.RateLimit> {
+            client.chatCompletionsStream(JSONObject().put("model", "openai/gpt-5.4-nano")).toList()
+        }
+        assertEquals(30L, stream429.retryAfter)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(503)
+                .setHeader("content-type", "application/json")
+                .setHeader("Retry-After", "1")
+                .setBody("""{"error":{"code":"rate_limit_unavailable","message":"rate limiter unavailable"}}"""),
+        )
+        val stream503 = assertFailsWith<NRouterError.Service> {
+            client.chatCompletionsStream(JSONObject().put("model", "openai/gpt-5.4-nano")).toList()
+        }
+        assertEquals(1L, stream503.retryAfter)
+
+        // 5. 402 budget_exceeded without Retry-After keeps retryAfter == null and isRetryable == false
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(402)
+                .setHeader("content-type", "application/json")
+                .setHeader("x-nr-limit-source", "budget")
+                .setBody("""{"error":{"code":"budget_exceeded","message":"budget exceeded"}}"""),
+        )
+        val budget402 = assertFailsWith<NRouterError.BudgetExceeded> {
+            client.chatCompletions(JSONObject().put("model", "openai/gpt-5.4-nano"))
+        }
+        assertNull(budget402.retryAfter)
+        assertEquals("budget", budget402.limitSource)
+        assertFalse(budget402.isRetryable)
+    }
 }
