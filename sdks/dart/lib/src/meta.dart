@@ -14,6 +14,7 @@ class NRouterResponseMeta {
     this.cost,
     this.costStatus,
     this.model,
+    this.host,
     this.inputTokens,
     this.outputTokens,
     this.totalTokens,
@@ -59,10 +60,14 @@ class NRouterResponseMeta {
   /// a free request, which no enabled model is.
   final double? cost;
 
-  /// `exact` or `unpriced`.
+  /// `exact`, `unpriced`, `byok`, or `pending` (a stream: the cost arrives in the final usage chunk).
   final String? costStatus;
 
   final String? model;
+
+  /// Lowercase key of the host that served the request (`x-nr-host`, e.g.
+  /// `azure`, `bedrock`, `google`, `deepinfra`); `null` on pre-provider refusals.
+  final String? host;
   final int? inputTokens;
   final int? outputTokens;
   final int? totalTokens;
@@ -136,6 +141,7 @@ class NRouterResponseMeta {
     'x-nr-request-cost',
     'x-nr-cost-status',
     'x-nr-model',
+    'x-nr-host',
     'x-nr-input-tokens',
     'x-nr-output-tokens',
     'x-nr-total-tokens',
@@ -184,6 +190,7 @@ class NRouterResponseMeta {
       cost: rawCost == null ? null : double.tryParse(rawCost),
       costStatus: get('x-nr-cost-status'),
       model: get('x-nr-model'),
+      host: get('x-nr-host'),
       inputTokens: asInt('x-nr-input-tokens'),
       outputTokens: asInt('x-nr-output-tokens'),
       totalTokens: asInt('x-nr-total-tokens'),

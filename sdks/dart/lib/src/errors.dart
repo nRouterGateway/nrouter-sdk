@@ -299,6 +299,7 @@ class NRouterErrorBody {
   final NRouterResponseMeta? meta;
 }
 
+final _metaKeyRegex = RegExp(r'LLM\|[A-Za-z0-9._|-]{8,}');
 final _bearerRegex =
     RegExp(r'\bBearer\s+[A-Za-z0-9._~+/-]+=*', caseSensitive: false);
 final _jwtRegex =
@@ -306,9 +307,10 @@ final _jwtRegex =
 final _nrouterKeyRegex = RegExp(r'\bsk-nrouter-[A-Za-z0-9._-]{4,}');
 final _genericKeyRegex = RegExp(r'\bsk-[A-Za-z0-9._-]{6,}\b');
 
-/// Redacts nRouter keys, provider API keys, Bearer tokens, and JWTs to prevent credential leaks.
+/// Redacts nRouter keys, provider API keys, Meta LLM|* keys, Bearer tokens, and JWTs to prevent credential leaks.
 String redactKeys(String s) {
-  var masked = s.replaceAll(_bearerRegex, 'Bearer [REDACTED]');
+  var masked = s.replaceAll(_metaKeyRegex, 'LLM|***');
+  masked = masked.replaceAll(_bearerRegex, 'Bearer [REDACTED]');
   masked = masked.replaceAll(_jwtRegex, '[REDACTED_JWT]');
   masked = masked.replaceAll(_nrouterKeyRegex, 'sk-nrouter-***');
   return masked.replaceAllMapped(_genericKeyRegex, (m) {

@@ -25,9 +25,12 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     /// Exact USD cost. `nil` when unpriced — rendering that as `0` would report
     /// a free request, which no enabled model is.
     public var cost: Double?
-    /// `exact` or `unpriced`.
+    /// `exact`, `unpriced`, `byok`, or `pending` (a stream: the cost arrives in the final usage chunk).
     public var costStatus: String?
     public var model: String?
+    /// Lowercase key of the host that served the request (`x-nr-host`, e.g.
+    /// `azure`, `bedrock`, `google`, `deepinfra`); `nil` on pre-provider refusals.
+    public var host: String?
     public var inputTokens: Int?
     public var outputTokens: Int?
     public var totalTokens: Int?
@@ -90,6 +93,7 @@ public struct NRouterResponseMeta: Equatable, Sendable {
         "x-nr-request-cost",
         "x-nr-cost-status",
         "x-nr-model",
+        "x-nr-host",
         "x-nr-input-tokens",
         "x-nr-output-tokens",
         "x-nr-total-tokens",
@@ -137,6 +141,7 @@ public struct NRouterResponseMeta: Equatable, Sendable {
         cost = lookup("x-nr-request-cost").flatMap(Double.init)
         costStatus = lookup("x-nr-cost-status")
         model = lookup("x-nr-model")
+        host = lookup("x-nr-host")
         inputTokens = int("x-nr-input-tokens")
         outputTokens = int("x-nr-output-tokens")
         totalTokens = int("x-nr-total-tokens")

@@ -9,6 +9,11 @@ Dates are the registry upload date, which is the only date a consumer can
 observe. Versions are immutable once published; nothing here is ever rewritten
 to correct a release, only appended to.
 
+## [3.1.8] - 2026-12-19
+
+- Coordinated release 3.1.8 across all ten SDKs.
+- Adds 10-provider `x-nr-host`/`nrouter_host` parity and open host regex (14 hosts), Meta `LLM|*` key redaction, Java `toString` masking, `Retry-After` propagation on HTTP 429/503 errors in Kotlin/Android and Swift, and cross-SDK `ValidateDecisionRequest` refusal and round-trip tests.
+
 ## [3.1.7] - 2026-12-17
 
 - Coordinated release 3.1.7 across all ten SDKs.

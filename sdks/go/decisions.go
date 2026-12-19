@@ -101,7 +101,24 @@ func ValidateDecisionRequest(req *DecisionRequest) error {
 		}
 		switch q.Type {
 		case "noul":
-			// criteria omitted or optional 2-key map
+			if q.Criteria != nil {
+				switch c := q.Criteria.(type) {
+				case map[string]string:
+					if len(c) > 2 {
+						return configErr("decision question %q (noul) criteria must be omitted, nil, or a 2-key map", key)
+					}
+				case map[string]*string:
+					if len(c) > 2 {
+						return configErr("decision question %q (noul) criteria must be omitted, nil, or a 2-key map", key)
+					}
+				case map[string]any:
+					if len(c) > 2 {
+						return configErr("decision question %q (noul) criteria must be omitted, nil, or a 2-key map", key)
+					}
+				default:
+					return configErr("decision question %q (noul) criteria must be omitted, nil, or a 2-key map", key)
+				}
+			}
 		case "choice":
 			switch c := q.Criteria.(type) {
 			case map[string]string:
@@ -120,23 +137,28 @@ func ValidateDecisionRequest(req *DecisionRequest) error {
 				return configErr("decision question %q (choice) requires a criteria map", key)
 			}
 		case "rubric", "score":
-			levels, ok := q.Criteria.([]string)
-			if !ok {
-				if anyLevels, okAny := q.Criteria.([]any); okAny {
-					if len(anyLevels) < minDecisionCriteriaItems || len(anyLevels) > maxDecisionCriteriaItems {
-						return configErr("decision question %q (%s) requires %d..=%d criteria levels", key, q.Type, minDecisionCriteriaItems, maxDecisionCriteriaItems)
+			switch levels := q.Criteria.(type) {
+			case []string:
+				if len(levels) < minDecisionCriteriaItems || len(levels) > maxDecisionCriteriaItems {
+					return configErr("decision question %q (%s) requires %d..=%d criteria levels", key, q.Type, minDecisionCriteriaItems, maxDecisionCriteriaItems)
+				}
+				for _, lvl := range levels {
+					if strings.TrimSpace(lvl) == "" {
+						return configErr("decision question %q (%s) criteria entries must be non-empty", key, q.Type)
 					}
-					break
 				}
+			case []any:
+				if len(levels) < minDecisionCriteriaItems || len(levels) > maxDecisionCriteriaItems {
+					return configErr("decision question %q (%s) requires %d..=%d criteria levels", key, q.Type, minDecisionCriteriaItems, maxDecisionCriteriaItems)
+				}
+				for _, item := range levels {
+					lvl, ok := item.(string)
+					if !ok || strings.TrimSpace(lvl) == "" {
+						return configErr("decision question %q (%s) criteria entries must be non-empty strings", key, q.Type)
+					}
+				}
+			default:
 				return configErr("decision question %q (%s) requires a criteria slice of level strings", key, q.Type)
-			}
-			if len(levels) < minDecisionCriteriaItems || len(levels) > maxDecisionCriteriaItems {
-				return configErr("decision question %q (%s) requires %d..=%d criteria levels", key, q.Type, minDecisionCriteriaItems, maxDecisionCriteriaItems)
-			}
-			for _, lvl := range levels {
-				if strings.TrimSpace(lvl) == "" {
-					return configErr("decision question %q (%s) criteria entries must be non-empty", key, q.Type)
-				}
 			}
 		default:
 			return configErr("decision question %q has unsupported type %q", key, q.Type)

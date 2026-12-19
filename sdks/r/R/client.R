@@ -223,6 +223,36 @@ nrouter_validate_gateway_base_url <- function(base_url) {
   sub("/+$", "", cleaned_base)
 }
 
+#' Validate a lowercase upstream host key for nrouter_host / x-nr-host
+#'
+#' Validates shape (\code{^[a-z0-9][a-z0-9_-]*$}, no CRLF). The host set is open.
+#'
+#' @param host Lowercase host key string.
+#' @return The validated host key string.
+#' @export
+nrouter_format_host <- function(host) {
+  if (is.null(host) || !is.character(host) || length(host) != 1L || is.na(host)) {
+    stop(nrouter_configuration_condition(
+      "host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$; it maps onto the gateway field nrouter_host and header x-nr-host."
+    ))
+  }
+  if (grepl("[\r\n]", host) || !grepl("^[a-z0-9][a-z0-9_-]*$", host)) {
+    stop(nrouter_configuration_condition(
+      "host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$; it maps onto the gateway field nrouter_host and header x-nr-host."
+    ))
+  }
+  host
+}
+
+#' Build an extra-body list pinning nrouter_host
+#'
+#' @param host Lowercase host key string.
+#' @return A named list \code{list(nrouter_host = host)}.
+#' @export
+nrouter_host_extra_body <- function(host) {
+  list(nrouter_host = nrouter_format_host(host))
+}
+
 nrouter_request_headers <- function(client, extra = list()) {
   hdr <- list(
     Authorization = paste("Bearer", client$api_key),
@@ -239,6 +269,9 @@ nrouter_request_headers <- function(client, extra = list()) {
   }
   if (!is.null(client$compress) && nzchar(as.character(client$compress))) {
     hdr[["x-nr-compress"]] <- as.character(client$compress)
+  }
+  if (!is.null(client$host) && nzchar(as.character(client$host))) {
+    hdr[["x-nr-host"]] <- as.character(client$host)
   }
   if (length(extra) > 0) {
     for (nm in names(extra)) {
@@ -257,6 +290,7 @@ nrouter_request_headers <- function(client, extra = list()) {
 #' @param session_id Optional multi-turn session ID forwarding to gateway.
 #' @param tags Optional request tags forwarding to gateway.
 #' @param compress Optional prompt compression strategy ('llmlingua2').
+#' @param host Optional lowercase host key forwarded via x-nr-host.
 #' @return An object of class \code{nrouter_client}.
 #' @export
 nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url(),
@@ -268,7 +302,8 @@ nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url()
                            trace_id = NULL,
                            session_id = NULL,
                            tags = NULL,
-                           compress = NULL) {
+                           compress = NULL,
+                           host = NULL) {
   valid_base <- nrouter_validate_gateway_base_url(base_url)
   if (!is.null(trace_id) && grepl("[\r\n]", as.character(trace_id))) {
     stop(nrouter_configuration_condition("trace_id must not contain CRLF characters"))
@@ -282,6 +317,7 @@ nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url()
   if (!is.null(compress) && grepl("[\r\n]", as.character(compress))) {
     stop(nrouter_configuration_condition("compress must not contain CRLF characters"))
   }
+  validated_host <- if (!is.null(host)) nrouter_format_host(host) else NULL
   structure(
     class = "nrouter_client",
     list(
@@ -293,7 +329,8 @@ nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url()
       trace_id                = trace_id,
       session_id              = session_id,
       tags                    = tags,
-      compress                = compress
+      compress                = compress,
+      host                    = validated_host
     )
   )
 }

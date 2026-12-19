@@ -290,9 +290,14 @@ extension NRouterError: LocalizedError, CustomStringConvertible {
     }
 }
 
-/// Redacts nRouter keys, provider API keys, Bearer tokens, and JWTs from arbitrary strings.
+/// Redacts nRouter keys, provider API keys, Meta LLM|* keys, Bearer tokens, and JWTs from arbitrary strings.
 public func redactKeys(_ string: String) -> String {
     var masked = string
+
+    if let metaRegex = try? NSRegularExpression(pattern: "LLM\\|[A-Za-z0-9._|-]{8,}") {
+        let range = NSRange(masked.startIndex..<masked.endIndex, in: masked)
+        masked = metaRegex.stringByReplacingMatches(in: masked, range: range, withTemplate: "LLM|***")
+    }
 
     if let bearerRegex = try? NSRegularExpression(pattern: "(?i)\\bBearer\\s+[A-Za-z0-9._~+/-]+=*") {
         let range = NSRange(masked.startIndex..<masked.endIndex, in: masked)

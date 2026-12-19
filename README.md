@@ -37,7 +37,7 @@ flowchart LR
 
 ## All Ten SDKs Supported
 
-All ten SDKs are officially maintained, tested against the identical gateway wire contract, and share coordinated releases under [Rule #14](https://github.com/nRouterGateway/nrouter-sdk#the-one-rule-that-matters-here) (v3.1.7). Every package manifest, lockfile, documentation, and installation snippet is synchronized.
+All ten SDKs are officially maintained, tested against the identical gateway wire contract, and share coordinated releases under [Rule #14](https://github.com/nRouterGateway/nrouter-sdk#the-one-rule-that-matters-here) (v3.1.8). Every package manifest, lockfile, documentation, and installation snippet is synchronized.
 
 | SDK | Registry / Distribution | Registry URL | Package |
 |---|---|---|---|
@@ -124,7 +124,7 @@ print(f"Cost: ${client.last_response.cost}" if client.last_response.cost else "C
 <dependency>
     <groupId>ai.nrouter</groupId>
     <artifactId>nrouter-sdk</artifactId>
-    <version>3.1.7</version>
+    <version>3.1.8</version>
 </dependency>
 ```
 ```java
@@ -147,7 +147,7 @@ System.out.println(res.choices().get(0).message().content());
 ### Swift
 ```swift
 // Swift Package Manager
-.package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.7")
+.package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.8")
 ```
 ```swift
 import NRouter
@@ -164,7 +164,7 @@ print(res.meta.isPriced ? "Cost: $\(res.meta.cost!)" : "Cost: unpriced")
 ```toml
 # Cargo.toml
 [dependencies]
-nrouter = "3.1.7"
+nrouter = "3.1.8"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 ```rust
@@ -187,7 +187,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```yaml
 # pubspec.yaml
 dependencies:
-  nrouter: ^3.1.7
+  nrouter: ^3.1.8
 ```
 ```dart
 import 'package:nrouter/nrouter.dart';
@@ -206,7 +206,7 @@ client.close();
 // build.gradle.kts
 repositories { mavenCentral() }
 dependencies {
-    implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.7")
+    implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.8")
 }
 ```
 ```kotlin
@@ -227,7 +227,7 @@ println("Cost: ${res.meta.cost?.let { "$$it" } ?: "unpriced"}")
 // app/build.gradle.kts
 repositories { mavenCentral() }
 dependencies {
-    implementation("ai.nrouter:nrouter-sdk-android:3.1.7")
+    implementation("ai.nrouter:nrouter-sdk-android:3.1.8")
 }
 ```
 
@@ -365,7 +365,7 @@ not itself the register of which ones exist.
 | `x-nr-latency-ms` | integer | Milliseconds from edge arrival until the response headers are ready; time-to-headers, not time to the final streamed event (always present) |
 | `x-nr-trace-id` | string | OpenTelemetry trace ID for this request; absent when no valid trace exists |
 | `x-nr-request-cost` | float | Exact cost in USD at the list price of the host that served the call (`x-nr-host`); absent when the model is unpriced or when funded by an organization's saved provider key (`x-nr-cost-status: byok`) |
-| `x-nr-cost-status` | string | `exact`, `unpriced`, or `byok` when cost metadata is available |
+| `x-nr-cost-status` | string | `exact`, `unpriced`, or `byok` when cost metadata is available; `pending` on a credit-funded stream, whose final usage chunk carries `usage.cost` on chat, completions and responses |
 | `x-nr-model` | string | Concrete catalogue model that served the request (the named model, the fallback that answered, or the model `nrouter/auto` selected) |
 | `x-nr-host` | string | Lowercase key of the host that served the request (e.g. `azure`), on every served response including streams and cache hits; the call is charged this host's list price. Absent on a refusal before any provider call and when every attempt failed |
 | `x-nr-input-tokens` | integer | Input token count |
@@ -491,6 +491,6 @@ nrouter-sdk/
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build and test each SDK. Develop on `development`; `main` only via PR (Rule #20). |
 | [SECURITY.md](SECURITY.md) | Report vulnerabilities privately to `security@nrouter.ai`. |
 | [SUPPORT.md](SUPPORT.md) | Bug reports and account assistance. |
-| [CHANGELOG.md](CHANGELOG.md) | Coordinated release notes for shared version `3.1.7`. |
+| [CHANGELOG.md](CHANGELOG.md) | Coordinated release notes for shared version `3.1.8`. |
 | [LICENSE](LICENSE) | MIT License. |
 

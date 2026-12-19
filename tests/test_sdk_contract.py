@@ -704,7 +704,22 @@ class SpecContractTests(unittest.TestCase):
         # a closed enum an SDK would bake in and use to refuse a host added
         # after its release. Every example must still be a host the gateway
         # accepts today.
-        host_examples = ["azure", "bedrock", "vertex", "openai", "anthropic", "deepinfra"]
+        host_examples = [
+            "openai",
+            "anthropic",
+            "azure",
+            "vertex",
+            "bedrock",
+            "google",
+            "deepinfra",
+            "meta",
+            "alibaba",
+            "deepseek",
+            "mistral",
+            "groq",
+            "together",
+            "typesafe",
+        ]
         host_field = spec["extra_body_fields"]["nrouter_host"]
         self.assertNotIn("enum", host_field)
         self.assertNotIn("values", request_headers["x-nr-host"])

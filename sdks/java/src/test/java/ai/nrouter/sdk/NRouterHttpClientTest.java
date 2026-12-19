@@ -120,6 +120,7 @@ class NRouterHttpClientTest {
                 "x-nr-request-cost",
                 "x-nr-cost-status",
                 "x-nr-model",
+                "x-nr-host",
                 "x-nr-input-tokens",
                 "x-nr-output-tokens",
                 "x-nr-total-tokens",

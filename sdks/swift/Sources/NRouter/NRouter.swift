@@ -29,6 +29,30 @@ public struct NRouter: Sendable {
     public static let envKey = "NROUTER_API_KEY"
     /// Every customer key carries this prefix.
     public static let keyPrefix = "sk-nrouter-"
+    /// Request-body field for pinning the serving host (`nrouter_host`).
+    public static let hostField = "nrouter_host"
+
+    /// Validates a lowercase host key for `nrouter_host` / `x-nr-host`
+    /// (`^[a-z0-9][a-z0-9_-]*$`, no CRLF). The host set is open.
+    public static func formatHost(_ host: String) throws -> String {
+        if host.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
+            throw NRouterError.configuration("host must not contain CRLF characters")
+        }
+        let range = NSRange(host.startIndex..<host.endIndex, in: host)
+        let regex = try? NSRegularExpression(pattern: "^[a-z0-9][a-z0-9_-]*$")
+        guard let match = regex?.firstMatch(in: host, range: range), match.range == range else {
+            throw NRouterError.configuration(
+                "host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$; "
+                    + "it maps onto the gateway field nrouter_host and header x-nr-host."
+            )
+        }
+        return host
+    }
+
+    /// Builds an extra-body dictionary pinning `nrouter_host`.
+    public static func hostExtraBody(_ host: String) throws -> [String: Any] {
+        [hostField: try formatHost(host)]
+    }
 
     /// True when a model family is served on /v1/messages rather than /v1/chat/completions.
     public static func usesMessagesWire(_ model: String, provider: String? = nil) -> Bool {
@@ -117,6 +141,7 @@ public struct NRouter: Sendable {
     public let sessionId: String?
     public let tags: String?
     public let compress: String?
+    public let host: String?
     private let apiKey: String
     private let session: URLSession
     private let streamingSession: URLSession
@@ -194,7 +219,8 @@ public struct NRouter: Sendable {
         traceId: String? = nil,
         sessionId: String? = nil,
         tags: String? = nil,
-        compress: String? = nil
+        compress: String? = nil,
+        host: String? = nil
     ) throws {
         if let traceId, traceId.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
             throw NRouterError.configuration("traceId must not contain CRLF characters")
@@ -208,6 +234,7 @@ public struct NRouter: Sendable {
         if let compress, compress.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
             throw NRouterError.configuration("compress must not contain CRLF characters")
         }
+        let validatedHost = try host.map(NRouter.formatHost)
         self.apiKey = try NRouter.resolveAPIKey(apiKey)
         self.baseURL = try NRouter.validateGatewayBaseURL(baseURL)
         self.session = session ?? NRouter.sharedSession
@@ -216,6 +243,22 @@ public struct NRouter: Sendable {
         self.sessionId = sessionId
         self.tags = tags
         self.compress = compress
+        self.host = validatedHost
+    }
+
+    /// Returns a copy of this client with the specified host pin (`x-nr-host`).
+    public func withHost(_ host: String?) throws -> NRouter {
+        try NRouter(
+            apiKey: apiKey,
+            baseURL: baseURL,
+            session: session,
+            streamingSession: streamingSession,
+            traceId: traceId,
+            sessionId: sessionId,
+            tags: tags,
+            compress: compress,
+            host: host
+        )
     }
 
     /// Parse and enforce transport boundary on gateway base URL.
@@ -554,7 +597,12 @@ public struct NRouter: Sendable {
             for try await byte in bytes.prefix(1 << 20) { data.append(byte) }
             let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             throw NRouterError.fromCode(
-                NRouter.errorBody(status: http.statusCode, payload: parsed, meta: meta)
+                NRouter.errorBody(
+                    status: http.statusCode,
+                    payload: parsed,
+                    meta: meta,
+                    retryAfter: parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+                )
             )
         }
         let contentType = (http.value(forHTTPHeaderField: "content-type") ?? "").lowercased()
@@ -703,7 +751,12 @@ public struct NRouter: Sendable {
         }
         let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         throw NRouterError.fromCode(
-            NRouter.errorBody(status: http.statusCode, payload: parsed, meta: meta)
+            NRouter.errorBody(
+                status: http.statusCode,
+                payload: parsed,
+                meta: meta,
+                retryAfter: parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+            )
         )
     }
 
@@ -722,6 +775,9 @@ public struct NRouter: Sendable {
         }
         if let compress {
             request.setValue(compress, forHTTPHeaderField: "x-nr-compress")
+        }
+        if let host {
+            request.setValue(host, forHTTPHeaderField: "x-nr-host")
         }
     }
 
@@ -868,7 +924,12 @@ public struct NRouter: Sendable {
         }
         let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         throw NRouterError.fromCode(
-            NRouter.errorBody(status: http.statusCode, payload: parsed, meta: meta)
+            NRouter.errorBody(
+                status: http.statusCode,
+                payload: parsed,
+                meta: meta,
+                retryAfter: parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After"))
+            )
         )
     }
 
@@ -885,7 +946,8 @@ public struct NRouter: Sendable {
     static func errorBody(
         status: Int,
         payload: [String: Any],
-        meta: NRouterResponseMeta
+        meta: NRouterResponseMeta,
+        retryAfter: UInt64? = nil
     ) -> NRouterErrorBody {
         let node = (payload["error"] as? [String: Any]) ?? payload
         var code = node["code"] as? String
@@ -905,7 +967,7 @@ public struct NRouter: Sendable {
             requestID: meta.requestID,
             limitSource: meta.limitSource,
             authReason: meta.authReason,
-            retryAfter: nil,
+            retryAfter: retryAfter,
             guardrails: meta.guardrails,
             meta: meta
         )

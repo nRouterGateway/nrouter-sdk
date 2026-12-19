@@ -25,7 +25,8 @@ class nRouterResponseMeta:
             rather than assuming it echoes what was sent.
         cost: Exact USD request cost, absent when the model is unpriced or
             funded by ``byok``.
-        cost_status: Cost result (``exact``, ``unpriced``, or ``byok``).
+        cost_status: Cost result (``exact``, ``unpriced``, ``byok``, or
+            ``pending`` on a stream, whose cost arrives in the final usage chunk).
         model: Model that served the request.
         host: Lowercase key of the host that served the request
             (``x-nr-host``, e.g. ``"azure"``). Price is per host: ``cost`` is

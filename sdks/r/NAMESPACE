@@ -79,6 +79,8 @@ export(nrouter_format_error)
 export(nrouter_parse_gateway_error_envelope)
 export(nrouter_extract_trace_headers)
 export(nrouter_with_trace_context)
+export(nrouter_format_host)
+export(nrouter_host_extra_body)
 S3method(format,nrouter_error)
 S3method(print,nrouter_error)
 

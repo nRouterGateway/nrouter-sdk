@@ -1,6 +1,7 @@
 package nrouter
 
 import (
+	"regexp"
 	"strings"
 )
 
@@ -38,13 +39,16 @@ const (
 	OptimizeBalanced = "balanced"
 	OptimizeCost     = "cost"
 
-	// Canonical upstream host keys accepted by FeatureOptions.Host (nrouter_host)
-	// and WithHost (x-nr-host).
+	// Example canonical upstream host keys accepted by FeatureOptions.Host
+	// (nrouter_host) and WithHost (x-nr-host). The host set is open — FormatHost
+	// validates shape (^[a-z0-9][a-z0-9_-]*$) and the gateway decides whether a
+	// host is known and serves the requested model.
 	HostOpenAI    = "openai"
 	HostAnthropic = "anthropic"
 	HostAzure     = "azure"
 	HostBedrock   = "bedrock"
 	HostVertex    = "vertex"
+	HostGoogle    = "google"
 	HostAlibaba   = "alibaba"
 	HostDeepInfra = "deepinfra"
 	HostMeta      = "meta"
@@ -55,22 +59,26 @@ const (
 	HostTogether  = "together"
 )
 
-// ValidHosts lists the canonical upstream host keys in spec order.
+// ValidHosts lists the 14 canonical upstream host key examples in spec order.
+// Hosts are an open set; FormatHost accepts any valid lowercase host key.
 var ValidHosts = []string{
 	HostOpenAI,
 	HostAnthropic,
 	HostAzure,
-	HostBedrock,
 	HostVertex,
-	HostAlibaba,
+	HostBedrock,
+	HostGoogle,
 	HostDeepInfra,
 	HostMeta,
-	HostTypeSafe,
+	HostAlibaba,
 	HostDeepSeek,
 	HostMistral,
 	HostGroq,
 	HostTogether,
+	HostTypeSafe,
 }
+
+var hostKeyRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 var forbiddenTenancyKeys = map[string]struct{}{
 	"organizationid": {},
@@ -129,17 +137,18 @@ type FeatureOptions struct {
 	Cache *bool
 }
 
-// FormatHost validates a canonical upstream host key for nrouter_host / x-nr-host.
+// FormatHost validates the shape of a lowercase upstream host key for
+// nrouter_host / x-nr-host (`^[a-z0-9][a-z0-9_-]*$`, no CRLF). The host set is
+// open so future hosts do not require an SDK release; the gateway refuses
+// unknown hosts with 400 invalid_request.
 func FormatHost(host string) (string, error) {
 	if strings.ContainsAny(host, "\r\n") {
 		return "", configErr("Host must not contain CRLF characters")
 	}
-	for _, h := range ValidHosts {
-		if host == h {
-			return host, nil
-		}
+	if !hostKeyRe.MatchString(host) {
+		return "", configErr(`Host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$ (e.g. "openai", "anthropic", "azure", "vertex", "bedrock", "google", "deepinfra"); it maps onto the gateway field nrouter_host and header x-nr-host`)
 	}
-	return "", configErr(`Host must be one of "openai", "anthropic", "azure", "bedrock", "vertex", "alibaba", "deepinfra", "meta", "typesafe", "deepseek", "mistral", "groq", or "together"; it maps onto the gateway field nrouter_host and header x-nr-host`)
+	return host, nil
 }
 
 // BuildExtraBody produces the nRouter extra body map.

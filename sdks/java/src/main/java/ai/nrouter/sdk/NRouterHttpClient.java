@@ -122,14 +122,15 @@ public final class NRouterHttpClient {
     private final String sessionId;
     private final String tags;
     private final Boolean compress;
+    private final String host;
     private final ObjectMapper json = new ObjectMapper();
 
     NRouterHttpClient(String apiKey, String baseUrl) {
-        this(apiKey, baseUrl, defaultHttpClient(), DEFAULT_REQUEST_TIMEOUT, DEFAULT_BODY_IDLE_TIMEOUT, null, null, null, null);
+        this(apiKey, baseUrl, defaultHttpClient(), DEFAULT_REQUEST_TIMEOUT, DEFAULT_BODY_IDLE_TIMEOUT, null, null, null, null, null);
     }
 
     NRouterHttpClient(String apiKey, String baseUrl, HttpClient http, Duration requestTimeout) {
-        this(apiKey, baseUrl, http, requestTimeout, DEFAULT_BODY_IDLE_TIMEOUT, null, null, null, null);
+        this(apiKey, baseUrl, http, requestTimeout, DEFAULT_BODY_IDLE_TIMEOUT, null, null, null, null, null);
     }
 
     NRouterHttpClient(
@@ -138,7 +139,7 @@ public final class NRouterHttpClient {
             HttpClient http,
             Duration requestTimeout,
             Duration bodyIdleTimeout) {
-        this(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, null, null, null, null);
+        this(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, null, null, null, null, null);
     }
 
     NRouterHttpClient(
@@ -149,7 +150,7 @@ public final class NRouterHttpClient {
             Duration bodyIdleTimeout,
             String traceId,
             String sessionId) {
-        this(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, null, null);
+        this(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, null, null, null);
     }
 
     NRouterHttpClient(
@@ -162,6 +163,20 @@ public final class NRouterHttpClient {
             String sessionId,
             String tags,
             Boolean compress) {
+        this(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, null);
+    }
+
+    NRouterHttpClient(
+            String apiKey,
+            String baseUrl,
+            HttpClient http,
+            Duration requestTimeout,
+            Duration bodyIdleTimeout,
+            String traceId,
+            String sessionId,
+            String tags,
+            Boolean compress,
+            String host) {
         if (http == null) {
             throw new IllegalArgumentException("httpClient must not be null");
         }
@@ -183,6 +198,7 @@ public final class NRouterHttpClient {
         if (tags != null && (tags.contains("\r") || tags.contains("\n"))) {
             throw new IllegalArgumentException("tags must not contain CRLF characters");
         }
+        String validatedHost = host == null ? null : NRouter.formatHost(host);
         java.net.URI parsedUri;
         try {
             parsedUri = java.net.URI.create(baseUrl);
@@ -196,11 +212,11 @@ public final class NRouterHttpClient {
         if (parsedUri.getUserInfo() != null) {
             throw new IllegalArgumentException("nRouter gateway URL must not contain credentials");
         }
-        String host = parsedUri.getHost();
-        if (host == null || host.isEmpty()) {
+        String urlHost = parsedUri.getHost();
+        if (urlHost == null || urlHost.isEmpty()) {
             throw new IllegalArgumentException("nRouter gateway URL must include a host");
         }
-        String normalizedHost = host.replaceAll("^\\[|\\]$", "").toLowerCase(java.util.Locale.ROOT);
+        String normalizedHost = urlHost.replaceAll("^\\[|\\]$", "").toLowerCase(java.util.Locale.ROOT);
         boolean isLoopback = "localhost".equals(normalizedHost)
                 || "127.0.0.1".equals(normalizedHost)
                 || "::1".equals(normalizedHost)
@@ -218,6 +234,7 @@ public final class NRouterHttpClient {
         this.sessionId = sessionId;
         this.tags = tags;
         this.compress = compress;
+        this.host = validatedHost;
     }
 
     /**
@@ -268,32 +285,53 @@ public final class NRouterHttpClient {
         return compress;
     }
 
+    /** The configured host pin propagated as {@code x-nr-host}, or null if none. */
+    public String host() {
+        return host;
+    }
+
     /**
      * Returns a copy of this client configured with the specified trace identifier.
      */
     public NRouterHttpClient withTraceId(String traceId) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
     }
 
     /**
      * Returns a copy of this client configured with the specified session identifier.
      */
     public NRouterHttpClient withSessionId(String sessionId) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
     }
 
     /**
      * Returns a copy of this client configured with the specified tags.
      */
     public NRouterHttpClient withTags(String tags) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
     }
 
     /**
      * Returns a copy of this client configured with the specified compression flag.
      */
     public NRouterHttpClient withCompress(Boolean compress) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
+    }
+
+    /**
+     * Returns a copy of this client configured with the specified host pin ({@code x-nr-host}).
+     */
+    public NRouterHttpClient withHost(String host) {
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
+    }
+
+    /** Never discloses the full API key in logs or diagnostics (Rule #5). */
+    @Override
+    public String toString() {
+        String redactedKey = apiKey != null && apiKey.length() > "sk-nrouter-".length() + 4
+                ? "sk-nrouter-..." + apiKey.substring(apiKey.length() - 4)
+                : "sk-nrouter-***";
+        return "NRouterHttpClient{baseUrl='" + baseUrl + "', apiKey='" + redactedKey + "'}";
     }
 
     public NRouterHttpResponse chatCompletions(Map<String, ?> body) { return post("/chat/completions", body); }
@@ -844,6 +882,9 @@ public final class NRouterHttpClient {
         }
         if (compress != null && compress) {
             builder.header("x-nr-compress", "true");
+        }
+        if (host != null && !host.isEmpty()) {
+            builder.header("x-nr-host", host);
         }
         return builder;
     }

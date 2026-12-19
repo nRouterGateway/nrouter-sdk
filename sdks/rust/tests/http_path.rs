@@ -1121,3 +1121,222 @@ async fn create_decision_validates_pre_egress_and_decodes_typed_answers() {
         "{raw_req}"
     );
 }
+
+mod decisions_contract {
+    use super::*;
+    use nrouter::decisions::{DecisionAnswer, DecisionQuestion, DecisionRequest, DecisionResponse};
+    use std::collections::BTreeMap;
+
+    fn noul(criteria: Option<usize>) -> DecisionQuestion {
+        DecisionQuestion::Noul {
+            instructions: "ok?".into(),
+            criteria: criteria.map(|n| (0..n).map(|i| (format!("c{i}"), "d".into())).collect()),
+        }
+    }
+
+    fn choice(n: usize) -> DecisionQuestion {
+        DecisionQuestion::Choice {
+            instructions: "pick".into(),
+            criteria: (0..n).map(|i| (format!("o{i}"), None)).collect(),
+        }
+    }
+
+    fn rubric(n: usize) -> DecisionQuestion {
+        DecisionQuestion::Rubric {
+            instructions: "rate".into(),
+            criteria: (0..n).map(|i| format!("level {i}")).collect(),
+        }
+    }
+
+    fn asking(key: &str, q: DecisionQuestion) -> DecisionRequest {
+        DecisionRequest {
+            model: "m".into(),
+            input: Some(json!("hi")),
+            questions: BTreeMap::from([(key.to_string(), q)]),
+            ..Default::default()
+        }
+    }
+
+    // covers: INV-MODEL-SERVING-SURFACE — one row per refusal in
+    // DecisionRequest::validate; the fragment pins which rule fired.
+    #[tokio::test]
+    async fn every_invalid_request_is_refused_before_network_io() {
+        let blank = |q: DecisionQuestion| match q {
+            DecisionQuestion::Noul { criteria, .. } => DecisionQuestion::Noul {
+                instructions: " ".into(),
+                criteria,
+            },
+            DecisionQuestion::Choice { criteria, .. } => DecisionQuestion::Choice {
+                instructions: " ".into(),
+                criteria,
+            },
+            DecisionQuestion::Rubric { criteria, .. } => DecisionQuestion::Rubric {
+                instructions: " ".into(),
+                criteria,
+            },
+        };
+        let mut no_model = asking("q", noul(None));
+        no_model.model = "  ".into();
+        let mut no_input = asking("q", noul(None));
+        no_input.input = None;
+        let mut no_questions = asking("q", noul(None));
+        no_questions.questions.clear();
+        let mut too_many = asking("q", noul(None));
+        too_many.questions = (0..1001).map(|i| (format!("q{i}"), noul(None))).collect();
+        let blank_level = DecisionQuestion::Rubric {
+            instructions: "rate".into(),
+            criteria: vec!["low".into(), " ".into()],
+        };
+
+        let cases = [
+            (no_model, "non-empty model"),
+            (no_input, "exactly one of input or state"),
+            (no_questions, "1..=1000 entries"),
+            (too_many, "1..=1000 entries"),
+            (asking("", noul(None)), "1..=128 characters"),
+            (asking(&"k".repeat(129), noul(None)), "1..=128 characters"),
+            (asking("q", blank(noul(None))), "non-empty instructions"),
+            (asking("q", blank(choice(2))), "non-empty instructions"),
+            (asking("q", blank(rubric(2))), "non-empty instructions"),
+            (asking("q", noul(Some(3))), "at most 2 keys"),
+            (asking("q", choice(1)), "(choice) must define 2..=255"),
+            (asking("q", choice(256)), "(choice) must define 2..=255"),
+            (asking("q", rubric(1)), "(rubric) must define 2..=255"),
+            (asking("q", rubric(256)), "(rubric) must define 2..=255"),
+            (asking("q", blank_level), "entries must be non-empty"),
+        ];
+        let (base, rx) = serve_once(200, "application/json", "{}");
+        let c = client(&base);
+        for (req, fragment) in cases {
+            let err = c.create_decision(&req).await.expect_err(fragment);
+            assert!(
+                matches!(&err, NRouterError::Configuration(m) if m.contains(fragment)),
+                "expected Configuration({fragment:?}), got {err:?}"
+            );
+        }
+        assert!(rx.try_recv().is_err(), "a refused request must not be sent");
+    }
+
+    #[test]
+    fn optional_fields_and_published_maxima_serialize_exactly() {
+        let mut req = asking(&"k".repeat(128), noul(Some(2)));
+        req.input = None;
+        req.state = Some(json!({"turn": 1}));
+        req.user = Some("usr_1".into());
+        req.metadata = Some(BTreeMap::from([("ticket".to_string(), json!("T-1"))]));
+        req.nrouter_host = Some("google".into());
+        req.nrouter_guardrails = Some(vec!["pii".into()]);
+        assert_eq!(
+            req.to_value().unwrap(),
+            json!({
+                "model": "m",
+                "state": {"turn": 1},
+                "questions": {"k".repeat(128): {
+                    "type": "noul", "instructions": "ok?", "criteria": {"c0": "d", "c1": "d"}
+                }},
+                "user": "usr_1",
+                "metadata": {"ticket": "T-1"},
+                "nrouter_host": "google",
+                "nrouter_guardrails": ["pii"]
+            })
+        );
+
+        let wide = asking("q", choice(255)).to_value().unwrap();
+        let options = wide["questions"]["q"]["criteria"].as_object().unwrap();
+        assert_eq!(options.len(), 255);
+        assert!(
+            options["o0"].is_null(),
+            "an undescribed option is JSON null"
+        );
+        let deep = asking("q", rubric(255)).to_value().unwrap();
+        assert_eq!(
+            deep["questions"]["q"]["criteria"].as_array().unwrap().len(),
+            255
+        );
+        let mut full = asking("q", noul(None));
+        full.questions = (0..1000).map(|i| (format!("q{i}"), noul(None))).collect();
+        assert!(full.validate().is_ok());
+    }
+
+    #[test]
+    fn malformed_answers_are_transport_errors_naming_the_field() {
+        for (body, fragment) in [
+            (json!([]), "must be a JSON object"),
+            (json!({"id": "d"}), "missing object field 'answers'"),
+            (
+                json!({"answers": {"q": 1}}),
+                "answer 'q' must be a JSON object",
+            ),
+            (json!({"answers": {"q": {}}}), "missing string 'type'"),
+            (
+                json!({"answers": {"q": {"type": "noul", "probability": 0.5}}}),
+                "missing number 'confidence'",
+            ),
+            (
+                json!({"answers": {"q": {"type": "noul", "confidence": 0.5}}}),
+                "missing number 'probability'",
+            ),
+            (
+                json!({"answers": {"q": {"type": "choice", "confidence": 0.5}}}),
+                "missing string 'choice'",
+            ),
+            (
+                json!({"answers": {"q": {"type": "choice", "choice": "a", "confidence": 0.5}}}),
+                "missing object field 'probabilities'",
+            ),
+            (
+                json!({"answers": {"q": {"type": "choice", "choice": "a", "confidence": 0.5,
+                    "probabilities": {"a": "high"}}}}),
+                "probability 'a' is not a number",
+            ),
+            (
+                json!({"answers": {"q": {"type": "rubric", "confidence": 0.5}}}),
+                "missing number 'score'",
+            ),
+            (
+                json!({"answers": {"q": {"type": "essay", "confidence": 0.5}}}),
+                "unknown type 'essay'",
+            ),
+        ] {
+            let err = DecisionResponse::from_value(body).expect_err(fragment);
+            assert!(
+                matches!(&err, NRouterError::Transport(m) if m.contains(fragment)),
+                "expected Transport({fragment:?}), got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_full_response_decodes_every_field() {
+        let parsed = DecisionResponse::from_value(json!({
+            "id": "dec_1", "object": "decision", "model": "served",
+            "answers": {"q": {"type": "choice", "choice": "a", "confidence": 0.8,
+                "probabilities": {"a": 0.9, "b": 0.1}}},
+            "usage": {"input_tokens": 11, "output_tokens": 2, "total_tokens": 13,
+                "cached_input_tokens": 5}
+        }))
+        .unwrap();
+        assert_eq!(
+            (parsed.id.as_str(), parsed.model.as_str()),
+            ("dec_1", "served")
+        );
+        assert_eq!(
+            parsed.answers["q"],
+            DecisionAnswer::Choice {
+                choice: "a".into(),
+                probabilities: BTreeMap::from([("a".into(), 0.9), ("b".into(), 0.1)]),
+                confidence: 0.8,
+            }
+        );
+        let u = &parsed.usage;
+        assert_eq!(
+            (
+                u.input_tokens,
+                u.output_tokens,
+                u.total_tokens,
+                u.cached_input_tokens
+            ),
+            (11, 2, 13, 5)
+        );
+    }
+}

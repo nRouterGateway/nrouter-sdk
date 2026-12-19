@@ -1463,11 +1463,7 @@ CODES_PENDING_SDK_MAPPING: dict[str, set[str]] = {
 # pending entry expires via the stale check below.
 HEADERS_PENDING_SDK_MAPPING: dict[str, set[str]] = {
     "x-nr-byok-fallback": set(_SDKS_PENDING_BYOK),
-    # The served-host response header. Python and JS parse it; the other native
-    # SDKs read it in a follow-up. Until then their callers read the raw
-    # header. Each entry expires through the stale check once that SDK names
-    # the header twice (list entry + parse site).
-    "x-nr-host": {"java", "kotlin", "swift", "rust", "dart", "r", "go"},
+    "x-nr-host": set(),
 }
 
 _BYOK_EXPECTED_FALLBACK_REASONS: list[str] = [
@@ -1512,9 +1508,11 @@ def check_byok_spec_contract(spec: dict) -> list[str]:
         )
 
     cost_status = response_headers.get("x-nr-cost-status", {})
-    if cost_status.get("values") != ["exact", "unpriced", "byok"]:
+    # `pending`: a credit-funded stream sends its headers before the cost is known.
+    if cost_status.get("values") != ["exact", "unpriced", "byok", "pending"]:
         failures.append(
-            "spec: x-nr-cost-status.values must be ['exact', 'unpriced', 'byok']"
+            "spec: x-nr-cost-status.values must be "
+            "['exact', 'unpriced', 'byok', 'pending']"
         )
 
     request_cost = response_headers.get("x-nr-request-cost", {})
@@ -1604,6 +1602,40 @@ def check_optimize_default_contract(spec: dict) -> list[str]:
         if not _BALANCED_AS_DEFAULT.search(desc):
             failures.append(
                 f'spec: {surface} does not document "balanced" as the default strategy'
+            )
+    return failures
+
+
+def check_key_redaction(root: Path = ROOT) -> list[str]:
+    """Every SDK redacts Meta LLM|* keys in redactKeys/redact_keys and Java NRouterHttpClient redacts toString()."""
+    failures: list[str] = []
+    for sdk, rel_paths in SDK_SOURCES.items():
+        parts = []
+        for rel in rel_paths:
+            path = root / rel
+            if path.exists():
+                parts.append(path.read_text(encoding="utf-8", errors="replace"))
+        if not parts:
+            continue
+        blob = strip_comments("\n".join(parts))
+        if sdk in WRAPPER_ONLY:
+            if "ai.nrouter.sdk.redactKeys" not in blob:
+                failures.append(
+                    f"{sdk}: wrapper does not delegate redactKeys to ai.nrouter.sdk.redactKeys"
+                )
+            continue
+        has_meta_matcher = ("LLM\\|" in blob) or ("LLM\\\\|" in blob) or ('"LLM|"' in blob)
+        has_meta_mask = "LLM|***" in blob
+        if not (has_meta_matcher and has_meta_mask):
+            failures.append(
+                f"{sdk}: redactKeys/redact_keys is missing Meta LLM|* key redaction (LLM\\|[A-Za-z0-9._|-]{{8,}} -> LLM|***)"
+            )
+    java_client = root / "sdks/java/src/main/java/ai/nrouter/sdk/NRouterHttpClient.java"
+    if java_client.exists():
+        java_blob = strip_comments(java_client.read_text(encoding="utf-8", errors="replace"))
+        if re.search(r"public\s+String\s+toString\s*\(\s*\)", java_blob) is None:
+            failures.append(
+                "java: NRouterHttpClient is missing a key-redacting public String toString() override"
             )
     return failures
 
@@ -1770,6 +1802,7 @@ def check(root: Path = ROOT, spec: dict | None = None) -> list[str]:
         )
 
     failures.extend(check_byok_spec_contract(spec))
+    failures.extend(check_key_redaction(root))
     failures.extend(check_optimize_default_contract(spec))
     route_failures, _, _ = route_coverage(root, spec)
     failures.extend(route_failures)
@@ -1908,7 +1941,13 @@ def self_test() -> int:
         (
             "x-nr-cost-status byok value",
             lambda d: d["response_headers"]["x-nr-cost-status"].update(
-                {"values": ["exact", "unpriced"]}
+                {"values": ["exact", "unpriced", "pending"]}
+            ),
+        ),
+        (
+            "x-nr-cost-status pending value",
+            lambda d: d["response_headers"]["x-nr-cost-status"].update(
+                {"values": ["exact", "unpriced", "byok"]}
             ),
         ),
         (
@@ -2522,6 +2561,26 @@ def self_test() -> int:
             problems.append(
                 "deleting an extra_body enum literal from a real option builder did not fail the check"
             )
+        victim.write_text(text)
+
+        # Deleting Meta LLM|* key redaction from a real SDK must fail the gate.
+        victim = fake_root / "sdks/go/errors.go"
+        text = victim.read_text(encoding="utf-8")
+        victim.write_text(
+            _mutate(text, '"LLM|***"', '"REMOVED"', problems, "Go Meta LLM redaction")
+        )
+        if not any("Meta LLM|* key redaction" in f and "go" in f for f in check(root=fake_root)):
+            problems.append("deleting Meta LLM|* redaction from a real SDK did not fail the check")
+        victim.write_text(text)
+
+        # Deleting Java NRouterHttpClient.toString() must fail the gate.
+        victim = fake_root / "sdks/java/src/main/java/ai/nrouter/sdk/NRouterHttpClient.java"
+        text = victim.read_text(encoding="utf-8")
+        victim.write_text(
+            _mutate(text, "public String toString()", "public String removedToString()", problems, "Java toString")
+        )
+        if not any("NRouterHttpClient is missing a key-redacting" in f for f in check(root=fake_root)):
+            problems.append("deleting Java NRouterHttpClient.toString() did not fail the check")
         victim.write_text(text)
 
         # Remove a whole SDK file: must ERROR, never silently skip.
