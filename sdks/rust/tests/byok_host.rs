@@ -56,13 +56,20 @@ fn redact_keys_masks_meta_llm_keys_standalone_and_in_bearer_idempotently() {
     let raw = format!("meta={meta_key} auth=Bearer {meta_key} key=sk-nrouter-SECRET123456");
     let redacted = redact_keys(&raw);
 
-    for secret in ["1234567890123456", "AbCdEfGhIjKlMnOpQrStUvWxYz", "SECRET123456"] {
+    for secret in [
+        "1234567890123456",
+        "AbCdEfGhIjKlMnOpQrStUvWxYz",
+        "SECRET123456",
+    ] {
         assert!(
             !redacted.contains(secret),
             "redact_keys leaked {secret}: {redacted}"
         );
     }
-    assert!(redacted.contains("meta=LLM|***"), "missing LLM|***: {redacted}");
+    assert!(
+        redacted.contains("meta=LLM|***"),
+        "missing LLM|***: {redacted}"
+    );
     assert!(
         redacted.contains("auth=Bearer [REDACTED]"),
         "missing Bearer redaction: {redacted}"
