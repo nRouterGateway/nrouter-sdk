@@ -60,7 +60,7 @@ class NRouterResponseMeta {
   /// a free request, which no enabled model is.
   final double? cost;
 
-  /// `exact` or `unpriced`.
+  /// `exact`, `unpriced`, `byok`, or `pending` (a stream: the cost arrives in the final usage chunk).
   final String? costStatus;
 
   final String? model;

@@ -41,7 +41,8 @@ type ResponseMeta struct {
 	// byok. Never treat nil as 0.
 	Cost *float64
 
-	// CostStatus is "exact", "unpriced", or "byok".
+	// CostStatus is "exact", "unpriced", "byok", or "pending" (a stream: the
+	// cost arrives in the final usage chunk).
 	CostStatus string
 
 	// Model is the model that actually served the request, which is not

@@ -43,7 +43,7 @@ export interface ResponseMeta {
   traceId: string | null;
   /** Exact settled cost in USD. `null` when unpriced or funded by `byok`. Never treat null as 0. */
   cost: number | null;
-  /** `exact`, `unpriced`, or `byok`. */
+  /** `exact`, `unpriced`, `byok`, or `pending` (a stream: the cost arrives in the final usage chunk as `usage.cost`). */
   costStatus: string | null;
   /** The model that actually served the request, which is not always the alias asked for. */
   model: string | null;

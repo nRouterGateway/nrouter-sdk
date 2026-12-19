@@ -107,7 +107,7 @@ when {
 | `latencyMs` | `x-nr-latency-ms` | Time the gateway measured from edge arrival to response headers ready — time-to-HEADERS, never time to the last streamed byte |
 | `traceId` | `x-nr-trace-id` | The gateway's OpenTelemetry trace id; **null** when no valid trace exists |
 | `cost` | `x-nr-request-cost` | Exact USD; **null** when unpriced or `byok`, never `0` |
-| `costStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, or `"byok"` |
+| `costStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, `"byok"`, or `"pending"` (stream) |
 | `model` | `x-nr-model` | Model that served the request |
 | `inputTokens` / `outputTokens` / `totalTokens` | `x-nr-*-tokens` | Token counts |
 | `cacheReadTokens` / `cacheWriteTokens` | `x-nr-cache-*-tokens` | Provider cache tokens |
