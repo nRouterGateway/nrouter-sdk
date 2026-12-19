@@ -291,6 +291,7 @@ class SpecContractTests(unittest.TestCase):
     GUARDRAIL_BEARING_ENDPOINTS = {
         ("POST", "/v1/chat/completions"),
         ("POST", "/v1/completions"),
+        ("POST", "/v1/decisions"),
         ("POST", "/v1/embeddings"),
         ("POST", "/v1/images/generations"),
         ("POST", "/v1/videos"),
@@ -313,7 +314,7 @@ class SpecContractTests(unittest.TestCase):
             self.assertEqual(entry["class"], "nRouterRequestError", code)
             self.assertTrue(entry["description"].strip(), code)
 
-    def test_spec_advertises_guardrails_on_all_eleven_guardrail_routes(self) -> None:
+    def test_spec_advertises_guardrails_on_all_twelve_guardrail_routes(self) -> None:
         spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
         actual = {
             (ep["method"], ep["path"])
@@ -2733,6 +2734,98 @@ class ModelCatalogContractTests(unittest.TestCase):
         self.assertEqual(native["id"], "openai/gpt-5.4-nano")
         with self.assertRaises(nRouterConfigurationError):
             client.nrouter_models.retrieve("openai/%2e%2e/admin")
+
+    def test_decisions_contract_and_pre_egress_validation(self) -> None:
+        from nroutersdk import AsyncnRouter, nRouter, nRouterConfigurationError
+
+        calls: list[tuple[str, dict]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            payload = json.loads(request.content.decode("utf-8"))
+            calls.append((request.url.path, payload))
+            return httpx.Response(
+                200,
+                headers={"content-type": "application/json", "x-nr-request-id": "req-dec-contract"},
+                content=json.dumps({
+                    "id": "dec_contract_1",
+                    "object": "decision",
+                    "model": payload["model"],
+                    "answers": {
+                        "escalate": {"type": "noul", "probability": 0.88, "confidence": 0.76},
+                        "queue": {
+                            "type": "choice",
+                            "choice": "sre_oncall",
+                            "probabilities": {"sre_oncall": 0.9, "billing": 0.1},
+                            "confidence": 0.8,
+                        },
+                        "severity": {
+                            "type": "rubric",
+                            "score": 0.85,
+                            "probabilities": {"low": 0.1, "high": 0.9},
+                            "confidence": 0.8,
+                        },
+                    },
+                    "usage": {"input_tokens": 11, "output_tokens": 0, "total_tokens": 11},
+                }).encode("utf-8"),
+            )
+
+        client = nRouter(
+            api_key="sk-nrouter-contract-test",
+            base_url="https://api.nrouter.ai/v1",
+            http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        )
+        self.addCleanup(client.close)
+
+        with self.assertRaises(nRouterConfigurationError):
+            client.decisions.create(
+                model="google/gemini-decision-1",
+                input="hi",
+                state={"turn": 1},
+                questions={"escalate": {"type": "noul", "instructions": "Escalate?"}},
+            )
+        self.assertEqual(calls, [])
+
+        res = client.decisions.create(
+            model="google/gemini-decision-1",
+            input="Payment HTTP 500 across two regions",
+            questions={
+                "escalate": {"type": "noul", "instructions": "Page on-call?"},
+                "queue": {
+                    "type": "choice",
+                    "instructions": "Owning queue",
+                    "criteria": {"sre_oncall": "Outages", "billing": "Payments"},
+                },
+                "severity": {
+                    "type": "rubric",
+                    "instructions": "Severity",
+                    "criteria": ["low", "high"],
+                },
+            },
+        )
+        self.assertEqual(res["object"], "decision")
+        self.assertEqual(res["answers"]["queue"]["choice"], "sre_oncall")
+        self.assertIsNotNone(client.last_response)
+        self.assertEqual(client.last_response.request_id, "req-dec-contract")
+        self.assertEqual(calls[0][0], "/v1/decisions")
+
+        async def _async_round_trip() -> None:
+            async_client = AsyncnRouter(
+                api_key="sk-nrouter-contract-test",
+                base_url="https://api.nrouter.ai/v1",
+                http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+            )
+            try:
+                async_res = await async_client.decisions.create(
+                    model="google/gemini-decision-1",
+                    state={"region_count": 2},
+                    questions={"escalate": {"type": "noul", "instructions": "Page on-call?"}},
+                )
+                self.assertEqual(async_res["id"], "dec_contract_1")
+            finally:
+                await async_client.close()
+
+        import asyncio
+        asyncio.run(_async_round_trip())
 
 
 # AT THE BOTTOM, and that is the whole point. This block used to sit at line

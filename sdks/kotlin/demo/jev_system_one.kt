@@ -1,27 +1,49 @@
-package ai.nrouter.examples
+// TypeSafe Jev System One decision example via POST /v1/decisions.
+// Run against a checkout after `./gradlew check`.
+package demo
 
+import ai.nrouter.sdk.DecisionQuestion
+import ai.nrouter.sdk.DecisionRequest
 import ai.nrouter.sdk.NRouter
+import ai.nrouter.sdk.NRouterModels
 import kotlinx.coroutines.runBlocking
-import org.json.JSONArray
-import org.json.JSONObject
 
-/** TypeSafe Jev is a normal chat-completions model, not a separate SDK mode. */
 fun main() = runBlocking {
-    val apiKey = System.getenv("NROUTER_API_KEY") ?: error("Set NROUTER_API_KEY before running.")
-    val client = NRouter(apiKey = apiKey)
-    val response = client.chatCompletions(
-            JSONObject()
-                .put("model", "typesafe/jev")
-                .put("temperature", 0)
-                .put("max_tokens", 128)
-                .put("messages", JSONArray()
-                    .put(JSONObject().put("role", "system").put("content",
-                        "Classify the incident. Return JSON only with priority, queue, and summary."))
-                    .put(JSONObject().put("role", "user").put("content",
-                        "Production payment requests return HTTP 500 in two regions.")))
+    val client = NRouter(
+        baseURL = System.getenv("NROUTER_BASE_URL") ?: NRouter.DEFAULT_BASE_URL,
     )
-    println("Decision: ${response.body.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")}")
+
+    val response = client.createDecision(
+        DecisionRequest(
+            model = NRouterModels.MODEL_TYPESAFE_JEV,
+            input = "Production payment requests return HTTP 500 in two regions.",
+            questions = mapOf(
+                "page_oncall" to DecisionQuestion.Noul(
+                    "Does this incident require immediate on-call paging?",
+                ),
+                "queue" to DecisionQuestion.Choice(
+                    "Route this incident to the owning queue.",
+                    mapOf(
+                        "sre_oncall" to "Production outages and 5xx errors.",
+                        "billing" to "Invoice, payment settlement, or charge questions.",
+                        "general_support" to "General customer questions.",
+                    ),
+                ),
+                "severity" to DecisionQuestion.Rubric(
+                    "Rate incident severity.",
+                    listOf(
+                        "0: Minor cosmetic issue.",
+                        "1: Single-user workflow degradation.",
+                        "2: Multi-region production 500 outage.",
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    println("Decision ID: ${response.id}")
+    println("Answers: ${response.answers}")
     println("Request ID: ${response.meta.requestId}")
     println("Served model: ${response.meta.model}")
-    println(if (response.meta.isPriced) "Exact cost: $${response.meta.cost}" else "Cost status: ${response.meta.costStatus}")
+    println(response.meta.cost?.let { "Exact cost: $$it" } ?: "Cost status: ${response.meta.costStatus}")
 }

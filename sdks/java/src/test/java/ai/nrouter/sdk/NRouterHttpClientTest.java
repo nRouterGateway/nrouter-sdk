@@ -1352,4 +1352,65 @@ class NRouterHttpClientTest {
         assertEquals("guardrail_blocked", ex.code());
         assertEquals(NRouterException.Kind.GUARDRAIL_BLOCKED, ex.kind());
     }
+
+    @Test
+    void decisionsHitsWireAndCreateDecisionValidatesAndDecodes() throws Exception {
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/decisions", exchange -> {
+            paths.add(exchange.getRequestURI().getPath());
+            byte[] res = ("{\"id\":\"dec_java_1\",\"object\":\"decision\",\"model\":\"google/gemini-decision-1\","
+                    + "\"answers\":{"
+                    + "\"escalate\":{\"type\":\"noul\",\"probability\":0.81,\"confidence\":0.62},"
+                    + "\"intent\":{\"type\":\"choice\",\"choice\":\"refund\",\"probabilities\":{\"refund\":0.9,\"support\":0.1},\"confidence\":0.8},"
+                    + "\"severity\":{\"type\":\"rubric\",\"score\":0.75,\"probabilities\":{\"low\":0.1,\"medium\":0.3,\"high\":0.6},\"confidence\":0.7}"
+                    + "},"
+                    + "\"usage\":{\"input_tokens\":14,\"output_tokens\":0,\"total_tokens\":14}}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("content-type", "application/json");
+            exchange.getResponseHeaders().set("x-nr-request-id", "req_dec_java_1");
+            exchange.sendResponseHeaders(200, res.length);
+            exchange.getResponseBody().write(res);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            NRouterHttpClient client = NRouter.httpClient("sk-nrouter-test", base);
+
+            // Pre-egress check rejects mutually exclusive input + state before HTTP.
+            NRouterDecisions.DecisionRequest invalid = NRouterDecisions.DecisionRequest.builder()
+                    .model("google/gemini-decision-1")
+                    .input("hello")
+                    .state(Map.of("turn", 1))
+                    .putQuestion("escalate", NRouterDecisions.DecisionQuestion.noul("Should we escalate?"))
+                    .build();
+            assertThrows(IllegalArgumentException.class, () -> client.createDecision(invalid));
+            assertTrue(paths.isEmpty());
+
+            NRouterDecisions.DecisionRequest req = NRouterDecisions.DecisionRequest.builder()
+                    .model("google/gemini-decision-1")
+                    .input("Customer reports duplicate charge and requests refund.")
+                    .putQuestion("escalate", NRouterDecisions.DecisionQuestion.noul("Should we escalate?"))
+                    .putQuestion("intent", NRouterDecisions.DecisionQuestion.choice(
+                            "Primary intent",
+                            Map.of("refund", "Refund request", "support", "Technical issue")))
+                    .putQuestion("severity", NRouterDecisions.DecisionQuestion.rubric(
+                            "Severity",
+                            List.of("low", "medium", "high")))
+                    .build();
+            NRouterDecisions.DecisionResponse resp = client.createDecision(req);
+            assertEquals("dec_java_1", resp.id());
+            assertEquals("decision", resp.object());
+            assertEquals("req_dec_java_1", resp.meta().requestId());
+            assertEquals("noul", resp.answers().get("escalate").type());
+            assertEquals(0.81, resp.answers().get("escalate").probability());
+            assertEquals("refund", resp.answers().get("intent").choice());
+            assertEquals(0.75, resp.answers().get("severity").score());
+            assertEquals(14L, resp.usage().totalTokens());
+            assertEquals(List.of("/v1/decisions"), paths);
+        } finally {
+            server.stop(0);
+        }
+    }
 }

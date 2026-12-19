@@ -64,7 +64,7 @@ fail at call time, not at compile time: the wrapper inherits the full `openai`
 type surface, so all three type-check.
 
 - **Resources nRouter does not mount.** The served resources are exactly
-  `chat.completions`, `completions`, `responses`, `embeddings`, `images`,
+  `chat.completions`, `completions`, `responses`, `decisions`, `embeddings`, `images`,
   `audio`, `videos` and `models`. Everything else the `openai` client carries
   404s — `files`, `fineTuning`, `batches`, `beta` (assistants/threads),
   `vectorStores`, `uploads`, `containers`, `conversations`, `webhooks`,
@@ -109,9 +109,9 @@ gateway serves that alias — pick another model rather than trying a second wir
 
 ### TypeSafe Jev System One
 
-[`examples/typesafe-jev-decision.ts`](examples/typesafe-jev-decision.ts) sends a normal
-chat-completions request to `typesafe/jev`, asks for a structured triage decision,
-and prints standard nRouter metadata. See the cross-SDK
+[`examples/typesafe-jev-decision.ts`](examples/typesafe-jev-decision.ts) calls `POST /v1/decisions`
+via `client.nr.decisions.create()` on `typesafe/jev`, evaluates structured `noul`, `choice`,
+and `rubric` questions, and prints standard nRouter metadata. See the cross-SDK
 [`JEV Examples`](../../examples/README.md) index for prerequisites and limits.
 
 Use `client.nr.chat()` when you want nRouter features and response metadata in

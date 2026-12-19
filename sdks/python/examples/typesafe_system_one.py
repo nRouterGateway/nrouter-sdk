@@ -3,9 +3,10 @@
 Demonstrates:
 1. Setting and reading NROUTER_API_KEY
 2. Initializing the nRouter Python client
-3. Calling System One rapid classification/decision on TypeSafe Jev (typesafe/jev)
-4. Structured JSON output for deterministic policy decision-making
-5. Low-latency performance and exact cost settlement via client.last_response
+3. Calling System One rapid classification/decision via POST /v1/decisions
+   (``client.decisions.create()``) on TypeSafe Jev (``typesafe/jev``)
+4. Structured ``noul``, ``choice``, and ``rubric`` answers with probabilities
+5. Low-latency performance and exact cost settlement via ``client.last_response``
 
 Usage:
     export NROUTER_API_KEY="sk-nrouter-your-key-here"
@@ -51,43 +52,43 @@ def main() -> None:
         api_key=api_key,
         base_url=os.environ.get("NROUTER_BASE_URL", "https://api.nrouter.ai/v1"),
     ) as client:
-        system_prompt = (
-            "You are TypeSafe Jev System One, an ultra-fast deterministic incident triage classifier.\n"
-            "Analyze the ticket and output JSON with schema:\n"
-            "{\n"
-            '  "priority": "P0" | "P1" | "P2" | "P3",\n'
-            '  "assigned_queue": "SRE_ONCALL" | "BILLING_ENG" | "GENERAL_SUPPORT",\n'
-            '  "sla_minutes": number,\n'
-            '  "confidence": number,\n'
-            '  "triage_summary": string\n'
-            "}\n"
-            "Output raw JSON only."
-        )
-
         try:
-            # 3. Calling System One classification/decision on TypeSafe Jev
-            print("\nSending triage request to TypeSafe Jev System One...")
-            response = client.chat.completions.create(
+            # 3. Calling System One classification/decision on POST /v1/decisions
+            print("\nSending triage decision request to TypeSafe Jev System One...")
+            decision = client.decisions.create(
                 model=MODEL_TYPESAFE_JEV,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": f"Triage ticket: {json.dumps(incoming_ticket)}"},
-                ],
-                temperature=0.0,  # Deterministic System One classification
-                max_tokens=256,
-                response_format={"type": "json_object"},
+                state=incoming_ticket,
+                questions={
+                    "page_oncall": {
+                        "type": "noul",
+                        "instructions": "Does this ticket require immediate on-call paging?",
+                    },
+                    "assigned_queue": {
+                        "type": "choice",
+                        "instructions": "Route this incident to the owning engineering queue.",
+                        "criteria": {
+                            "SRE_ONCALL": "Production outages, 5xx errors, or region failures.",
+                            "BILLING_ENG": "Invoice, settlement reconciliation, or Stripe charges.",
+                            "GENERAL_SUPPORT": "Account questions or non-urgent product inquiries.",
+                        },
+                    },
+                    "priority_level": {
+                        "type": "rubric",
+                        "instructions": "Rate incident severity from 0 (low) to 3 (P0 critical).",
+                        "criteria": [
+                            "0: P3 cosmetic issue or question.",
+                            "1: P2 degraded non-critical workflow.",
+                            "2: P1 major degradation affecting single tenant.",
+                            "3: P0 production outage across regions.",
+                        ],
+                    },
+                },
             )
-
-            raw_text = response.choices[0].message.content or "{}"
-            decision = json.loads(raw_text)
 
             # 4. Output classification & decision results
             print("\n--- System One Triage Decision ---")
-            print(f"Priority:       {decision.get('priority')}")
-            print(f"Assigned Queue: {decision.get('assigned_queue')}")
-            print(f"SLA Target:     {decision.get('sla_minutes')} minutes")
-            print(f"Confidence:     {decision.get('confidence')}")
-            print(f"Summary:        {decision.get('triage_summary')}")
+            print(f"Decision ID:    {decision['id']}")
+            print(f"Answers:        {json.dumps(decision['answers'], indent=2)}")
 
             # 5. Inspect automatic response metadata & FinOps tracking
             meta = client.last_response

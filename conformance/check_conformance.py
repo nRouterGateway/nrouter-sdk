@@ -77,6 +77,7 @@ SDK_SOURCES: dict[str, list[str]] = {
     # is held to the same contract as every other native SDK.
     "js": [
         "sdks/js/src/client.ts",
+        "sdks/js/src/decisions.ts",
         "sdks/js/src/chat.ts",
         "sdks/js/src/multimodal.ts",
         "sdks/js/src/models.ts",
@@ -162,6 +163,7 @@ FIRST_PARTY_NATIVE = {"go", "java", "kotlin", "swift", "rust", "dart", "r"}
 HYBRID_NATIVE_HELPERS = {
     "js": {
         "chat.completions.create()": r"\bchat\(opts:\s*NRouterCallOptions\)",
+        "decisions.create()": r"\bcreate\(\s*params:\s*DecisionParams",
         "embeddings.create()": r"async\s+embeddings\(",
         "images.generate()": r"async\s+image\(",
         "videos.create()": r"async\s+video\(",
@@ -179,6 +181,7 @@ HYBRID_NATIVE_HELPERS = {
 }
 
 PYTHON_NATIVE_HELPERS = {
+    "decisions.create()": (("_Decisions", "create"), ("_AsyncDecisions", "create")),
     "videos.create()": (("_Videos", "create"), ("_AsyncVideos", "create")),
     "messages.create()": (("_Messages", "create"), ("_AsyncMessages", "create")),
     "messages.count_tokens()": (
@@ -339,6 +342,7 @@ STREAM_HELPERS = {
 HELPER_BASENAMES = {
     "chat.completions.create()": "chatCompletions",
     "completions.create()": "completions",
+    "decisions.create()": "decisions",
     "embeddings.create()": "embeddings",
     "images.generate()": "imagesGenerations",
     "videos.create()": "createVideo",
@@ -640,6 +644,7 @@ def transport_call(region: str, sdk: str, operation: str, method: str) -> str | 
         if operation == "chat.completions.create()":
             pattern = r"\brunChat"
         elif operation in {
+            "decisions.create()",
             "messages.create()",
             "messages.count_tokens()",
             "responses.create()",
@@ -668,6 +673,7 @@ def transport_call(region: str, sdk: str, operation: str, method: str) -> str | 
             return None
     elif sdk == "js" and operation not in {
         "chat.completions.create()",
+        "decisions.create()",
         "messages.create()",
         "messages.count_tokens()",
         "responses.create()",

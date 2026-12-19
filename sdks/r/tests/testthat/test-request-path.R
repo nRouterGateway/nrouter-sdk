@@ -189,3 +189,110 @@ test_that("chat_completions forwards nrouter_optimize strategies on the wire", {
   expect_equal(err_img$status, 400L)
   expect_false(nrouter_is_retryable(err_img))
 })
+
+test_that("nrouter_decision_request validates pre-egress invariants", {
+  expect_error(
+    nrouter_decision_request(
+      model = "",
+      input = "hello",
+      questions = list(q = nrouter_noul_question("Check?"))
+    ),
+    class = "nrouter_configuration_error"
+  )
+  expect_error(
+    nrouter_decision_request(
+      model = "google/gemini-decision-1",
+      input = "hello",
+      state = list(turn = 1),
+      questions = list(q = nrouter_noul_question("Check?"))
+    ),
+    class = "nrouter_configuration_error"
+  )
+  expect_error(
+    nrouter_decision_request(
+      model = "google/gemini-decision-1",
+      input = "hello",
+      questions = list(
+        q = nrouter_choice_question("Route?", list(only_one = "desc"))
+      )
+    ),
+    class = "nrouter_configuration_error"
+  )
+  expect_error(
+    nrouter_decision_request(
+      model = "google/gemini-decision-1",
+      input = "hello",
+      questions = list(
+        q = nrouter_rubric_question("Score?", c("only one"))
+      )
+    ),
+    class = "nrouter_configuration_error"
+  )
+
+  payload <- nrouter_decision_request(
+    model = "google/gemini-decision-1",
+    input = "Customer asks for refund after double charge",
+    questions = list(
+      escalate = nrouter_noul_question("Should we escalate?"),
+      intent = nrouter_choice_question("Primary intent", list(refund = "Refund", support = "Support")),
+      severity = nrouter_rubric_question("Severity", c("low", "medium", "high"))
+    )
+  )
+  expect_equal(payload$model, "google/gemini-decision-1")
+  expect_equal(payload$questions$escalate$type, "noul")
+  expect_equal(payload$questions$intent$type, "choice")
+  expect_equal(payload$questions$severity$type, "rubric")
+})
+
+test_that("nrouter_create_decision sends POST /v1/decisions and parses answers", {
+  skip_if_not_installed("webfakes")
+  skip_if_not(webfakes_available(), "webfakes background process not available")
+
+  app <- webfakes::new_app()
+  app$use(webfakes::mw_json())
+  app$post("/v1/decisions", function(req, res) {
+    res$set_header("content-type", "application/json")
+    res$set_header("x-nr-request-id", "req_dec_r_1")
+    res$send_json(list(
+      id = "dec_r_1",
+      object = "decision",
+      model = "google/gemini-decision-1",
+      answers = list(
+        escalate = list(type = "noul", probability = 0.86, confidence = 0.72),
+        intent = list(
+          type = "choice",
+          choice = "refund",
+          probabilities = list(refund = 0.9, support = 0.1),
+          confidence = 0.8
+        ),
+        severity = list(
+          type = "rubric",
+          score = 0.75,
+          probabilities = list(low = 0.1, medium = 0.3, high = 0.6),
+          confidence = 0.7
+        )
+      ),
+      usage = list(input_tokens = 15, output_tokens = 0, total_tokens = 15)
+    ), auto_unbox = TRUE)
+  })
+  process <- webfakes::new_app_process(app)
+  on.exit(process$stop(), add = TRUE)
+
+  client <- nrouter_client(
+    api_key = "sk-nrouter-test",
+    base_url = paste0(process$url(), "/v1")
+  )
+  req <- nrouter_decision_request(
+    model = "google/gemini-decision-1",
+    input = "Customer asks for refund after double charge",
+    questions = list(
+      escalate = nrouter_noul_question("Should we escalate?"),
+      intent = nrouter_choice_question("Primary intent", list(refund = "Refund", support = "Support")),
+      severity = nrouter_rubric_question("Severity", c("low", "medium", "high"))
+    )
+  )
+  resp <- nrouter_create_decision(client, req)
+  expect_equal(resp$body$object, "decision")
+  expect_equal(resp$body$answers$intent$choice, "refund")
+  expect_equal(resp$meta$request_id, "req_dec_r_1")
+})

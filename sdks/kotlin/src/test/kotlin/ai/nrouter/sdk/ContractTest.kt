@@ -695,6 +695,10 @@ class ContractTest {
         assertEquals("/v1/embeddings", server.takeRequest().path)
 
         server.enqueue(MockResponse().setResponseCode(200).setHeader("content-type", "application/json").setBody("{}"))
+        client.decisions(JSONObject().put("model", "google/gemini-decision-1"))
+        assertEquals("/v1/decisions", server.takeRequest().path)
+
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("content-type", "application/json").setBody("{}"))
         client.messages(JSONObject().put("model", "claude-sonnet"))
         assertEquals("/v1/messages", server.takeRequest().path)
 
@@ -1735,5 +1739,65 @@ class ContractTest {
         server.enqueue(MockResponse().setResponseCode(200).setHeader("content-type", "application/json").setBody("""{"id":"openai/gpt-5.4-nano"}"""))
         client.model("openai/gpt-5.4-nano")
         assertEquals("/v1/models/openai/gpt-5.4-nano", server.takeRequest().path)
+    }
+
+    @Test
+    fun `createDecision validates pre-egress and decodes typed answers`() = runBlocking {
+        val client = clientFor(server)
+
+        // Pre-egress guard rejects invalid input/state XOR without issuing any HTTP call.
+        val invalid = DecisionRequest(
+            model = "google/gemini-decision-1",
+            input = "hello",
+            state = mapOf("turn" to 1),
+            questions = mapOf("escalate" to DecisionQuestion.Noul("Should we escalate?")),
+        )
+        assertFailsWith<NRouterError.Configuration> {
+            client.createDecision(invalid)
+        }
+        assertEquals(0, server.requestCount)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("content-type", "application/json")
+                .setHeader("x-nr-request-id", "req_dec_kt_1")
+                .setBody(
+                    """
+                    {
+                      "id": "dec_kt_1",
+                      "object": "decision",
+                      "model": "google/gemini-decision-1",
+                      "answers": {
+                        "escalate": {"type": "noul", "probability": 0.84, "confidence": 0.68},
+                        "intent": {"type": "choice", "choice": "refund", "probabilities": {"refund": 0.9, "support": 0.1}, "confidence": 0.8},
+                        "severity": {"type": "rubric", "score": 0.75, "probabilities": {"low": 0.1, "medium": 0.3, "high": 0.6}, "confidence": 0.7}
+                      },
+                      "usage": {"input_tokens": 12, "output_tokens": 0, "total_tokens": 12}
+                    }
+                    """.trimIndent(),
+                ),
+        )
+        val req = DecisionRequest(
+            model = "google/gemini-decision-1",
+            input = "Customer double billed",
+            questions = mapOf(
+                "escalate" to DecisionQuestion.Noul("Should we escalate?"),
+                "intent" to DecisionQuestion.Choice("Primary intent", mapOf("refund" to "Refund", "support" to "Support")),
+                "severity" to DecisionQuestion.Rubric("Severity", listOf("low", "medium", "high")),
+            ),
+        )
+        val resp = client.createDecision(req)
+        assertEquals("dec_kt_1", resp.id)
+        assertEquals("decision", resp.obj)
+        assertEquals("req_dec_kt_1", resp.meta.requestId)
+        val esc = resp.answers["escalate"] as DecisionAnswer.Noul
+        assertTrue(esc.probability > 0.8)
+        val intent = resp.answers["intent"] as DecisionAnswer.Choice
+        assertEquals("refund", intent.choice)
+        val sev = resp.answers["severity"] as DecisionAnswer.Rubric
+        assertTrue(sev.score > 0.7)
+        assertEquals(12L, resp.usage.totalTokens)
+        assertEquals("/v1/decisions", server.takeRequest().path)
     }
 }

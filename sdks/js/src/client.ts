@@ -12,6 +12,7 @@ import OpenAI from 'openai';
 import { chat as runChat, chatText, compare as runCompare, type ChatRunner } from './chat';
 import { runTools, type RunToolsOptions, type RunToolsResult } from './agent';
 import { NRouterMCP } from './mcp';
+import { NRouterDecisions } from './decisions';
 import { configurationError, isAbortLike, redactKeys, transportError } from './errors';
 import { metaFromHeaders, type HeaderSource } from './meta';
 import { NRouterModels, type NRouterCapabilities, type RawRequester } from './models';
@@ -641,6 +642,8 @@ export class nRouter extends OpenAI {
   readonly nrouterModels: NRouterModels;
   /** Snake-case alias kept for callers written against 1.0.0. */
   readonly nrouter_models: NRouterModels;
+  /** Closed-set System 1 decisions (`POST /v1/decisions`), also exposed at `client.nr.decisions`. */
+  readonly nrouterDecisions: NRouterDecisions;
   /** Everything the playground can do. */
   readonly nr: NRouterSurface;
   private readonly nrouterOptions: NRouterOptions;
@@ -939,6 +942,7 @@ export class nRouter extends OpenAI {
     this.nrouterModels = new NRouterModels(this as unknown as RawRequester);
     this.nrouter_models = this.nrouterModels;
     this.nr = new NRouterSurface(this);
+    this.nrouterDecisions = this.nr.decisions;
   }
 }
 
@@ -950,10 +954,13 @@ export class NRouterSurface implements ChatRunner, StreamRunner, Transport {
   readonly media: Multimodal;
   /** The gateway's mounted `/mcp` and `/mcp/{server_id}` routes. */
   readonly mcp: NRouterMCP;
+  /** Closed-set System 1 decisions (`POST /v1/decisions`). */
+  readonly decisions: NRouterDecisions;
 
   constructor(private readonly client: nRouter) {
     this.media = new Multimodal(this);
     this.mcp = new NRouterMCP(this);
+    this.decisions = new NRouterDecisions(this);
   }
 
   /** Model discovery, reachable from the same namespace as everything else. */

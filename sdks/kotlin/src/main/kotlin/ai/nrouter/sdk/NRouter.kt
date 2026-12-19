@@ -199,6 +199,13 @@ public class NRouter @JvmOverloads constructor(
     /** `POST /completions` — the legacy text-completions wire. */
     public suspend fun completions(body: JSONObject): Response = post("/completions", body)
 
+    /** `POST /decisions` */
+    public suspend fun decisions(body: JSONObject): Response = post("/decisions", body)
+
+    /** Validate and send a typed `POST /v1/decisions` request. */
+    public suspend fun createDecision(request: DecisionRequest): DecisionResponse =
+        DecisionResponse.fromResponse(decisions(request.toJson()))
+
     /** `POST /embeddings` */
     public suspend fun embeddings(body: JSONObject): Response = post("/embeddings", body)
 

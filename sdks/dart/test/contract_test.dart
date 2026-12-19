@@ -1684,5 +1684,99 @@ void main() {
       await client.model('openai/gpt-5.4-nano');
       expect(seen, ['/v1/models/gpt-5.4-nano', '/v1/models/openai/gpt-5.4-nano']);
     });
+
+    test('decisions hits wire and createDecision validates and decodes typed answers',
+        () async {
+      final seen = <String>[];
+      final mock = MockClient((request) async {
+        seen.add(request.url.path);
+        return http.Response(
+          jsonEncode({
+            'id': 'dec_dart_1',
+            'object': 'decision',
+            'model': 'google/gemini-decision-1',
+            'answers': {
+              'escalate': {
+                'type': 'noul',
+                'probability': 0.85,
+                'confidence': 0.70,
+              },
+              'intent': {
+                'type': 'choice',
+                'choice': 'refund',
+                'probabilities': {'refund': 0.9, 'support': 0.1},
+                'confidence': 0.8,
+              },
+              'severity': {
+                'type': 'rubric',
+                'score': 0.75,
+                'probabilities': {'low': 0.1, 'medium': 0.3, 'high': 0.6},
+                'confidence': 0.7,
+              },
+            },
+            'usage': {
+              'input_tokens': 14,
+              'output_tokens': 0,
+              'total_tokens': 14,
+            },
+          }),
+          200,
+          headers: {
+            'content-type': 'application/json',
+            'x-nr-request-id': 'req_dec_dart_1',
+          },
+        );
+      });
+      final client = NRouter(apiKey: 'sk-nrouter-test', httpClient: mock);
+
+      // Raw transport wrapper hits /v1/decisions.
+      await client.decisions({
+        'model': 'google/gemini-decision-1',
+        'input': 'ping',
+        'questions': <String, dynamic>{},
+      });
+      expect(seen, ['/v1/decisions']);
+      seen.clear();
+
+      // Pre-egress check refuses both input and state before any HTTP call.
+      final invalid = DecisionRequest(
+        model: 'google/gemini-decision-1',
+        input: 'hello',
+        state: const {'turn': 1},
+        questions: {
+          'escalate': DecisionQuestion.noul(instructions: 'Should we escalate?'),
+        },
+      );
+      await expectLater(
+        client.createDecision(invalid),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(seen, isEmpty);
+
+      final req = DecisionRequest(
+        model: 'google/gemini-decision-1',
+        input: 'Customer billed twice and demands a refund',
+        questions: {
+          'escalate': DecisionQuestion.noul(instructions: 'Should we escalate?'),
+          'intent': DecisionQuestion.choice(
+            instructions: 'Primary intent',
+            criteria: {'refund': 'Refund', 'support': 'Support'},
+          ),
+          'severity': DecisionQuestion.rubric(
+            instructions: 'Severity',
+            criteria: ['low', 'medium', 'high'],
+          ),
+        },
+      );
+      final resp = await client.createDecision(req);
+      expect(resp.id, 'dec_dart_1');
+      expect(resp.object, 'decision');
+      expect(resp.meta.requestId, 'req_dec_dart_1');
+      expect((resp.answers['escalate']! as NoulAnswer).probability, 0.85);
+      expect((resp.answers['intent']! as ChoiceAnswer).choice, 'refund');
+      expect((resp.answers['severity']! as RubricAnswer).score, 0.75);
+      expect(resp.usage.totalTokens, 14);
+      expect(seen, ['/v1/decisions']);
+    });
   });
 }

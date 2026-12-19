@@ -407,6 +407,11 @@ func (c *Client) Embeddings(ctx context.Context, body any) (*Response[map[string
 	return c.Post(ctx, "/embeddings", body)
 }
 
+// Decisions posts to /decisions.
+func (c *Client) Decisions(ctx context.Context, body any) (*Response[map[string]any], error) {
+	return c.Post(ctx, "/decisions", body)
+}
+
 // NormalizeAnthropicMessages extracts system messages into top-level system parameter,
 // normalizes stop/stop_sequences, and handles max_completion_tokens for /messages.
 func NormalizeAnthropicMessages(body any) any {

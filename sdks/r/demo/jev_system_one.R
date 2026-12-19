@@ -1,26 +1,44 @@
-# TypeSafe Jev System One uses the normal chat-completions request shape.
+# TypeSafe Jev System One decision example via POST /v1/decisions.
+# Run with: NROUTER_API_KEY=sk-nrouter-... Rscript sdks/r/demo/jev_system_one.R
+
 library(nrouter)
 
-if (Sys.getenv("NROUTER_API_KEY") == "") {
-  stop("Set NROUTER_API_KEY before running.")
-}
+client <- nrouter_client(
+  base_url = Sys.getenv("NROUTER_BASE_URL", unset = nrouter_default_base_url())
+)
 
-client <- nrouter_client()
-response <- nrouter_chat_completions(client, list(
-  model = "typesafe/jev",
-  temperature = 0,
-  max_tokens = 128,
-  messages = list(
-    list(role = "system", content = "Classify the incident. Return JSON only with priority, queue, and summary."),
-    list(role = "user", content = "Production payment requests return HTTP 500 in two regions.")
+req <- nrouter_decision_request(
+  model = MODEL_TYPESAFE_JEV,
+  input = "Production payment requests return HTTP 500 in two regions.",
+  questions = list(
+    page_oncall = nrouter_noul_question("Does this incident require immediate on-call paging?"),
+    queue = nrouter_choice_question(
+      "Route this incident to the owning queue.",
+      list(
+        sre_oncall = "Production outages and 5xx errors.",
+        billing = "Invoice, payment settlement, or charge questions.",
+        general_support = "General customer questions."
+      )
+    ),
+    severity = nrouter_rubric_question(
+      "Rate incident severity.",
+      c(
+        "0: Minor cosmetic issue.",
+        "1: Single-user workflow degradation.",
+        "2: Multi-region production 500 outage."
+      )
+    )
   )
-))
+)
 
-cat("Decision:", response$body$choices[[1]]$message$content, "\n")
+response <- nrouter_create_decision(client, req)
+
+cat("Decision ID:", response$body$id, "\n")
+cat("Answers:", jsonlite::toJSON(response$body$answers, auto_unbox = TRUE), "\n")
 cat("Request ID:", response$meta$request_id, "\n")
 cat("Served model:", response$meta$model, "\n")
-if (nrouter_is_priced(response$meta)) {
-  cat("Exact cost: $", response$meta$cost, "\n", sep = "")
+if (!is.null(response$meta$cost)) {
+  cat(sprintf("Exact cost: $%.6f\n", response$meta$cost))
 } else {
   cat("Cost status:", response$meta$cost_status, "\n")
 }

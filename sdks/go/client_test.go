@@ -1227,6 +1227,19 @@ func TestNamedHelpersCoverEveryRemainingGatewayOperation(t *testing.T) {
 		call   func(*Client) error
 	}{
 		{
+			name: "decisions", method: http.MethodPost, path: "/decisions",
+			call: func(c *Client) error {
+				_, err := c.Decisions(context.Background(), map[string]any{
+					"model": "typesafe/jev",
+					"input": "ping",
+					"questions": map[string]any{
+						"ok": map[string]any{"type": "noul", "instructions": "non-empty?"},
+					},
+				})
+				return err
+			},
+		},
+		{
 			name: "audio speech", method: http.MethodPost, path: "/audio/speech", binary: true,
 			call: func(c *Client) error {
 				_, err := c.AudioSpeech(context.Background(), map[string]any{"model": "tts-1", "input": "hi"})
@@ -2199,5 +2212,70 @@ func TestModelIDValidation(t *testing.T) {
 	}
 	if len(seen) != 2 || seen[0] != "/models/gpt-5.4-nano" || seen[1] != "/models/openai/gpt-5.4-nano" {
 		t.Fatalf("unexpected paths: %#v", seen)
+	}
+}
+
+func TestCreateDecisionTypedValidationAndRoundTrip(t *testing.T) {
+	seen := 0
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		seen++
+		if r.Method != http.MethodPost || r.URL.Path != "/decisions" {
+			t.Fatalf("got %s %s; want POST /decisions", r.Method, r.URL.Path)
+		}
+		jsonHandler(200, map[string]string{
+			"x-nr-request-id": "req_go_dec_1",
+			"x-nr-host":       "google",
+		}, map[string]any{
+			"id":     "dec_go_1",
+			"object": "decision",
+			"model":  "google/gemini-decision-1",
+			"answers": map[string]any{
+				"damaged": map[string]any{"type": "noul", "probability": 0.95, "confidence": 0.98},
+				"queue":   map[string]any{"type": "choice", "choice": "replacements", "probabilities": map[string]any{"billing": 0.05, "replacements": 0.95}, "confidence": 0.95},
+				"sev":     map[string]any{"type": "rubric", "score": 1.9, "probabilities": map[string]any{"0": 0.1, "1": 0.9}, "confidence": 0.9},
+			},
+			"usage": map[string]any{"input_tokens": 42, "output_tokens": 0, "total_tokens": 42},
+		})(w, r)
+	})
+
+	// Mutual exclusion of input and state must fail pre-egress
+	_, err := client.CreateDecision(context.Background(), DecisionRequest{
+		Model:     "typesafe/jev",
+		Input:     "a",
+		State:     "b",
+		Questions: map[string]DecisionQuestion{"ok": NewNoulQuestion("ok?")},
+	})
+	var e *Error
+	if !errors.As(err, &e) || e.Kind != KindConfiguration {
+		t.Fatalf("expected KindConfiguration for both input+state, got %v", err)
+	}
+	if seen != 0 {
+		t.Fatalf("expected 0 HTTP calls on validation error, got %d", seen)
+	}
+
+	// Choice with <2 options must fail pre-egress
+	_, err = client.CreateDecision(context.Background(), DecisionRequest{
+		Model:     "typesafe/jev",
+		Input:     "a",
+		Questions: map[string]DecisionQuestion{"q": NewChoiceQuestion("pick", map[string]string{"only": "one"})},
+	})
+	if !errors.As(err, &e) || e.Kind != KindConfiguration {
+		t.Fatalf("expected KindConfiguration for 1-option choice, got %v", err)
+	}
+
+	res, err := client.CreateDecision(context.Background(), DecisionRequest{
+		Model: "google/gemini-decision-1",
+		Input: "Cracked handle",
+		Questions: map[string]DecisionQuestion{
+			"damaged": NewNoulQuestion("Physically damaged?"),
+			"queue":   NewChoiceQuestion("Route", map[string]string{"billing": "Billing", "replacements": "Damaged"}),
+			"sev":     NewRubricQuestion("Severity", []string{"0: None", "1: Severe"}),
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateDecision failed: %v", err)
+	}
+	if res.Body.ID != "dec_go_1" || res.Body.Answers["queue"].Choice != "replacements" || res.Meta.RequestID != "req_go_dec_1" {
+		t.Fatalf("unexpected CreateDecision response: %#v", res)
 	}
 }

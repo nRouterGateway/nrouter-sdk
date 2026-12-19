@@ -18,8 +18,8 @@ go get github.com/nRouterGateway/nrouter-sdk/sdks/go/v3@v3.1.7
 
 ## TypeSafe Jev System One
 
-[`demo/jev_system_one.go`](demo/jev_system_one.go) sends a standard
-chat-completions request to `typesafe/jev` and prints the decision plus normal
+[`demo/jev_system_one.go`](demo/jev_system_one.go) calls `POST /v1/decisions`
+(`CreateDecision`) on `typesafe/jev` and prints the structured answers plus standard
 nRouter metadata. See the cross-SDK [`JEV Examples`](../../examples/README.md)
 index for prerequisites and feature limits.
 

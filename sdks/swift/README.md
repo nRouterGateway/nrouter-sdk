@@ -35,10 +35,11 @@ Or in Xcode: **File → Add Package Dependencies** and paste the URL.
 
 ## TypeSafe Jev System One
 
-[`demo/jev_system_one.swift`](demo/jev_system_one.swift) sends a standard
-chat-completions request to `typesafe/jev` and prints the decision plus normal
-nRouter metadata. See the cross-SDK [`JEV Examples`](../../examples/README.md)
-index for prerequisites and feature limits.
+[`demo/jev_system_one.swift`](demo/jev_system_one.swift) sends a typed decision
+request to `POST /v1/decisions` (`typesafe/jev`) and prints the keyed
+`noul`, `choice`, and `rubric` answers plus nRouter metadata. See the cross-SDK
+[`JEV Examples`](../../examples/README.md) index for prerequisites and
+feature limits.
 
 ## Authentication & Setup
 

@@ -45,6 +45,7 @@ const ALL_ROUTES = [
   '/v1/audio/translations',
   '/v1/chat/completions',
   '/v1/completions',
+  '/v1/decisions',
   '/v1/embeddings',
   '/v1/images/generations',
   '/v1/messages',
@@ -57,14 +58,14 @@ const ALL_ROUTES = [
   '/v1/videos/{id}/content',
 ];
 
-test('the route list this file pins is the exhaustive fifteen', () => {
-  // The defect was a silent arithmetic one: a list labelled "fifteen" holding
-  // twelve entries. Counting it here makes the next omission fail loudly rather
+test('the route list this file pins is the exhaustive sixteen', () => {
+  // The defect was a silent arithmetic one: a list labelled "sixteen" holding
+  // fewer entries. Counting it here makes the next omission fail loudly rather
   // than quietly narrowing what the coverage test above can see.
   assert.equal(
     ALL_ROUTES.length,
-    15,
-    'gateway rules §2 fixes FIFTEEN customer routes — a shorter list silently ' +
+    16,
+    'gateway rules §2 fixes SIXTEEN customer routes — a shorter list silently ' +
       'narrows the coverage assertion below without failing anything',
   );
 });

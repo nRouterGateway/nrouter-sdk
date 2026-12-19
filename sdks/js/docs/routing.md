@@ -155,6 +155,7 @@ That is per-entry, not per-route, so a route-level yes/no cannot express it:
 | `/v1/messages` | Anthropic, Vertex AI, AWS Bedrock (Anthropic-family models only) |
 | `/v1/completions` | OpenAI |
 | `/v1/messages/count_tokens` | **Anthropic only** |
+| `/v1/decisions` | TypeSafe, Google Gemini API, Vertex AI, Azure AI Foundry, Alibaba DashScope |
 | `/v1/embeddings` | **OpenAI only** |
 | `/v1/images/generations` | **OpenAI only** |
 | `/v1/audio/speech` | **OpenAI only** |

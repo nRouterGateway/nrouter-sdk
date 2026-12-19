@@ -53,6 +53,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod decisions;
 pub mod errors;
 pub mod http;
 pub mod media;
@@ -63,6 +64,9 @@ pub mod options;
 pub mod prompts;
 pub mod sampling;
 
+pub use decisions::{
+    DecisionAnswer, DecisionQuestion, DecisionRequest, DecisionResponse, DecisionUsage,
+};
 pub use errors::{
     compute_jittered_backoff, format_error, parse_gateway_error_envelope, parse_retry_after,
     parse_retry_after_at, redact_keys, ErrorBody, ErrorEnvelope, NRouterError,

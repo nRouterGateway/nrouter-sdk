@@ -632,6 +632,9 @@ final class ContractTests: XCTestCase {
         _ = try await client.embeddings(["model": "text-embedding-3", "input": "hi"])
         XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/embeddings")
 
+        _ = try await client.decisions(["model": "google/gemini-decision-1", "input": "hi", "questions": [:]])
+        XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/decisions")
+
         _ = try await client.messages(["model": "claude-sonnet", "messages": []])
         XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/messages")
 
@@ -1548,6 +1551,68 @@ final class StubProtocol: URLProtocol {
         } else {
             XCTFail("Expected .guardrailBlocked, got \(err)")
         }
+    }
+
+    func testCreateDecisionValidatesPreEgressAndDecodesTypedAnswers() async throws {
+        StubProtocol.captured = nil
+        StubProtocol.response = (
+            200,
+            ["content-type": "application/json", "x-nr-request-id": "req_dec_swift_1"],
+            Data(#"{"id":"dec_sw_1","object":"decision","model":"google/gemini-decision-1","answers":{"escalate":{"type":"noul","probability":0.82,"confidence":0.64},"intent":{"type":"choice","choice":"refund","probabilities":{"refund":0.91,"support":0.09},"confidence":0.82},"severity":{"type":"rubric","score":0.875,"probabilities":{"low":0.05,"medium":0.2,"high":0.75},"confidence":0.75}},"usage":{"input_tokens":16,"output_tokens":0,"total_tokens":16}}"#.utf8)
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = try NRouter(
+            apiKey: "sk-nrouter-test",
+            session: URLSession(configuration: config)
+        )
+
+        let invalid = DecisionRequest(
+            model: "google/gemini-decision-1",
+            input: "hello",
+            state: ["turn": 1],
+            questions: ["escalate": .noul(instructions: "Should we escalate?")]
+        )
+        do {
+            _ = try await client.createDecision(invalid)
+            XCTFail("Expected pre-egress NRouterError.configuration")
+        } catch let error as NRouterError {
+            guard case .configuration = error else {
+                return XCTFail("Expected .configuration, got \(error)")
+            }
+        }
+        XCTAssertNil(StubProtocol.captured)
+
+        let req = DecisionRequest(
+            model: "google/gemini-decision-1",
+            input: "Customer billed twice",
+            questions: [
+                "escalate": .noul(instructions: "Should we escalate?"),
+                "intent": .choice(instructions: "Primary intent", criteria: ["refund": "Refund", "support": "Support"]),
+                "severity": .rubric(instructions: "Severity", criteria: ["low", "medium", "high"]),
+            ]
+        )
+        let resp = try await client.createDecision(req)
+        XCTAssertEqual(resp.id, "dec_sw_1")
+        XCTAssertEqual(resp.object, "decision")
+        XCTAssertEqual(resp.meta.requestID, "req_dec_swift_1")
+        if case let .noul(probability, _) = resp.answers["escalate"] {
+            XCTAssertGreaterThan(probability, 0.8)
+        } else {
+            XCTFail("Expected noul answer")
+        }
+        if case let .choice(choice, _, _) = resp.answers["intent"] {
+            XCTAssertEqual(choice, "refund")
+        } else {
+            XCTFail("Expected choice answer")
+        }
+        if case let .rubric(score, _, _) = resp.answers["severity"] {
+            XCTAssertGreaterThan(score, 0.8)
+        } else {
+            XCTFail("Expected rubric answer")
+        }
+        XCTAssertEqual(resp.usage.totalTokens, 16)
+        XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/decisions")
     }
 }
 

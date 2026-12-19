@@ -276,6 +276,16 @@ public struct NRouter: Sendable {
         try await post("/embeddings", body)
     }
 
+    /// `POST /decisions`
+    public func decisions(_ body: [String: Any]) async throws -> Response {
+        try await post("/decisions", body)
+    }
+
+    /// Validate and send a typed `POST /v1/decisions` request.
+    public func createDecision(_ request: DecisionRequest) async throws -> DecisionResponse {
+        try DecisionResponse.fromResponse(try await decisions(request.toWireBody()))
+    }
+
     /// Normalizes body for the Anthropic Messages wire: extracts system messages into top-level system,
     /// maps max_completion_tokens to max_tokens, and normalizes stop sequences.
     public static func normalizeAnthropicMessages(_ body: [String: Any]) -> [String: Any] {

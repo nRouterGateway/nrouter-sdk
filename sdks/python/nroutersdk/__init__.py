@@ -43,6 +43,23 @@ from nroutersdk._options import (
 from nroutersdk._response import BudgetWarningInfo, nRouterResponseMeta
 from nroutersdk._unsupported import nRouterUnsupportedError
 from nroutersdk._version import __version__
+from nroutersdk.decisions import (
+    ChoiceAnswer,
+    ChoiceQuestion,
+    DecisionAnswer,
+    DecisionImageUrlPart,
+    DecisionInlineDataPart,
+    DecisionInput,
+    DecisionPart,
+    DecisionQuestion,
+    DecisionResponse,
+    DecisionTextPart,
+    DecisionUsage,
+    NoulAnswer,
+    NoulQuestion,
+    RubricAnswer,
+    RubricQuestion,
+)
 from nroutersdk.client import (
     DEFAULT_MODEL,
     AsyncnRouter,
@@ -107,6 +124,17 @@ from nroutersdk.models import (
 )
 
 __all__ = [
+    "ChoiceAnswer",
+    "ChoiceQuestion",
+    "DecisionAnswer",
+    "DecisionImageUrlPart",
+    "DecisionInlineDataPart",
+    "DecisionInput",
+    "DecisionPart",
+    "DecisionQuestion",
+    "DecisionResponse",
+    "DecisionTextPart",
+    "DecisionUsage",
     "DEFAULT_MODEL",
     "HOST_EXAMPLES",
     "HostName",
@@ -145,9 +173,13 @@ __all__ = [
     "MODEL_GPT_4O_MINI",
     "MODEL_CLAUDE_SONNET_4_5",
     "MODEL_CLAUDE_OPUS_4_8",
+    "NoulAnswer",
+    "NoulQuestion",
     "NRouterErrorEnvelope",
     "PromptSelection",
     "ReasoningExhaustionReport",
+    "RubricAnswer",
+    "RubricQuestion",
     "SAMPLING_DEPRECATED",
     "__version__",
     "apply_prompt",
