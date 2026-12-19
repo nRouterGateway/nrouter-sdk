@@ -25,7 +25,7 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     /// Exact USD cost. `nil` when unpriced — rendering that as `0` would report
     /// a free request, which no enabled model is.
     public var cost: Double?
-    /// `exact` or `unpriced`.
+    /// `exact`, `unpriced`, `byok`, or `pending` (a stream: the cost arrives in the final usage chunk).
     public var costStatus: String?
     public var model: String?
     public var inputTokens: Int?

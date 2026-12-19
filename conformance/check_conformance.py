@@ -1512,9 +1512,11 @@ def check_byok_spec_contract(spec: dict) -> list[str]:
         )
 
     cost_status = response_headers.get("x-nr-cost-status", {})
-    if cost_status.get("values") != ["exact", "unpriced", "byok"]:
+    # `pending`: a credit-funded stream sends its headers before the cost is known.
+    if cost_status.get("values") != ["exact", "unpriced", "byok", "pending"]:
         failures.append(
-            "spec: x-nr-cost-status.values must be ['exact', 'unpriced', 'byok']"
+            "spec: x-nr-cost-status.values must be "
+            "['exact', 'unpriced', 'byok', 'pending']"
         )
 
     request_cost = response_headers.get("x-nr-request-cost", {})
@@ -1908,7 +1910,13 @@ def self_test() -> int:
         (
             "x-nr-cost-status byok value",
             lambda d: d["response_headers"]["x-nr-cost-status"].update(
-                {"values": ["exact", "unpriced"]}
+                {"values": ["exact", "unpriced", "pending"]}
+            ),
+        ),
+        (
+            "x-nr-cost-status pending value",
+            lambda d: d["response_headers"]["x-nr-cost-status"].update(
+                {"values": ["exact", "unpriced", "byok"]}
             ),
         ),
         (

@@ -33,7 +33,7 @@ public data class NRouterResponseMeta(
      * a free request, which no enabled model is.
      */
     val cost: Double? = null,
-    /** `exact` or `unpriced`. */
+    /** `exact`, `unpriced`, `byok`, or `pending` (a stream: the cost arrives in the final usage chunk). */
     val costStatus: String? = null,
     val model: String? = null,
     val inputTokens: Long? = null,

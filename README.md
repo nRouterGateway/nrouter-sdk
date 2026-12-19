@@ -365,7 +365,7 @@ not itself the register of which ones exist.
 | `x-nr-latency-ms` | integer | Milliseconds from edge arrival until the response headers are ready; time-to-headers, not time to the final streamed event (always present) |
 | `x-nr-trace-id` | string | OpenTelemetry trace ID for this request; absent when no valid trace exists |
 | `x-nr-request-cost` | float | Exact cost in USD at the list price of the host that served the call (`x-nr-host`); absent when the model is unpriced or when funded by an organization's saved provider key (`x-nr-cost-status: byok`) |
-| `x-nr-cost-status` | string | `exact`, `unpriced`, or `byok` when cost metadata is available |
+| `x-nr-cost-status` | string | `exact`, `unpriced`, or `byok` when cost metadata is available; `pending` on a credit-funded stream, whose final usage chunk carries `usage.cost` on chat, completions and responses |
 | `x-nr-model` | string | Concrete catalogue model that served the request (the named model, the fallback that answered, or the model `nrouter/auto` selected) |
 | `x-nr-host` | string | Lowercase key of the host that served the request (e.g. `azure`), on every served response including streams and cache hits; the call is charged this host's list price. Absent on a refusal before any provider call and when every attempt failed |
 | `x-nr-input-tokens` | integer | Input token count |

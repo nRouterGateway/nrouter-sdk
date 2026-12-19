@@ -26,7 +26,7 @@ pub struct ResponseMeta {
     /// Exact USD cost. `None` when unpriced — treating that as `0.0` would
     /// report a free request, which no enabled model is.
     pub cost: Option<f64>,
-    /// `exact` or `unpriced`.
+    /// `exact`, `unpriced`, `byok`, or `pending` (a stream: the cost arrives in the final usage chunk).
     pub cost_status: Option<String>,
     pub model: Option<String>,
     pub input_tokens: Option<u64>,

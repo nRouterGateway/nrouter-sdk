@@ -7,7 +7,7 @@ const res = await client.nr.chat({ model, prompt });
 
 res.meta.requestId;    // join key for a spend row or a support ticket
 res.meta.cost;         // number | null  — USD
-res.meta.costStatus;   // 'exact' | 'unpriced' | null
+res.meta.costStatus;   // 'exact' | 'unpriced' | 'byok' | 'pending' (stream) | null
 res.meta.model;        // what actually served it
 res.meta.inputTokens;  // number | null
 res.meta.outputTokens;
