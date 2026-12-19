@@ -240,3 +240,127 @@ test('client.nr.decisions.create() surfaces typed gateway guardrail refusal', as
       err instanceof nRouterGuardrailBlockedError && err.requestId === 'req_dec_block',
   );
 });
+
+// covers: INV-MODEL-SERVING-SURFACE — every local refusal in
+// validateDecisionParams, one row per branch. The regex pins WHICH rule fired:
+// a class-only assertion passes when an earlier branch refuses for another reason.
+const VALID_NOUL = { q: { type: 'noul', instructions: 'ok?' } };
+const manyOptions = (n: number) =>
+  Object.fromEntries(Array.from({ length: n }, (_, i) => [`opt_${i}`, null]));
+const manyLevels = (n: number) => Array.from({ length: n }, (_, i) => `level ${i}`);
+const manyQuestions = (n: number) =>
+  Object.fromEntries(Array.from({ length: n }, (_, i) => [`q_${i}`, VALID_NOUL.q]));
+const asking = (q: unknown, key = 'q') => ({ model: 'm', input: 'hi', questions: { [key]: q } });
+
+const REFUSED: ReadonlyArray<readonly [string, unknown, RegExp]> = [
+  ['a non-object request', null, /requires a request object/],
+  ['a blank model', { model: '  ', input: 'hi', questions: VALID_NOUL }, /non-empty `model`/],
+  ['a blank input string', { model: 'm', input: ' ', questions: VALID_NOUL }, /`input` string must not be empty/],
+  ['an empty input array', { model: 'm', input: [], questions: VALID_NOUL }, /`input` array must not be empty/],
+  ['an empty state object', { model: 'm', state: {}, questions: VALID_NOUL }, /`state` object must not be empty/],
+  ['a numeric input', { model: 'm', input: 7, questions: VALID_NOUL }, /`input` must be a non-empty string, object, or array/],
+  ['array questions', { model: 'm', input: 'hi', questions: [] }, /requires a `questions` object/],
+  ['zero questions', { model: 'm', input: 'hi', questions: {} }, /1\.\.=1000 entries \(got 0\)/],
+  ['1001 questions', { model: 'm', input: 'hi', questions: manyQuestions(1001) }, /1\.\.=1000 entries \(got 1001\)/],
+  ['an empty question key', asking(VALID_NOUL.q, ''), /must be 1\.\.=128 characters/],
+  ['a 129-character question key', asking(VALID_NOUL.q, 'k'.repeat(129)), /must be 1\.\.=128 characters/],
+  ['a non-object question', asking('ok?'), /'q' must be an object/],
+  ['blank instructions', asking({ type: 'noul', instructions: ' ' }), /non-empty `instructions`/],
+  ['an unknown question type', asking({ type: 'boolean', instructions: 'ok?' }), /unsupported type 'boolean'/],
+  ['three noul criteria', asking({ type: 'noul', instructions: 'ok?', criteria: { a: '1', b: '2', c: '3' } }), /\(noul\) criteria/],
+  ['array noul criteria', asking({ type: 'noul', instructions: 'ok?', criteria: ['a', 'b'] }), /\(noul\) criteria/],
+  ['array choice criteria', asking({ type: 'choice', instructions: 'pick', criteria: ['a', 'b'] }), /\(choice\) requires a `criteria` object/],
+  ['256 choice options', asking({ type: 'choice', instructions: 'pick', criteria: manyOptions(256) }), /2\.\.=255 criteria options \(got 256\)/],
+  ['object rubric criteria', asking({ type: 'rubric', instructions: 'rate', criteria: { a: 'b' } }), /\(rubric\) requires a `criteria` array/],
+  ['256 rubric levels', asking({ type: 'rubric', instructions: 'rate', criteria: manyLevels(256) }), /2\.\.=255 criteria levels \(got 256\)/],
+  ['a blank rubric level', asking({ type: 'rubric', instructions: 'rate', criteria: ['low', ' '] }), /entries must be non-empty strings/],
+  ['a one-level score alias', asking({ type: 'score', instructions: 'rate', criteria: ['low'] }), /\(score\) must define 2\.\.=255/],
+];
+
+for (const [label, params, message] of REFUSED) {
+  test(`decisions.create() refuses ${label} before any network call`, async () => {
+    let called = 0;
+    const client = new nRouter({
+      apiKey: TEST_KEY,
+      fetch: async () => {
+        called += 1;
+        return jsonResponse({});
+      },
+    });
+    await assert.rejects(
+      () => client.nr.decisions.create(params as any),
+      (err: unknown) =>
+        err instanceof nRouterConfigurationError && message.test((err as Error).message),
+    );
+    assert.equal(called, 0);
+  });
+}
+
+test('decisions.create() sends every optional field, the published maxima and the score alias unchanged', async () => {
+  const bodies: Record<string, any>[] = [];
+  const client = new nRouter({
+    apiKey: TEST_KEY,
+    fetch: async (_url: unknown, init: any) => {
+      bodies.push(JSON.parse(Buffer.from(init.body).toString('utf8')));
+      return jsonResponse({ id: 'dec_max', object: 'decision', model: 'm', answers: {}, usage: {} });
+    },
+  });
+  const questions = {
+    ['k'.repeat(128)]: {
+      type: 'noul',
+      instructions: 'ok?',
+      criteria: { true: 'it is', false: 'it is not' },
+    },
+    nullable: { type: 'noul', instructions: 'ok?', criteria: null },
+    pick: { type: 'choice', instructions: 'pick', criteria: manyOptions(255) },
+    rate: { type: 'score', instructions: 'rate', criteria: manyLevels(255) },
+  };
+  await client.nr.decisions.create({
+    // Typed fields win over `extra`; an extra field is still forwarded.
+    extra: { model: 'spoofed', future_field: 1 },
+    model: 'm',
+    input: 'hi',
+    questions,
+    user: 'usr_1',
+    metadata: { ticket: 'T-1' },
+    nrouter_host: 'google',
+    nrouter_guardrails: ['pii'],
+  } as any);
+  assert.deepEqual(bodies[0], {
+    future_field: 1,
+    model: 'm',
+    input: 'hi',
+    questions,
+    user: 'usr_1',
+    metadata: { ticket: 'T-1' },
+    nrouter_host: 'google',
+    nrouter_guardrails: ['pii'],
+  });
+
+  await client.nr.decisions.create({ model: 'm', input: 'hi', questions: manyQuestions(1000) } as any);
+  assert.equal(Object.keys(bodies[1].questions).length, 1000);
+});
+
+// covers: 596aa06 — openai 7.x owns `client.decisions`; the nRouter wire lives on
+// `nr.decisions` and `nrouterDecisions`, which must be the SAME instance.
+test('nrouterDecisions aliases nr.decisions and never shadows the vendor resource', () => {
+  const client = new nRouter({ apiKey: TEST_KEY, fetch: async () => jsonResponse({}) });
+  assert.equal(client.nrouterDecisions, client.nr.decisions);
+  assert.notEqual((client as any).decisions, client.nr.decisions);
+});
+
+// covers: INV-RETRY-TIMEOUT-FAILOVER — a billed decision POST is sent exactly once.
+test('decisions.create() is never retried on a 503', async () => {
+  let called = 0;
+  const client = new nRouter({
+    apiKey: TEST_KEY,
+    fetch: async () => {
+      called += 1;
+      return jsonResponse({ error: { type: 'server_error', message: 'busy' } }, 503);
+    },
+  });
+  await assert.rejects(() =>
+    client.nr.decisions.create({ model: 'm', input: 'hi', questions: VALID_NOUL } as any),
+  );
+  assert.equal(called, 1);
+});

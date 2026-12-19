@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -2278,5 +2279,188 @@ func TestCreateDecisionTypedValidationAndRoundTrip(t *testing.T) {
 	}
 	if res.Body.ID != "dec_go_1" || res.Body.Answers["queue"].Choice != "replacements" || res.Meta.RequestID != "req_go_dec_1" {
 		t.Fatalf("unexpected CreateDecision response: %#v", res)
+	}
+}
+
+func decisionAsking(key string, q DecisionQuestion) DecisionRequest {
+	return DecisionRequest{Model: "m", Input: "hi", Questions: map[string]DecisionQuestion{key: q}}
+}
+
+func decisionOptions(n int) map[string]string {
+	out := make(map[string]string, n)
+	for i := 0; i < n; i++ {
+		out[fmt.Sprintf("o%d", i)] = "d"
+	}
+	return out
+}
+
+func decisionLevels(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("level %d", i)
+	}
+	return out
+}
+
+func decisionQuestions(n int) map[string]DecisionQuestion {
+	out := make(map[string]DecisionQuestion, n)
+	for i := 0; i < n; i++ {
+		out[fmt.Sprintf("q%d", i)] = NewNoulQuestion("ok?")
+	}
+	return out
+}
+
+// covers: INV-MODEL-SERVING-SURFACE — one row per refusal in
+// ValidateDecisionRequest; the fragment pins which rule fired.
+func TestCreateDecisionRefusesEveryInvalidShapePreEgress(t *testing.T) {
+	seen := 0
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		seen++
+		jsonHandler(200, nil, map[string]any{})(w, r)
+	})
+	ok := NewNoulQuestion("ok?")
+	cases := []struct {
+		name, fragment string
+		req            DecisionRequest
+	}{
+		{"blank model", "non-empty model", DecisionRequest{Model: " ", Input: "hi", Questions: decisionQuestions(1)}},
+		{"neither input nor state", "exactly one of input or state", DecisionRequest{Model: "m", Questions: decisionQuestions(1)}},
+		{"no questions", "1..=1000 entries", DecisionRequest{Model: "m", Input: "hi"}},
+		{"1001 questions", "1..=1000 entries", DecisionRequest{Model: "m", Input: "hi", Questions: decisionQuestions(1001)}},
+		{"empty key", "1..=128 characters", decisionAsking("", ok)},
+		{"129-character key", "1..=128 characters", decisionAsking(strings.Repeat("k", 129), ok)},
+		{"blank instructions", "non-empty instructions", decisionAsking("q", NewNoulQuestion(" "))},
+		{"unknown type", `unsupported type "essay"`, decisionAsking("q", DecisionQuestion{Type: "essay", Instructions: "x"})},
+		{"256 options", "2..=255 criteria options", decisionAsking("q", NewChoiceQuestion("pick", decisionOptions(256)))},
+		{"one nullable option", "2..=255 criteria options", decisionAsking("q", DecisionQuestion{Type: "choice", Instructions: "pick", Criteria: map[string]*string{"a": nil}})},
+		{"one untyped option", "2..=255 criteria options", decisionAsking("q", DecisionQuestion{Type: "choice", Instructions: "pick", Criteria: map[string]any{"a": nil}})},
+		{"slice choice criteria", "requires a criteria map", decisionAsking("q", DecisionQuestion{Type: "choice", Instructions: "pick", Criteria: []string{"a", "b"}})},
+		{"one level", "2..=255 criteria levels", decisionAsking("q", NewRubricQuestion("rate", decisionLevels(1)))},
+		{"256 levels", "2..=255 criteria levels", decisionAsking("q", NewRubricQuestion("rate", decisionLevels(256)))},
+		{"one untyped level", "2..=255 criteria levels", decisionAsking("q", DecisionQuestion{Type: "score", Instructions: "rate", Criteria: []any{"low"}})},
+		{"map rubric criteria", "requires a criteria slice", decisionAsking("q", DecisionQuestion{Type: "rubric", Instructions: "rate", Criteria: map[string]string{"a": "b"}})},
+		{"blank level", "entries must be non-empty", decisionAsking("q", NewRubricQuestion("rate", []string{"low", " "}))},
+		{"unencodable input", "not JSON-encodable", DecisionRequest{Model: "m", Input: make(chan int), Questions: decisionQuestions(1)}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := client.CreateDecision(context.Background(), tc.req)
+			var e *Error
+			if !errors.As(err, &e) || e.Kind != KindConfiguration || !strings.Contains(err.Error(), tc.fragment) {
+				t.Fatalf("got %v; want KindConfiguration containing %q", err, tc.fragment)
+			}
+		})
+	}
+	var nilErr *Error
+	if err := ValidateDecisionRequest(nil); !errors.As(err, &nilErr) || nilErr.Kind != KindConfiguration {
+		t.Fatalf("nil request: got %v; want KindConfiguration", err)
+	}
+	if seen != 0 {
+		t.Fatalf("a refused request reached the network %d time(s)", seen)
+	}
+}
+
+func TestCreateDecisionSendsEveryFieldAndDecodesUsage(t *testing.T) {
+	var body map[string]any
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		jsonHandler(200, nil, map[string]any{
+			"id": "dec", "object": "decision", "model": "served",
+			"answers": map[string]any{"q": map[string]any{"type": "noul", "probability": 0.0, "confidence": 0.5}},
+			"usage":   map[string]any{"input_tokens": 11, "output_tokens": 2, "total_tokens": 13, "cached_input_tokens": 5},
+		})(w, r)
+	})
+	desc := "described"
+	res, err := client.CreateDecision(context.Background(), DecisionRequest{
+		Model: "m",
+		State: map[string]any{"turn": 1},
+		Questions: map[string]DecisionQuestion{
+			strings.Repeat("k", 128): NewNoulQuestion("ok?"),
+			"pick":                   {Type: "choice", Instructions: "pick", Criteria: map[string]*string{"a": &desc, "b": nil}},
+			"rate":                   {Type: "score", Instructions: "rate", Criteria: []any{"low", "high"}},
+		},
+		User:              "usr_1",
+		Metadata:          map[string]any{"ticket": "T-1"},
+		NRouterHost:       "google",
+		NRouterGuardrails: []string{"pii"},
+	})
+	if err != nil {
+		t.Fatalf("CreateDecision: %v", err)
+	}
+	want := map[string]any{
+		"model": "m",
+		"state": map[string]any{"turn": 1.0},
+		"questions": map[string]any{
+			strings.Repeat("k", 128): map[string]any{"type": "noul", "instructions": "ok?"},
+			"pick":                   map[string]any{"type": "choice", "instructions": "pick", "criteria": map[string]any{"a": "described", "b": nil}},
+			"rate":                   map[string]any{"type": "score", "instructions": "rate", "criteria": []any{"low", "high"}},
+		},
+		"user":               "usr_1",
+		"metadata":           map[string]any{"ticket": "T-1"},
+		"nrouter_host":       "google",
+		"nrouter_guardrails": []any{"pii"},
+	}
+	if !reflect.DeepEqual(body, want) {
+		t.Fatalf("wire body\n got %#v\nwant %#v", body, want)
+	}
+	if got := res.Body.Usage; got != (DecisionUsage{InputTokens: 11, OutputTokens: 2, TotalTokens: 13, CachedInputTokens: 5}) {
+		t.Fatalf("usage: %#v", got)
+	}
+	// A measured zero probability is not the same as an absent one.
+	if p := res.Body.Answers["q"].Probability; p == nil || *p != 0 {
+		t.Fatalf("probability 0.0 was lost: %v", p)
+	}
+	if res.Body.Answers["q"].Score != nil {
+		t.Fatal("an absent score must stay nil")
+	}
+
+	for name, q := range map[string]DecisionQuestion{
+		"255 options": NewChoiceQuestion("pick", decisionOptions(255)),
+		"255 levels":  NewRubricQuestion("rate", decisionLevels(255)),
+	} {
+		req := decisionAsking("q", q)
+		if err := ValidateDecisionRequest(&req); err != nil {
+			t.Errorf("%s must be accepted: %v", name, err)
+		}
+	}
+	if err := ValidateDecisionRequest(&DecisionRequest{Model: "m", Input: "hi", Questions: decisionQuestions(1000)}); err != nil {
+		t.Errorf("1000 questions must be accepted: %v", err)
+	}
+}
+
+func TestCreateDecisionSurfacesGatewayAndDecodeErrors(t *testing.T) {
+	refused := newTestClient(t, jsonHandler(400, map[string]string{"x-nr-guardrails": "blocked"}, map[string]any{
+		"error": map[string]any{"type": "guardrail_blocked", "code": "guardrail_blocked", "message": "blocked"},
+	}))
+	_, err := refused.CreateDecision(context.Background(), decisionAsking("q", NewNoulQuestion("ok?")))
+	var e *Error
+	if !errors.As(err, &e) || e.Kind != KindGuardrailBlocked {
+		t.Fatalf("got %v; want KindGuardrailBlocked", err)
+	}
+
+	malformed := newTestClient(t, jsonHandler(200, nil, map[string]any{"answers": []any{"not a map"}}))
+	if res, err := malformed.CreateDecision(context.Background(), decisionAsking("q", NewNoulQuestion("ok?"))); err == nil {
+		t.Fatalf("a malformed answers field must not decode: %#v", res)
+	}
+}
+
+// Every sibling SDK refuses more than two noul criteria before the request
+// leaves the process, and the gateway accepts only the pair `true` / `false`.
+func TestCreateDecisionRefusesMoreThanTwoNoulCriteria(t *testing.T) {
+	req := decisionAsking("q", DecisionQuestion{Type: "noul", Instructions: "ok?", Criteria: decisionOptions(3)})
+	var e *Error
+	if err := ValidateDecisionRequest(&req); !errors.As(err, &e) || e.Kind != KindConfiguration {
+		t.Fatalf("three noul criteria: got %v; want KindConfiguration", err)
+	}
+}
+
+// An untyped slice must obey the same non-empty rule as []string.
+func TestCreateDecisionRefusesBlankUntypedRubricLevel(t *testing.T) {
+	req := decisionAsking("q", DecisionQuestion{Type: "rubric", Instructions: "rate", Criteria: []any{"low", " "}})
+	var e *Error
+	if err := ValidateDecisionRequest(&req); !errors.As(err, &e) || e.Kind != KindConfiguration {
+		t.Fatalf("blank untyped level: got %v; want KindConfiguration", err)
 	}
 }
