@@ -16,7 +16,7 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
   });
 }
 
-test('client.decisions.create() posts /v1/decisions with noul, choice, and rubric questions and returns typed answers + meta', async () => {
+test('client.nr.decisions.create() posts /v1/decisions with noul, choice, and rubric questions and returns typed answers + meta', async () => {
   let seenUrl = '';
   let seenMethod = '';
   let seenBody: Record<string, unknown> = {};
@@ -67,7 +67,7 @@ test('client.decisions.create() posts /v1/decisions with noul, choice, and rubri
     },
   });
 
-  const res = await client.decisions.create(
+  const res = await client.nr.decisions.create(
     {
       model: 'google/gemini-decision-1',
       input: [
@@ -119,7 +119,7 @@ test('client.decisions.create() posts /v1/decisions with noul, choice, and rubri
   assert.equal(res.meta.guardrails, 'pass');
 });
 
-test('client.decisions.create() accepts state alias and refuses invalid request shapes pre-egress', async () => {
+test('client.nr.decisions.create() accepts state alias and refuses invalid request shapes pre-egress', async () => {
   let called = 0;
   let seenBody: Record<string, unknown> = {};
   const client = new nRouter({
@@ -137,7 +137,7 @@ test('client.decisions.create() accepts state alias and refuses invalid request 
     },
   });
 
-  const okRes = await client.decisions.create({
+  const okRes = await client.nrouterDecisions.create({
     model: 'typesafe/jev',
     state: { ticket_id: 'TCK-1', urgent: true },
     questions: { ok: { type: 'noul', instructions: 'Is it urgent?' } },
@@ -149,7 +149,7 @@ test('client.decisions.create() accepts state alias and refuses invalid request 
   // Sending both input and state must fail before sending
   await assert.rejects(
     () =>
-      client.decisions.create({
+      client.nr.decisions.create({
         model: 'typesafe/jev',
         input: 'hello',
         state: 'hello',
@@ -162,7 +162,7 @@ test('client.decisions.create() accepts state alias and refuses invalid request 
   // Sending neither input nor state must fail before sending
   await assert.rejects(
     () =>
-      client.decisions.create({
+      client.nr.decisions.create({
         model: 'typesafe/jev',
         questions: { q: { type: 'noul', instructions: 'ok?' } },
       } as any),
@@ -173,7 +173,7 @@ test('client.decisions.create() accepts state alias and refuses invalid request 
   // Sending choice with < 2 options must fail before sending
   await assert.rejects(
     () =>
-      client.decisions.create({
+      client.nr.decisions.create({
         model: 'typesafe/jev',
         input: 'hello',
         questions: {
@@ -187,7 +187,7 @@ test('client.decisions.create() accepts state alias and refuses invalid request 
   // Sending rubric with < 2 levels must fail before sending
   await assert.rejects(
     () =>
-      client.decisions.create({
+      client.nr.decisions.create({
         model: 'typesafe/jev',
         input: 'hello',
         questions: {
@@ -201,7 +201,7 @@ test('client.decisions.create() accepts state alias and refuses invalid request 
   // Streaming on /v1/decisions must fail before sending
   await assert.rejects(
     () =>
-      client.decisions.create({
+      client.nr.decisions.create({
         model: 'typesafe/jev',
         input: 'hello',
         questions: { q: { type: 'noul', instructions: 'ok?' } },
@@ -212,7 +212,7 @@ test('client.decisions.create() accepts state alias and refuses invalid request 
   assert.equal(called, 1);
 });
 
-test('client.decisions.create() surfaces typed gateway guardrail refusal', async () => {
+test('client.nr.decisions.create() surfaces typed gateway guardrail refusal', async () => {
   const client = new nRouter({
     apiKey: TEST_KEY,
     fetch: async () =>
@@ -231,7 +231,7 @@ test('client.decisions.create() surfaces typed gateway guardrail refusal', async
 
   await assert.rejects(
     () =>
-      client.decisions.create({
+      client.nr.decisions.create({
         model: 'google/gemini-decision-1',
         input: 'sensitive payload',
         questions: { ok: { type: 'noul', instructions: 'allow?' } },

@@ -110,7 +110,7 @@ gateway serves that alias — pick another model rather than trying a second wir
 ### TypeSafe Jev System One
 
 [`examples/typesafe-jev-decision.ts`](examples/typesafe-jev-decision.ts) calls `POST /v1/decisions`
-via `client.decisions.create()` on `typesafe/jev`, evaluates structured `noul`, `choice`,
+via `client.nr.decisions.create()` on `typesafe/jev`, evaluates structured `noul`, `choice`,
 and `rubric` questions, and prints standard nRouter metadata. See the cross-SDK
 [`JEV Examples`](../../examples/README.md) index for prerequisites and limits.
 

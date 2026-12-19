@@ -5,7 +5,7 @@
  * 1. Setting and validating NROUTER_API_KEY
  * 2. Initializing the nRouter TypeScript client
  * 3. Calling System One rapid classification/decision via POST /v1/decisions
- *    (`client.decisions.create()`) on TypeSafe Jev (`typesafe/jev`)
+ *    (`client.nr.decisions.create()`) on TypeSafe Jev (`typesafe/jev`)
  * 4. Structured `noul`, `choice`, and `rubric` answers with probabilities
  * 5. Low-latency performance and exact cost settlement
  *
@@ -48,7 +48,7 @@ async function runTypeSafeJevDecision() {
 
   try {
     // 3. Call System One decision on TypeSafe Jev via POST /v1/decisions
-    const { body: decision, meta } = await client.decisions.create({
+    const { body: decision, meta } = await client.nr.decisions.create({
       model: MODEL_TYPESAFE_JEV,
       state: incomingEvent,
       questions: {
