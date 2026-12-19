@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.8
+
+- Tracks the coordinated 3.1.8 nRouter SDK release.
+- Adds 10-provider `x-nr-host`/`nrouter_host` parity, `Retry-After` propagation on HTTP 429/503 errors in Kotlin/Android and Swift, and cross-SDK `ValidateDecisionRequest` refusal and round-trip tests.
+
 ## 3.1.7
 
 - Tracks the coordinated 3.1.7 nRouter SDK release.
