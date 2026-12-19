@@ -12,6 +12,7 @@ import OpenAI from 'openai';
 import { chat as runChat, chatText, compare as runCompare, type ChatRunner } from './chat';
 import { runTools, type RunToolsOptions, type RunToolsResult } from './agent';
 import { NRouterMCP } from './mcp';
+import { NRouterDecisions } from './decisions';
 import { configurationError, isAbortLike, redactKeys, transportError } from './errors';
 import { metaFromHeaders, type HeaderSource } from './meta';
 import { NRouterModels, type NRouterCapabilities, type RawRequester } from './models';
@@ -643,6 +644,8 @@ export class nRouter extends OpenAI {
   readonly nrouter_models: NRouterModels;
   /** Everything the playground can do. */
   readonly nr: NRouterSurface;
+  /** Closed-set System 1 decisions (`POST /v1/decisions`). */
+  readonly decisions: NRouterDecisions;
   private readonly nrouterOptions: NRouterOptions;
 
   /**
@@ -939,6 +942,7 @@ export class nRouter extends OpenAI {
     this.nrouterModels = new NRouterModels(this as unknown as RawRequester);
     this.nrouter_models = this.nrouterModels;
     this.nr = new NRouterSurface(this);
+    this.decisions = new NRouterDecisions(this.nr);
   }
 }
 

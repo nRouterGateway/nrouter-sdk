@@ -22,10 +22,11 @@ dependencies {
 
 ## TypeSafe Jev System One
 
-[`demo/jev_system_one.kt`](demo/jev_system_one.kt) sends a standard
-chat-completions request to `typesafe/jev` and prints the decision plus normal
-nRouter metadata. See the cross-SDK [`JEV Examples`](../../examples/README.md)
-index for prerequisites and feature limits.
+[`demo/jev_system_one.kt`](demo/jev_system_one.kt) sends a typed decision
+request to `POST /v1/decisions` (`typesafe/jev`) and prints the keyed
+`noul`, `choice`, and `rubric` answers plus nRouter metadata. See the cross-SDK
+[`JEV Examples`](../../examples/README.md) index for prerequisites and
+feature limits.
 
 ## Authentication & Setup
 

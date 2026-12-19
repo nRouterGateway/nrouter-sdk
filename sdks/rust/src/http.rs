@@ -10,6 +10,7 @@ use serde_json::Value;
 use std::net::IpAddr;
 use std::time::Duration;
 
+use crate::decisions::{DecisionRequest, DecisionResponse};
 use crate::errors::{parse_retry_after, redact_keys, ErrorBody, NRouterError};
 use crate::meta::ResponseMeta;
 use crate::{resolve_api_key, DEFAULT_BASE_URL};
@@ -391,6 +392,25 @@ impl Client {
     /// `POST /embeddings`.
     pub async fn embeddings(&self, body: &Value) -> Result<Response<Value>, NRouterError> {
         self.post("/embeddings", body).await
+    }
+
+    /// `POST /decisions` — raw JSON payload.
+    pub async fn decisions(&self, body: &Value) -> Result<Response<Value>, NRouterError> {
+        self.post("/decisions", body).await
+    }
+
+    /// `POST /decisions` — typed request/response with pre-egress validation.
+    pub async fn create_decision(
+        &self,
+        request: &DecisionRequest,
+    ) -> Result<Response<DecisionResponse>, NRouterError> {
+        let body = request.to_value()?;
+        let raw = self.post("/decisions", &body).await?;
+        let parsed = DecisionResponse::from_value(raw.body)?;
+        Ok(Response {
+            body: parsed,
+            meta: raw.meta,
+        })
     }
 
     /// Normalize messages body for the Anthropic Messages wire:

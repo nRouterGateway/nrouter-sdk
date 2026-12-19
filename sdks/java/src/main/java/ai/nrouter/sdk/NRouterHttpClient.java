@@ -299,7 +299,16 @@ public final class NRouterHttpClient {
     public NRouterHttpResponse chatCompletions(Map<String, ?> body) { return post("/chat/completions", body); }
     public NRouterHttpResponse completions(Map<String, ?> body) { return post("/completions", body); }
     public NRouterHttpResponse embeddings(Map<String, ?> body) { return post("/embeddings", body); }
+    public NRouterHttpResponse decisions(Map<String, ?> body) { return post("/decisions", body); }
     public NRouterHttpResponse imagesGenerations(Map<String, ?> body) { return post("/images/generations", body); }
+
+    /** Validate and send a typed {@code POST /v1/decisions} request. */
+    public NRouterDecisions.DecisionResponse createDecision(NRouterDecisions.DecisionRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("decisions request must not be null");
+        }
+        return NRouterDecisions.DecisionResponse.fromHttpResponse(decisions(request.toMap()));
+    }
     public NRouterHttpResponse createVideo(Map<String, ?> body) { return post("/videos", body); }
     public NRouterBinaryResponse audioSpeech(Map<String, ?> body) { return postBinary("/audio/speech", body); }
     public NRouterHttpResponse audioTranscriptions(String filename, byte[] file, Map<String, ?> fields) {

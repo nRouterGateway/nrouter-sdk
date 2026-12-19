@@ -59,6 +59,12 @@ from nroutersdk._errors import (
 from nroutersdk._options import HostName, build_extra_body, format_host, vet_extra
 from nroutersdk._response import nRouterResponseMeta
 from nroutersdk._unsupported import UNSUPPORTED
+from nroutersdk.decisions import (
+    DecisionInput,
+    DecisionQuestion,
+    DecisionResponse,
+    build_decision_payload,
+)
 from nroutersdk.mcp import _AsyncMCP, _MCP
 from nroutersdk.sampling import build_sampling_params
 
@@ -1169,6 +1175,77 @@ class _AsyncMessages:
         )
 
 
+class _Decisions:
+    """Closed-set System 1 decisions API (``POST /v1/decisions``)."""
+
+    def __init__(self, client) -> None:
+        self._c = client
+
+    def create(
+        self,
+        *,
+        model: str,
+        questions: Mapping[str, DecisionQuestion],
+        input: DecisionInput | None = None,
+        state: DecisionInput | None = None,
+        user: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
+        host: HostName | None = None,
+        guardrails: Sequence[str] | None = None,
+        **kwargs,
+    ) -> DecisionResponse:
+        """Evaluate closed-set ``noul``, ``choice``, and ``rubric`` questions."""
+        payload = build_decision_payload(
+            model=model,
+            input=input,
+            state=state,
+            questions=questions,
+            user=user,
+            metadata=metadata,
+            host=host,
+            guardrails=guardrails,
+            kwargs=kwargs,
+        )
+        return cast(DecisionResponse, self._c._nrouter_post("/v1/decisions", json=payload))
+
+
+class _AsyncDecisions:
+    """Async closed-set System 1 decisions API (``POST /v1/decisions``)."""
+
+    def __init__(self, client) -> None:
+        self._c = client
+
+    async def create(
+        self,
+        *,
+        model: str,
+        questions: Mapping[str, DecisionQuestion],
+        input: DecisionInput | None = None,
+        state: DecisionInput | None = None,
+        user: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
+        host: HostName | None = None,
+        guardrails: Sequence[str] | None = None,
+        **kwargs,
+    ) -> DecisionResponse:
+        """See :meth:`_Decisions.create`. Same surface, same pre-egress validation."""
+        payload = build_decision_payload(
+            model=model,
+            input=input,
+            state=state,
+            questions=questions,
+            user=user,
+            metadata=metadata,
+            host=host,
+            guardrails=guardrails,
+            kwargs=kwargs,
+        )
+        return cast(
+            DecisionResponse,
+            await self._c._nrouter_post("/v1/decisions", json=payload),
+        )
+
+
 class _Videos:
     """Create, inspect, and download video generation jobs."""
 
@@ -1420,6 +1497,7 @@ class nRouter(_OpenAI):
     webhooks = UNSUPPORTED["webhooks"]  # type: ignore[assignment]
 
     nrouter_models: _nRouterModels
+    decisions: _Decisions  # type: ignore[assignment]
     messages: _Messages
     videos: _Videos  # type: ignore[assignment]
     nrouter: _nRouterChat
@@ -1484,6 +1562,7 @@ class nRouter(_OpenAI):
 
         # Attach nRouter namespaces
         self.nrouter_models = _nRouterModels(self)
+        self.decisions = _Decisions(self)  # type: ignore[assignment]
         self.messages = _Messages(self)
         self.videos = _Videos(self)  # type: ignore[assignment]
         self.nrouter = _nRouterChat(self)
@@ -1654,6 +1733,7 @@ class AsyncnRouter(_AsyncOpenAI):
     webhooks = UNSUPPORTED["webhooks"]  # type: ignore[assignment]
 
     nrouter_models: _AsyncnRouterModels
+    decisions: _AsyncDecisions  # type: ignore[assignment]
     messages: _AsyncMessages
     videos: _AsyncVideos  # type: ignore[assignment]
     nrouter: _nRouterChat
@@ -1717,6 +1797,7 @@ class AsyncnRouter(_AsyncOpenAI):
         self.session_id = session_id
 
         self.nrouter_models = _AsyncnRouterModels(self)
+        self.decisions = _AsyncDecisions(self)  # type: ignore[assignment]
         self.messages = _AsyncMessages(self)
         self.videos = _AsyncVideos(self)  # type: ignore[assignment]
         self.nrouter = _nRouterChat(self)

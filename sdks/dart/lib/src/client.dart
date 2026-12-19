@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'decisions.dart';
 import 'errors.dart';
 import 'meta.dart';
 
@@ -310,6 +311,14 @@ class NRouter {
   /// `POST /embeddings`
   Future<NRouterResponse> embeddings(Map<String, dynamic> body) =>
       post('/embeddings', body);
+
+  /// `POST /decisions`
+  Future<NRouterResponse> decisions(Map<String, dynamic> body) =>
+      post('/decisions', body);
+
+  /// Validate and send a typed `POST /v1/decisions` request.
+  Future<DecisionResponse> createDecision(DecisionRequest request) async =>
+      DecisionResponse.fromResponse(await decisions(request.toJson()));
 
   /// Normalizes messages body for the Anthropic Messages wire: extracts system messages into top-level system,
   /// maps max_completion_tokens to max_tokens, and normalizes stop sequences.

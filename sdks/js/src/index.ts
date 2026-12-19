@@ -85,6 +85,25 @@ export {
 
 // The gateway's mounted /mcp and /mcp/{server_id} routes.
 export { NRouterMCP, type MCPTool, type MCPCallResult, type MCPResponse } from './mcp';
+export {
+  NRouterDecisions,
+  validateDecisionParams,
+  buildDecisionBody,
+  type DecisionPart,
+  type DecisionInput,
+  type NoulQuestion,
+  type ChoiceQuestion,
+  type RubricQuestion,
+  type DecisionQuestion,
+  type DecisionCallOptions,
+  type DecisionParams,
+  type NoulAnswer,
+  type ChoiceAnswer,
+  type RubricAnswer,
+  type DecisionAnswer,
+  type DecisionUsage,
+  type DecisionResponse,
+} from './decisions';
 export { jsonRequest } from './json';
 
 // Typed errors. Catch `nRouterError` for all of them, a subclass for one.

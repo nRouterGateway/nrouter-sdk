@@ -346,6 +346,7 @@ async fn named_helpers_cover_every_remaining_gateway_operation() {
     }
 
     assert_body_call!(completions, "POST /v1/completions");
+    assert_body_call!(decisions, "POST /v1/decisions");
     assert_body_call!(images_generations, "POST /v1/images/generations");
     assert_body_call!(count_tokens, "POST /v1/messages/count_tokens");
     assert_id_call!(
@@ -1029,4 +1030,94 @@ async fn transport_errors_redact_secrets_at_construction_time() {
         }
         other => panic!("expected Transport, got {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn create_decision_validates_pre_egress_and_decodes_typed_answers() {
+    use nrouter::decisions::{DecisionAnswer, DecisionQuestion, DecisionRequest};
+    use std::collections::BTreeMap;
+
+    let (base, rx) = serve_once(
+        200,
+        "application/json",
+        r#"{"id":"dec_1","object":"decision","model":"google/gemini-decision-1","answers":{"escalate":{"type":"noul","probability":0.82,"confidence":0.64},"intent":{"type":"choice","choice":"refund","probabilities":{"refund":0.91,"support":0.09},"confidence":0.82},"severity":{"type":"rubric","score":0.875,"probabilities":{"low":0.05,"medium":0.20,"high":0.75},"confidence":0.75}},"usage":{"input_tokens":18,"output_tokens":0,"total_tokens":18}}"#,
+    );
+
+    let c = client(&base);
+
+    // Pre-egress guard rejects invalid input/state XOR without issuing any HTTP call.
+    let mut bad_q = BTreeMap::new();
+    bad_q.insert(
+        "escalate".to_string(),
+        DecisionQuestion::Noul {
+            instructions: "Should we escalate?".to_string(),
+            criteria: None,
+        },
+    );
+    let invalid_req = DecisionRequest {
+        model: "google/gemini-decision-1".to_string(),
+        input: Some(json!("hello")),
+        state: Some(json!({"turn": 1})),
+        questions: bad_q,
+        ..Default::default()
+    };
+    let err = c.create_decision(&invalid_req).await.unwrap_err();
+    assert!(matches!(err, NRouterError::Configuration(_)));
+    assert!(
+        rx.try_recv().is_err(),
+        "pre-egress error must not send HTTP"
+    );
+
+    let mut questions = BTreeMap::new();
+    questions.insert(
+        "escalate".to_string(),
+        DecisionQuestion::Noul {
+            instructions: "Should we escalate?".to_string(),
+            criteria: None,
+        },
+    );
+    let mut choice_criteria = BTreeMap::new();
+    choice_criteria.insert("refund".to_string(), Some("Refund request".to_string()));
+    choice_criteria.insert("support".to_string(), Some("Technical issue".to_string()));
+    questions.insert(
+        "intent".to_string(),
+        DecisionQuestion::Choice {
+            instructions: "Primary intent".to_string(),
+            criteria: choice_criteria,
+        },
+    );
+    questions.insert(
+        "severity".to_string(),
+        DecisionQuestion::Rubric {
+            instructions: "Severity".to_string(),
+            criteria: vec!["low".into(), "medium".into(), "high".into()],
+        },
+    );
+
+    let req = DecisionRequest {
+        model: "google/gemini-decision-1".to_string(),
+        input: Some(json!("User asks for refund after double charge")),
+        questions,
+        ..Default::default()
+    };
+    let resp = c.create_decision(&req).await.unwrap();
+    assert_eq!(resp.body.object, "decision");
+    assert_eq!(resp.meta.request_id.as_deref(), Some("req_42"));
+    match resp.body.answers.get("escalate") {
+        Some(DecisionAnswer::Noul { probability, .. }) => assert!(*probability > 0.8),
+        other => panic!("expected Noul answer, got {other:?}"),
+    }
+    match resp.body.answers.get("intent") {
+        Some(DecisionAnswer::Choice { choice, .. }) => assert_eq!(choice, "refund"),
+        other => panic!("expected Choice answer, got {other:?}"),
+    }
+    match resp.body.answers.get("severity") {
+        Some(DecisionAnswer::Rubric { score, .. }) => assert!(*score > 0.8),
+        other => panic!("expected Rubric answer, got {other:?}"),
+    }
+    let raw_req = rx.recv().unwrap();
+    assert!(
+        raw_req.starts_with("POST /v1/decisions HTTP/1.1"),
+        "{raw_req}"
+    );
 }

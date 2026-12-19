@@ -1,12 +1,13 @@
 //go:build ignore
 
-// TypeSafe Jev System One decision example.
+// TypeSafe Jev System One decision example via POST /v1/decisions.
 //
 // Usage: NROUTER_API_KEY=sk-nrouter-... go run sdks/go/demo/jev_system_one.go
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 
@@ -19,28 +20,30 @@ func main() {
 		log.Fatal(err)
 	}
 
-	response, err := client.ChatCompletions(context.Background(), map[string]any{
-		"model": "typesafe/jev",
-		"messages": []any{
-			map[string]any{"role": "system", "content": "Classify the incident. Return JSON only: {\\\"priority\\\":\\\"P0|P1|P2|P3\\\",\\\"queue\\\":string,\\\"summary\\\":string}."},
-			map[string]any{"role": "user", "content": "Production payment requests return HTTP 500 in two regions."},
+	response, err := client.CreateDecision(context.Background(), nrouter.DecisionRequest{
+		Model: nrouter.MODEL_TYPESAFE_JEV,
+		Input: "Production payment requests return HTTP 500 in two regions.",
+		Questions: map[string]nrouter.DecisionQuestion{
+			"page_oncall": nrouter.NewNoulQuestion("Does this incident require immediate on-call paging?"),
+			"queue": nrouter.NewChoiceQuestion("Route this incident to the owning queue.", map[string]string{
+				"sre_oncall":      "Production outages and 5xx errors.",
+				"billing":         "Invoice, payment settlement, or charge questions.",
+				"general_support": "General customer questions.",
+			}),
+			"severity": nrouter.NewRubricQuestion("Rate incident severity.", []string{
+				"0: Minor cosmetic issue.",
+				"1: Single-user workflow degradation.",
+				"2: Multi-region production 500 outage.",
+			}),
 		},
-		"temperature": 0,
-		"max_tokens":  128,
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	content := ""
-	if choices, ok := response.Body["choices"].([]any); ok && len(choices) > 0 {
-		if choice, ok := choices[0].(map[string]any); ok {
-			if message, ok := choice["message"].(map[string]any); ok {
-				content, _ = message["content"].(string)
-			}
-		}
-	}
-	fmt.Println("Decision:", content)
+	encoded, _ := json.MarshalIndent(response.Body.Answers, "", "  ")
+	fmt.Println("Decision ID:", response.Body.ID)
+	fmt.Println("Answers:", string(encoded))
 	fmt.Println("Request ID:", response.Meta.RequestID)
 	fmt.Println("Served model:", response.Meta.Model)
 	if response.Meta.Cost != nil {

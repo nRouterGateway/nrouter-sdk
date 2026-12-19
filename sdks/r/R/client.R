@@ -558,6 +558,14 @@ nrouter_embeddings <- function(client, body) {
   nrouter_request(client, "/embeddings", body)
 }
 
+#' POST /decisions
+#' @inheritParams nrouter_chat_completions
+#' @return A list with \code{body}, \code{meta} and \code{status_code}.
+#' @export
+nrouter_decisions <- function(client, body) {
+  nrouter_request(client, "/decisions", body)
+}
+
 #' Normalize an Anthropic Messages request payload
 #'
 #' - Extracts system/developer turns from \code{messages} into top-level \code{system}

@@ -107,9 +107,9 @@ asyncio.run(main())
 
 ### TypeSafe Jev System One
 
-[`examples/typesafe_system_one.py`](examples/typesafe_system_one.py) sends a normal
-chat-completions request to `typesafe/jev`, requests a structured triage decision,
-and prints standard response metadata. See the cross-SDK
+[`examples/typesafe_system_one.py`](examples/typesafe_system_one.py) calls `POST /v1/decisions`
+via `client.decisions.create()` on `typesafe/jev`, evaluates structured `noul`, `choice`,
+and `rubric` questions, and prints standard response metadata. See the cross-SDK
 [`JEV Examples`](../../examples/README.md) index for prerequisites and limits.
 
 | Example Script | Topic | Description |
