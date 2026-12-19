@@ -29,6 +29,9 @@ public final class NRouter {
     public static final String PROMPT_VARIABLES_FIELD = "nrouter_prompt_variables";
     public static final String CACHE_FIELD = "nrouter_cache";
     public static final String GUARDRAILS_FIELD = "nrouter_guardrails";
+    public static final String HOST_FIELD = "nrouter_host";
+    private static final java.util.regex.Pattern HOST_KEY_PATTERN =
+            java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9_-]*$");
     /** The gateway accepts at most this many distinct per-request guardrails. */
     public static final int MAX_GUARDRAILS = 8;
     public static final java.util.List<String> PROMPT_WIRE_FIELDS =
@@ -167,6 +170,22 @@ public final class NRouter {
             String sessionId,
             String tags,
             Boolean compress) {
+        return httpClient(apiKey, baseUrl, http, requestTimeout, traceId, sessionId, tags, compress, null);
+    }
+
+    /**
+     * Native Java 11 surface over custom transport, timeouts, tracing/session context, tags, compression, and host pin.
+     */
+    public static NRouterHttpClient httpClient(
+            String apiKey,
+            String baseUrl,
+            HttpClient http,
+            Duration requestTimeout,
+            String traceId,
+            String sessionId,
+            String tags,
+            Boolean compress,
+            String host) {
         return new NRouterHttpClient(
                 resolveApiKey(apiKey),
                 baseUrl != null ? baseUrl : DEFAULT_BASE_URL,
@@ -176,7 +195,29 @@ public final class NRouter {
                 traceId,
                 sessionId,
                 tags,
-                compress);
+                compress,
+                host);
+    }
+
+    /**
+     * Validates a lowercase host key for {@code nrouter_host} and {@code x-nr-host}
+     * ({@code ^[a-z0-9][a-z0-9_-]*$}, no CRLF). The host set is open.
+     */
+    public static String formatHost(String host) {
+        if (host == null || host.contains("\r") || host.contains("\n")
+                || !HOST_KEY_PATTERN.matcher(host).matches()) {
+            throw new IllegalArgumentException(
+                    "host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$; "
+                            + "it maps onto the gateway field nrouter_host and header x-nr-host.");
+        }
+        return host;
+    }
+
+    /** Builds an extra-body map pinning {@code nrouter_host}. */
+    public static Map<String, Object> hostExtraBody(String host) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put(HOST_FIELD, formatHost(host));
+        return out;
     }
 
     /** Extracts trace routing headers from response metadata. */
@@ -208,6 +249,16 @@ public final class NRouter {
             Map<String, String> promptVariables,
             java.util.List<String> guardrailIds,
             Boolean cache) {
+        return buildExtraBody(promptTemplateId, promptVersionId, promptVariables, guardrailIds, cache, null);
+    }
+
+    public static Map<String, Object> buildExtraBody(
+            String promptTemplateId,
+            String promptVersionId,
+            Map<String, String> promptVariables,
+            java.util.List<String> guardrailIds,
+            Boolean cache,
+            String host) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (guardrailIds != null && !guardrailIds.isEmpty()) {
             out.put(GUARDRAILS_FIELD, guardrailNames(guardrailIds));
@@ -228,6 +279,9 @@ public final class NRouter {
         }
         if (Boolean.FALSE.equals(cache)) {
             out.put(CACHE_FIELD, false);
+        }
+        if (host != null && !host.isEmpty()) {
+            out.put(HOST_FIELD, formatHost(host));
         }
         return out;
     }

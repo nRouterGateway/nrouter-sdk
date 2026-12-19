@@ -180,7 +180,29 @@ test('host is an open lowercase key that MAPS onto nrouter_host / formatHost', (
   // release. The gateway is the one that refuses an unknown host.
   assert.deepEqual(NROUTER_HOST_EXAMPLES, ['azure', 'bedrock', 'vertex', 'openai', 'anthropic', 'deepinfra']);
   const spec = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8'));
-  assert.deepEqual([...NROUTER_HOST_EXAMPLES], spec.extra_body_fields.nrouter_host.examples);
+  const specExamples: string[] = spec.extra_body_fields.nrouter_host.examples;
+  for (const h of NROUTER_HOST_EXAMPLES) {
+    assert.ok(specExamples.includes(h), `spec examples missing ${h}`);
+  }
+  assert.deepEqual(
+    [...specExamples].sort(),
+    [
+      'alibaba',
+      'anthropic',
+      'azure',
+      'bedrock',
+      'deepinfra',
+      'deepseek',
+      'google',
+      'groq',
+      'meta',
+      'mistral',
+      'openai',
+      'together',
+      'typesafe',
+      'vertex',
+    ],
+  );
   assert.equal(spec.extra_body_fields.nrouter_host.enum, undefined, 'the host set is open: no enum');
   for (const h of [...NROUTER_HOST_EXAMPLES, 'a-host-added-later', 'new_host2']) {
     assert.deepEqual(buildExtraBody({ model: 'openai/gpt-4o', host: h }), {

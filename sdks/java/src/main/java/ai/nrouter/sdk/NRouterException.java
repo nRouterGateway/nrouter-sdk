@@ -217,6 +217,8 @@ public final class NRouterException extends RuntimeException {
         return java.time.Duration.ofMillis((long) (cappedMs * factor));
     }
 
+    private static final java.util.regex.Pattern META_KEY_PATTERN =
+            java.util.regex.Pattern.compile("LLM\\|[A-Za-z0-9._|-]{8,}");
     private static final java.util.regex.Pattern BEARER_PATTERN =
             java.util.regex.Pattern.compile("(?i)\\bBearer\\s+[A-Za-z0-9._~+/-]+=*");
     private static final java.util.regex.Pattern JWT_PATTERN =
@@ -228,7 +230,8 @@ public final class NRouterException extends RuntimeException {
 
     public static String redactKeys(String input) {
         if (input == null) return null;
-        String masked = BEARER_PATTERN.matcher(input).replaceAll("Bearer [REDACTED]");
+        String masked = META_KEY_PATTERN.matcher(input).replaceAll("LLM|***");
+        masked = BEARER_PATTERN.matcher(masked).replaceAll("Bearer [REDACTED]");
         masked = JWT_PATTERN.matcher(masked).replaceAll("[REDACTED_JWT]");
         masked = NROUTER_KEY_PATTERN.matcher(masked).replaceAll("sk-nrouter-***");
         java.util.regex.Matcher m = GENERIC_KEY_PATTERN.matcher(masked);

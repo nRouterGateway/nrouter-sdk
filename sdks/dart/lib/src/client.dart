@@ -78,6 +78,29 @@ class NRouter {
   /// Every customer key carries this prefix.
   static const String keyPrefix = 'sk-nrouter-';
 
+  /// Request-body field for pinning the serving host (`nrouter_host`).
+  static const String hostField = 'nrouter_host';
+
+  static final RegExp _hostKeyRegex = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
+
+  /// Validates a lowercase host key for `nrouter_host` / `x-nr-host`
+  /// (`^[a-z0-9][a-z0-9_-]*$`, no CRLF). The host set is open.
+  static String formatHost(String host) {
+    if (host.contains('\r') ||
+        host.contains('\n') ||
+        !_hostKeyRegex.hasMatch(host)) {
+      throw const NRouterConfigurationError(
+        r'host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$; '
+        'it maps onto the gateway field nrouter_host and header x-nr-host.',
+      );
+    }
+    return host;
+  }
+
+  /// Builds an extra-body map pinning `nrouter_host`.
+  static Map<String, dynamic> hostExtraBody(String host) =>
+      <String, dynamic>{hostField: formatHost(host)};
+
   /// True when a model family is served on /v1/messages rather than /v1/chat/completions.
   static bool usesMessagesWire(String model, {String? provider}) {
     final m = model.toLowerCase();
@@ -185,10 +208,12 @@ class NRouter {
     this.sessionId,
     this.tags,
     this.compress,
+    String? host,
   })  : _apiKey = validateApiKey(apiKey),
         baseUrl = _normalizeBaseUrl(baseUrl),
         _http = httpClient ?? http.Client(),
-        _ownsClient = httpClient == null {
+        _ownsClient = httpClient == null,
+        host = host == null ? null : formatHost(host) {
     if (traceId != null && (traceId!.contains('\r') || traceId!.contains('\n'))) {
       throw NRouterConfigurationError('traceId must not contain CRLF characters');
     }
@@ -219,6 +244,9 @@ class NRouter {
   /// Optional prompt compression strategy ('llmlingua2').
   final String? compress;
 
+  /// Optional host pin forwarded via `x-nr-host`.
+  final String? host;
+
   /// Whole-request ceiling applied to buffered JSON and multipart calls.
   final Duration timeout;
 
@@ -236,6 +264,7 @@ class NRouter {
       if (sessionId != null) 'x-nr-session-id': sessionId!,
       if (tags != null) 'x-nr-tags': tags!,
       if (compress != null) 'x-nr-compress': compress!,
+      if (host != null) 'x-nr-host': host!,
       if (extra != null) ...extra,
     };
   }

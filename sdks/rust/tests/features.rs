@@ -312,26 +312,31 @@ fn nrouter_auto_combines_optimize_cost_band_and_fallbacks_and_rejects_blank() {
 }
 
 #[test]
-fn host_maps_onto_the_gateway_field_and_client_header_and_refuses_retired_aliases() {
+fn host_maps_onto_the_gateway_field_and_client_header_and_refuses_invalid_shapes() {
     assert_eq!(
         HOST_VALUES,
         [
             "openai",
             "anthropic",
             "azure",
-            "bedrock",
             "vertex",
-            "alibaba",
+            "bedrock",
+            "google",
             "deepinfra",
             "meta",
-            "typesafe",
+            "alibaba",
             "deepseek",
             "mistral",
             "groq",
             "together",
+            "typesafe",
         ]
     );
-    for host in HOST_VALUES {
+    for host in HOST_VALUES
+        .iter()
+        .copied()
+        .chain(["a-host-added-later", "new_host2"])
+    {
         let body = build_extra_body(&FeatureOptions {
             host: Some(host.into()),
             ..FeatureOptions::default()
@@ -344,23 +349,25 @@ fn host_maps_onto_the_gateway_field_and_client_header_and_refuses_retired_aliase
             .unwrap();
         assert_eq!(client.host(), Some(host));
     }
-    for retired in [
-        "openai_direct",
-        "anthropic_direct",
-        "gcp_vertex_ai",
-        "aws_bedrock",
-        "alibaba_dashscope",
-        "typesafe_ai",
+    for invalid in [
+        "",
+        "Azure",
+        " azure",
         "azure\r\n",
+        "azure\n",
+        "az ure",
+        "-azure",
+        "_azure",
+        "azure/x",
     ] {
         assert!(build_extra_body(&FeatureOptions {
-            host: Some(retired.into()),
+            host: Some(invalid.into()),
             ..FeatureOptions::default()
         })
         .is_err());
         assert!(nrouter::http::Client::new("sk-nrouter-test1234")
             .unwrap()
-            .with_host(retired)
+            .with_host(invalid)
             .is_err());
     }
 }

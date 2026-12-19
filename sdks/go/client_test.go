@@ -310,6 +310,7 @@ func TestEveryDeclaredHeaderIsRead(t *testing.T) {
 		"x-nr-request-cost":       "0.00347",
 		"x-nr-cost-status":        "exact",
 		"x-nr-model":              "claude-sonnet-4-5",
+		"x-nr-host":               "azure",
 		"x-nr-input-tokens":       "42",
 		"x-nr-output-tokens":      "18",
 		"x-nr-total-tokens":       "60",

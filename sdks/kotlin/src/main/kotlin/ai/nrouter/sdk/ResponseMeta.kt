@@ -97,6 +97,11 @@ public data class NRouterResponseMeta(
      * `plan_inactive`); `null` on every other response.
      */
     val byokFallback: String? = null,
+    /**
+     * Lowercase key of the host that served the request (`x-nr-host`, e.g.
+     * `azure`, `bedrock`, `google`, `deepinfra`); `null` on pre-provider refusals.
+     */
+    val host: String? = null,
 ) {
     /** True when the gateway priced this request exactly. */
     val isPriced: Boolean get() = costStatus == "exact" && cost != null
@@ -135,6 +140,7 @@ public data class NRouterResponseMeta(
             "x-nr-request-cost",
             "x-nr-cost-status",
             "x-nr-model",
+            "x-nr-host",
             "x-nr-input-tokens",
             "x-nr-output-tokens",
             "x-nr-total-tokens",
@@ -182,6 +188,7 @@ public data class NRouterResponseMeta(
                 cost = lookup("x-nr-request-cost")?.toDoubleOrNull(),
                 costStatus = lookup("x-nr-cost-status"),
                 model = lookup("x-nr-model"),
+                host = lookup("x-nr-host"),
                 inputTokens = num("x-nr-input-tokens"),
                 outputTokens = num("x-nr-output-tokens"),
                 totalTokens = num("x-nr-total-tokens"),

@@ -95,7 +95,7 @@ class ContractTest {
     fun `every spec header is read`() {
         val expected = listOf(
             "x-nr-request-id", "x-nr-latency-ms", "x-nr-trace-id",
-            "x-nr-request-cost", "x-nr-cost-status", "x-nr-model",
+            "x-nr-request-cost", "x-nr-cost-status", "x-nr-model", "x-nr-host",
             "x-nr-input-tokens", "x-nr-output-tokens", "x-nr-total-tokens",
             "x-nr-cache-read-tokens", "x-nr-cache-write-tokens", "x-nr-limit-source",
             "x-nr-auth-reason", "x-nr-response-cache", "x-nr-response-cache-age",

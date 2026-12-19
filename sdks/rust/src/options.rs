@@ -31,20 +31,24 @@ pub const MAX_FALLBACKS: usize = 4;
 pub const MAX_GUARDRAILS: usize = 8;
 pub const OPTIMIZE_VALUES: [&str; 3] = ["quality", "balanced", "cost"];
 pub const COST_BAND_VALUES: &[&str] = &["low", "mid", "high"];
-pub const HOST_VALUES: [&str; 13] = [
+/// Example canonical upstream host keys accepted by `nrouter_host` and `x-nr-host`.
+/// The host set is open — `validate_host` checks shape (`^[a-z0-9][a-z0-9_-]*$`)
+/// and the gateway decides whether a host is known and serves the model.
+pub const HOST_VALUES: [&str; 14] = [
     "openai",
     "anthropic",
     "azure",
-    "bedrock",
     "vertex",
-    "alibaba",
+    "bedrock",
+    "google",
     "deepinfra",
     "meta",
-    "typesafe",
+    "alibaba",
     "deepseek",
     "mistral",
     "groq",
     "together",
+    "typesafe",
 ];
 
 const TENANCY_KEYS: [&str; 5] = ["organizationid", "orgid", "teamid", "userid", "nrouterorg"];
@@ -81,13 +85,25 @@ pub struct FeatureOptions {
     pub host: Option<String>,
 }
 
+fn is_valid_host_key(host: &str) -> bool {
+    let bytes = host.as_bytes();
+    let Some(&first) = bytes.first() else {
+        return false;
+    };
+    if !(first.is_ascii_lowercase() || first.is_ascii_digit()) {
+        return false;
+    }
+    bytes[1..].iter().all(|&b| {
+        b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-'
+    })
+}
+
 pub fn validate_host(host: &str) -> Result<&str, NRouterError> {
-    if host.contains('\r') || host.contains('\n') || !HOST_VALUES.contains(&host) {
+    if host.contains('\r') || host.contains('\n') || !is_valid_host_key(host) {
         return Err(NRouterError::Configuration(
-            "host must be one of \"openai\", \"anthropic\", \"azure\", \"bedrock\", \"vertex\", \
-             \"alibaba\", \"deepinfra\", \"meta\", \"typesafe\", \"deepseek\", \"mistral\", \
-             \"groq\", or \"together\"; it maps onto the gateway field nrouter_host and header \
-             x-nr-host."
+            "host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$ (e.g. \
+             \"openai\", \"anthropic\", \"azure\", \"vertex\", \"bedrock\", \"google\", \
+             \"deepinfra\"); it maps onto the gateway field nrouter_host and header x-nr-host."
                 .into(),
         ));
     }

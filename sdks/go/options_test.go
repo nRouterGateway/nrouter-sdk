@@ -132,19 +132,25 @@ func TestBuildExtraBodyCombinesAutoOptionsAndRejectsBlankFallbacks(t *testing.T)
 	}
 }
 
-func TestBuildExtraBodyMapsHostAndRefusesRetiredAliases(t *testing.T) {
-	for _, h := range ValidHosts {
+func TestBuildExtraBodyMapsHostAndRefusesInvalidShapes(t *testing.T) {
+	if len(ValidHosts) != 14 {
+		t.Fatalf("expected 14 canonical hosts in ValidHosts, got %d", len(ValidHosts))
+	}
+	for _, h := range append(append([]string{}, ValidHosts...), "a-host-added-later", "new_host2") {
 		body, err := BuildExtraBody(FeatureOptions{Host: h})
 		if err != nil || body["nrouter_host"] != h {
 			t.Errorf("Host %q: body %v, err %v", h, body, err)
 		}
-	}
-	for _, retired := range []string{"openai_direct", "gcp_vertex_ai", "aws_bedrock", "alibaba_dashscope", "typesafe_ai", "azure\r\n"} {
-		if _, err := BuildExtraBody(FeatureOptions{Host: retired}); err == nil {
-			t.Errorf("expected retired/invalid Host %q to be refused", retired)
+		if _, err := New("sk-nrouter-test1234", WithHost(h)); err != nil {
+			t.Errorf("New WithHost(%q) failed: %v", h, err)
 		}
-		if _, err := New("sk-nrouter-test1234", WithHost(retired)); err == nil {
-			t.Errorf("expected New WithHost(%q) to be refused", retired)
+	}
+	for _, invalid := range []string{"Azure", " azure", "azure\r\n", "azure\n", "az ure", "-azure", "_azure", "azure/x"} {
+		if _, err := BuildExtraBody(FeatureOptions{Host: invalid}); err == nil {
+			t.Errorf("expected invalid Host %q to be refused", invalid)
+		}
+		if _, err := New("sk-nrouter-test1234", WithHost(invalid)); err == nil {
+			t.Errorf("expected New WithHost(%q) to be refused", invalid)
 		}
 	}
 }

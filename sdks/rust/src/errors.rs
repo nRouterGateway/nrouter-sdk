@@ -286,6 +286,29 @@ fn is_key_tail_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.')
 }
 
+fn is_meta_key_tail_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'|' | b'-')
+}
+
+/// Match `LLM\|[A-Za-z0-9._|-]{8,}` starting at `i`.
+/// Returns the end byte offset when matched.
+fn match_meta_key_at(s: &str, i: usize) -> Option<usize> {
+    if !s[i..].starts_with("LLM|") {
+        return None;
+    }
+    let bytes = s.as_bytes();
+    let tail_start = i + 4;
+    let mut j = tail_start;
+    while j < bytes.len() && is_meta_key_tail_byte(bytes[j]) {
+        j += 1;
+    }
+    if j - tail_start >= 8 {
+        Some(j)
+    } else {
+        None
+    }
+}
+
 /// Match `\bBearer\s+[A-Za-z0-9._~+/-]+=*` (case-insensitive) starting at `i`.
 /// Returns the end byte offset when matched.
 fn match_bearer_at(s: &str, i: usize) -> Option<usize> {
@@ -309,6 +332,9 @@ fn match_bearer_at(s: &str, i: usize) -> Option<usize> {
         return None;
     }
     let tok_start = j;
+    if let Some(meta_end) = match_meta_key_at(s, tok_start) {
+        return Some(meta_end);
+    }
     while j < bytes.len() && is_bearer_token_byte(bytes[j]) {
         j += 1;
     }
@@ -356,7 +382,7 @@ fn match_jwt_at(s: &str, i: usize) -> Option<usize> {
     }
 }
 
-/// Redacts nRouter keys, provider API keys, Bearer tokens, and JWTs from arbitrary strings.
+/// Redacts nRouter keys, provider API keys, Meta LLM|* keys, Bearer tokens, and JWTs from arbitrary strings.
 pub fn redact_keys(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let bytes = s.as_bytes();
@@ -376,6 +402,12 @@ pub fn redact_keys(s: &str) -> String {
                 i = end;
                 continue;
             }
+        }
+
+        if let Some(end) = match_meta_key_at(s, i) {
+            out.push_str("LLM|***");
+            i = end;
+            continue;
         }
 
         if s[i..].starts_with("sk-") {

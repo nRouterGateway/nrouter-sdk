@@ -61,6 +61,7 @@ public class NRouter @JvmOverloads constructor(
     clientPlatform: String? = null,
     tags: String? = null,
     compress: String? = null,
+    host: String? = null,
 ) {
     private val apiKey: String = resolveApiKey(apiKey)
 
@@ -154,21 +155,28 @@ public class NRouter @JvmOverloads constructor(
         }
     }
 
+    /** Configured host pin propagated as x-nr-host, or null. */
+    public val host: String? = host?.let { formatHost(it) }
+
     /** Returns a copy of this client with the specified trace identifier. */
     public fun withTraceId(traceId: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
 
     /** Returns a copy of this client with the specified session identifier. */
     public fun withSessionId(sessionId: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
 
     /** Returns a copy of this client with the specified tags. */
     public fun withTags(tags: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
 
     /** Returns a copy of this client with the specified compression instruction. */
     public fun withCompress(compress: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
+
+    /** Returns a copy of this client with the specified host pin (`x-nr-host`). */
+    public fun withHost(host: String?): NRouter =
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
 
     /**
      * Never the key. A plain `class` already has an identity `toString`, but
@@ -336,6 +344,9 @@ public class NRouter @JvmOverloads constructor(
         }
         if (!compress.isNullOrEmpty()) {
             reqBuilder.header("x-nr-compress", compress)
+        }
+        if (!host.isNullOrEmpty()) {
+            reqBuilder.header("x-nr-host", host)
         }
         val request = reqBuilder
             .post(streamed.toString().toRequestBody(JSON))
@@ -611,6 +622,9 @@ public class NRouter @JvmOverloads constructor(
         if (!compress.isNullOrEmpty()) {
             reqBuilder.header("x-nr-compress", compress)
         }
+        if (!host.isNullOrEmpty()) {
+            reqBuilder.header("x-nr-host", host)
+        }
         val authed = reqBuilder.build()
 
         return suspendCancellableCoroutine { continuation ->
@@ -698,6 +712,31 @@ public class NRouter @JvmOverloads constructor(
     public companion object {
         /** The gateway's customer surface. A dynamic value: override for stage. */
         public const val DEFAULT_BASE_URL: String = "https://api.nrouter.ai/v1"
+
+        /** Request-body field for pinning the serving host (`nrouter_host`). */
+        public const val HOST_FIELD: String = "nrouter_host"
+
+        private val HOST_KEY_REGEX: Regex = Regex("^[a-z0-9][a-z0-9_-]*$")
+
+        /**
+         * Validates a lowercase host key for `nrouter_host` / `x-nr-host`
+         * (`^[a-z0-9][a-z0-9_-]*$`, no CRLF). The host set is open.
+         */
+        @JvmStatic
+        public fun formatHost(host: String): String {
+            if (host.contains('\r') || host.contains('\n') || !HOST_KEY_REGEX.matches(host)) {
+                throw IllegalArgumentException(
+                    "host must be a lowercase host key matching ^[a-z0-9][a-z0-9_-]*$; " +
+                        "it maps onto the gateway field nrouter_host and header x-nr-host."
+                )
+            }
+            return host
+        }
+
+        /** Builds an extra-body map pinning `nrouter_host`. */
+        @JvmStatic
+        public fun hostExtraBody(host: String): Map<String, Any> =
+            mapOf(HOST_FIELD to formatHost(host))
 
         /** The one environment variable this SDK reads. */
         public const val ENV_KEY: String = "NROUTER_API_KEY"

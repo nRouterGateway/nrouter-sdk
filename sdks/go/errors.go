@@ -11,15 +11,17 @@ import (
 )
 
 var (
+	metaKeyRe    = regexp.MustCompile(`LLM\|[A-Za-z0-9._|-]{8,}`)
 	nrouterKeyRe = regexp.MustCompile(`\bsk-nrouter-[A-Za-z0-9._-]{4,}`)
 	genericKeyRe = regexp.MustCompile(`\bsk-[A-Za-z0-9._-]{6,}`)
 	bearerRe     = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*`)
 	jwtRe        = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+`)
 )
 
-// RedactKeys masks nRouter keys, provider API keys, Bearer tokens, and JWTs in strings to prevent credential leaks.
+// RedactKeys masks nRouter keys, provider API keys, Meta LLM|* keys, Bearer tokens, and JWTs in strings to prevent credential leaks.
 func RedactKeys(s string) string {
-	masked := bearerRe.ReplaceAllString(s, "Bearer [REDACTED]")
+	masked := metaKeyRe.ReplaceAllString(s, "LLM|***")
+	masked = bearerRe.ReplaceAllString(masked, "Bearer [REDACTED]")
 	masked = jwtRe.ReplaceAllString(masked, "[REDACTED_JWT]")
 	masked = nrouterKeyRe.ReplaceAllString(masked, "sk-nrouter-***")
 	return genericKeyRe.ReplaceAllStringFunc(masked, func(m string) string {

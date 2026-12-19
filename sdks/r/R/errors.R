@@ -323,7 +323,8 @@ nrouter_compute_jittered_backoff <- function(attempt,
 nrouter_redact_keys <- function(s) {
   if (is.null(s)) return(NULL)
   if (!is.character(s)) return(s)
-  masked <- gsub("\\bBearer\\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", s, ignore.case = TRUE, perl = TRUE)
+  masked <- gsub("LLM\\|[A-Za-z0-9._|-]{8,}", "LLM|***", s, perl = TRUE)
+  masked <- gsub("\\bBearer\\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", masked, ignore.case = TRUE, perl = TRUE)
   masked <- gsub("\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]+", "[REDACTED_JWT]", masked, perl = TRUE)
   masked <- gsub("\\bsk-nrouter-[A-Za-z0-9._-]{4,}", "sk-nrouter-***", masked)
   gsub("\\bsk-(?!nrouter)[A-Za-z0-9._-]{5,}\\b", "sk-***", masked, perl = TRUE)

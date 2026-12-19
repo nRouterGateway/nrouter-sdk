@@ -48,6 +48,11 @@ type ResponseMeta struct {
 	// always the alias that was asked for.
 	Model string
 
+	// Host is the lowercase key of the host that served the request
+	// (x-nr-host, e.g. "azure", "bedrock", "google", "deepinfra"). Empty on a
+	// refusal before any provider call.
+	Host string
+
 	InputTokens      *uint64
 	OutputTokens     *uint64
 	TotalTokens      *uint64
@@ -151,6 +156,7 @@ var HeaderNames = []string{
 	"x-nr-request-cost",
 	"x-nr-cost-status",
 	"x-nr-model",
+	"x-nr-host",
 	"x-nr-input-tokens",
 	"x-nr-output-tokens",
 	"x-nr-total-tokens",
@@ -215,6 +221,7 @@ func MetaFromLookup(get func(string) string) ResponseMeta {
 		TraceID:           get("x-nr-trace-id"),
 		CostStatus:        get("x-nr-cost-status"),
 		Model:             get("x-nr-model"),
+		Host:              get("x-nr-host"),
 		InputTokens:       num("x-nr-input-tokens"),
 		OutputTokens:      num("x-nr-output-tokens"),
 		TotalTokens:       num("x-nr-total-tokens"),

@@ -100,6 +100,7 @@ public object NRouterAndroid {
         sessionId: String? = null,
         tags: String? = null,
         compress: String? = null,
+        host: String? = null,
     ): NRouter {
         val resolved = apiKey?.takeIf { it.isNotEmpty() } ?: manifestKey(context)
         if (resolved.isNullOrEmpty()) {
@@ -120,6 +121,7 @@ public object NRouterAndroid {
             clientPlatform = "android",
             tags = tags,
             compress = compress,
+            host = host,
         )
     }
 

@@ -29,6 +29,10 @@ pub struct ResponseMeta {
     /// `exact` or `unpriced`.
     pub cost_status: Option<String>,
     pub model: Option<String>,
+    /// Lowercase key of the host that served the request (`x-nr-host`, e.g.
+    /// `azure`, `bedrock`, `google`, `deepinfra`). Absent on a refusal before
+    /// any provider call.
+    pub host: Option<String>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
     pub total_tokens: Option<u64>,
@@ -85,13 +89,14 @@ pub struct ResponseMeta {
 }
 
 /// Every header this SDK reads, exactly as the spec names them.
-pub const HEADER_NAMES: [&str; 27] = [
+pub const HEADER_NAMES: [&str; 28] = [
     "x-nr-request-id",
     "x-nr-latency-ms",
     "x-nr-trace-id",
     "x-nr-request-cost",
     "x-nr-cost-status",
     "x-nr-model",
+    "x-nr-host",
     "x-nr-input-tokens",
     "x-nr-output-tokens",
     "x-nr-total-tokens",
@@ -140,6 +145,7 @@ impl ResponseMeta {
             cost: get("x-nr-request-cost").and_then(|v| v.parse::<f64>().ok()),
             cost_status: get("x-nr-cost-status"),
             model: get("x-nr-model"),
+            host: get("x-nr-host"),
             input_tokens: num("x-nr-input-tokens"),
             output_tokens: num("x-nr-output-tokens"),
             total_tokens: num("x-nr-total-tokens"),

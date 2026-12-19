@@ -98,6 +98,7 @@ export interface nRouterErrorOptions {
  */
 export function redactKeys(message: string): string {
   return message
+    .replace(/LLM\|[A-Za-z0-9._|-]{8,}/g, 'LLM|***')
     .replace(/(sk-nrouter-)[A-Za-z0-9._-]{6,}/g, '$1***')
     .replace(/(sk-)(?!nrouter-)[A-Za-z0-9._-]{6,}/g, '$1***')
     .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')

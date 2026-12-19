@@ -13,6 +13,7 @@ public final class NRouterResponseMeta {
             "x-nr-request-cost",
             "x-nr-cost-status",
             "x-nr-model",
+            "x-nr-host",
             "x-nr-input-tokens",
             "x-nr-output-tokens",
             "x-nr-total-tokens",
@@ -41,6 +42,7 @@ public final class NRouterResponseMeta {
     private final Double cost;
     private final String costStatus;
     private final String model;
+    private final String host;
     private final Long inputTokens;
     private final Long outputTokens;
     private final Long totalTokens;
@@ -73,6 +75,7 @@ public final class NRouterResponseMeta {
         cost = decimal(headers, "x-nr-request-cost");
         costStatus = value(headers, "x-nr-cost-status");
         model = value(headers, "x-nr-model");
+        host = value(headers, "x-nr-host");
         inputTokens = integer(headers, "x-nr-input-tokens");
         outputTokens = integer(headers, "x-nr-output-tokens");
         totalTokens = integer(headers, "x-nr-total-tokens");
@@ -146,6 +149,8 @@ public final class NRouterResponseMeta {
     public Double cost() { return cost; }
     public String costStatus() { return costStatus; }
     public String model() { return model; }
+    /** Lowercase key of the host that served the request ({@code x-nr-host}), or {@code null} on pre-provider refusals. */
+    public String host() { return host; }
     public Long inputTokens() { return inputTokens; }
     public Long outputTokens() { return outputTokens; }
     public Long totalTokens() { return totalTokens; }
