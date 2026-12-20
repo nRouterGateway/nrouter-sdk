@@ -59,6 +59,23 @@ test_that("latency and trace reach the metadata", {
   ))
   expect_equal(byok_meta$funding_source, "credits")
   expect_equal(byok_meta$byok_fallback, "plan_inactive")
+
+  promo_meta <- nrouter_meta(list("x-nr-funding-source" = "promo"))
+  expect_equal(promo_meta$funding_source, "promo")
+  expect_null(promo_meta$pot_fallback)
+
+  hack_meta <- nrouter_meta(list("x-nr-funding-source" = "hack"))
+  expect_equal(hack_meta$funding_source, "hack")
+  expect_null(hack_meta$pot_fallback)
+
+  pot_fb_meta <- nrouter_meta(list(
+    "x-nr-funding-source" = "credits",
+    "x-nr-pot-fallback"   = "window_day",
+    "x-nr-limit-source"   = "pot_window"
+  ))
+  expect_equal(pot_fb_meta$funding_source, "credits")
+  expect_equal(pot_fb_meta$pot_fallback, "window_day")
+  expect_equal(pot_fb_meta$limit_source, "pot_window")
 })
 
 test_that("each gateway code maps to its condition class", {
@@ -85,6 +102,10 @@ test_that("each gateway code maps to its condition class", {
     host_not_allowed_for_key = "nrouter_other_error",
     byok_plan_required       = "nrouter_credit_error",
     card_required            = "nrouter_credit_error",
+    insufficient_promo_credit = "nrouter_credit_error",
+    insufficient_hack_credit  = "nrouter_credit_error",
+    pot_spend_limit_exceeded  = "nrouter_rate_limit_error",
+    pot_route_feature_unsupported = "nrouter_request_error",
     byok_fair_use_exceeded   = "nrouter_rate_limit_error",
     byok_credential_rejected = "nrouter_authentication_error",
     byok_credential_unavailable = "nrouter_other_error",
@@ -135,6 +156,35 @@ test_that("a 402 card_required is a credit error", {
   expect_true("nrouter_credit_error" %in% class(caught))
   expect_equal(caught$code, "card_required")
   expect_equal(caught$status, 402)
+})
+
+test_that("pot refusals preserve code, status, and x-nr-limit-source pot_window", {
+  for (code in c("insufficient_promo_credit", "insufficient_hack_credit")) {
+    cond <- nrouter_condition("pot refused", code = code, status = 402L)
+    expect_true("nrouter_credit_error" %in% class(cond), info = code)
+    expect_equal(cond$code, code)
+    expect_equal(cond$status, 402L)
+    expect_false(nrouter_is_retryable(cond), info = code)
+  }
+
+  pot_meta <- nrouter_meta(list(
+    "x-nr-request-id"   = "req-pot-win-r",
+    "x-nr-limit-source" = "pot_window"
+  ))
+  pot_cond <- nrouter_error_from_payload(
+    429L,
+    list(error = list(
+      message = "Daily promotional credit spend limit reached",
+      type = "rate_limit_error",
+      code = "pot_spend_limit_exceeded"
+    )),
+    pot_meta
+  )
+  expect_true("nrouter_rate_limit_error" %in% class(pot_cond))
+  expect_equal(pot_cond$code, "pot_spend_limit_exceeded")
+  expect_equal(pot_cond$limit_source, "pot_window")
+  expect_equal(pot_cond$request_id, "req-pot-win-r")
+  expect_true(nrouter_is_retryable(pot_cond))
 })
 
 test_that("an unknown code is never reclassified", {

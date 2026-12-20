@@ -130,6 +130,8 @@ NRouterHttpResponse response = client.messages(Map.of(
 ));
 
 System.out.println(response.meta().requestId());
+System.out.println(response.meta().fundingSource()); // x-nr-funding-source: allowance|credits|promo|hack|byok
+System.out.println(response.meta().potFallback());   // x-nr-pot-fallback (only on consented pot-to-paid fallback)
 if (response.meta().isPriced()) {
     System.out.println(response.meta().cost());
 }

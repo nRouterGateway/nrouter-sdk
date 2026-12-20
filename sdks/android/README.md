@@ -107,6 +107,8 @@ NRouterAndroid.manifestKey(context)       // null when absent — not an error
 
 ## Errors
 
+Every response also carries typed `NRouterResponseMeta` (delegated from the shared Kotlin module), including `fundingSource` (`x-nr-funding-source`: `allowance`, `credits`, `promo`, `hack`, or `byok`) and `potFallback` (`x-nr-pot-fallback`, present only when a promotional or hackathon model falls back to prepaid credits with organization consent).
+
 Every refusal is a typed subclass of `NRouterError`, chosen from the gateway's
 stable `code` — not the HTTP status alone, which cannot separate multiple `400`, `402`
 or `429` conditions.

@@ -525,7 +525,12 @@ func TestPromoAndHackRouteCodesMapToTheirKinds(t *testing.T) {
 	}
 	for code, want := range cases {
 		t.Run(code, func(t *testing.T) {
-			c := newTestClient(t, jsonHandler(want.status, nil, map[string]any{
+			hdrs := map[string]string{}
+			if code == "pot_spend_limit_exceeded" {
+				hdrs["x-nr-limit-source"] = "pot_window"
+				hdrs["retry-after"] = "60"
+			}
+			c := newTestClient(t, jsonHandler(want.status, hdrs, map[string]any{
 				"error": map[string]any{"code": code, "message": "refused"},
 			}))
 			_, err := c.Models(context.Background())
@@ -535,6 +540,9 @@ func TestPromoAndHackRouteCodesMapToTheirKinds(t *testing.T) {
 			}
 			if e.Kind != want.kind || e.Code != code || e.Status != want.status {
 				t.Fatalf("code %s: kind/code/status not preserved: %+v", code, e)
+			}
+			if code == "pot_spend_limit_exceeded" && e.LimitSource != "pot_window" {
+				t.Fatalf("pot_spend_limit_exceeded: LimitSource = %q; want %q", e.LimitSource, "pot_window")
 			}
 		})
 	}

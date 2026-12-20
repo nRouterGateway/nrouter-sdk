@@ -152,6 +152,39 @@ fn each_gateway_code_maps_to_its_variant() {
         };
         assert_eq!(got, want, "code {code} mapped to {got}, expected {want}");
     }
+
+    // Verify pot funding headers and 429 pot_spend_limit_exceeded with x-nr-limit-source: pot_window.
+    let promo_meta = ResponseMeta::from_lookup(|n| match n {
+        "x-nr-funding-source" => Some("promo".into()),
+        _ => None,
+    });
+    assert_eq!(promo_meta.funding_source.as_deref(), Some("promo"));
+    assert_eq!(promo_meta.pot_fallback, None);
+
+    let pot_meta = ResponseMeta::from_lookup(|n| match n {
+        "x-nr-request-id" => Some("req-pot-win-rs".into()),
+        "x-nr-limit-source" => Some("pot_window".into()),
+        "x-nr-funding-source" => Some("credits".into()),
+        "x-nr-pot-fallback" => Some("window_day".into()),
+        _ => None,
+    });
+    assert_eq!(pot_meta.limit_source.as_deref(), Some("pot_window"));
+    assert_eq!(pot_meta.funding_source.as_deref(), Some("credits"));
+    assert_eq!(pot_meta.pot_fallback.as_deref(), Some("window_day"));
+    let pot_err = NRouterError::from_code(ErrorBody {
+        message: "Daily promotional credit spend limit reached".into(),
+        code: Some("pot_spend_limit_exceeded".into()),
+        status: Some(429),
+        request_id: pot_meta.request_id.clone(),
+        limit_source: pot_meta.limit_source.clone(),
+        ..Default::default()
+    });
+    assert!(matches!(pot_err, NRouterError::RateLimit(_)));
+    assert_eq!(
+        pot_err.body().and_then(|b| b.limit_source.as_deref()),
+        Some("pot_window")
+    );
+    assert!(pot_err.is_retryable());
 }
 
 #[test]

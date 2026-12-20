@@ -107,6 +107,8 @@ field is a pointer, deliberately:
 | `Guardrails` | `x-nr-guardrails` | this response makes no guardrail claim — never "none", which is an explicit token |
 | `AuthReason` | `x-nr-auth-reason` | — |
 | `ResponseCache` / `ResponseCacheAge` | `x-nr-response-cache*` | the cache did not participate |
+| `FundingSource` | `x-nr-funding-source` | funding source (`allowance`, `credits`, `promo`, `hack`, or `byok`) |
+| `PotFallback` | `x-nr-pot-fallback` | no pot-to-paid fallback occurred; set only when a promotional or hackathon model fell back to prepaid credits with organization consent |
 
 `Meta.IsPriced()` is the safe test before billing anything against `Cost`.
 

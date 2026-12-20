@@ -571,6 +571,23 @@ def test_pot_fallback_is_parsed_and_absent_means_none():
     assert meta.funding_source == "credits"
     assert meta.pot_fallback == "window_day"
     assert nRouterResponseMeta.from_headers({"x-nr-funding-source": "promo"}).pot_fallback is None
+    hack_meta = nRouterResponseMeta.from_headers({"x-nr-funding-source": "hack"})
+    assert hack_meta.funding_source == "hack"
+    assert hack_meta.pot_fallback is None
+
+
+def test_pot_spend_limit_exceeded_preserves_pot_window_limit_source():
+    err = status_error(
+        429,
+        "Daily promotional credit spend limit reached",
+        {"x-nr-request-id": "req-pot-win-py", "x-nr-limit-source": "pot_window", "retry-after": "60"},
+        code="pot_spend_limit_exceeded",
+    )
+    with pytest.raises(nRouterRateLimitError) as caught:
+        _maybe_raise_nrouter_error(err)
+    assert caught.value.code == "pot_spend_limit_exceeded"
+    assert caught.value.limit_source == "pot_window"
+    assert caught.value.request_id == "req-pot-win-py"
 
 
 def test_model_deprecated_and_deprecation_notice_are_parsed_from_headers():

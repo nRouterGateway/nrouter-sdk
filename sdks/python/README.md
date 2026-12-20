@@ -255,7 +255,9 @@ print("Cache Read Tokens: ", meta.cache_read_tokens)
 print("Cache Write Tokens:", meta.cache_write_tokens)
 print("Gateway Cache:     ", meta.response_cache)     # "hit", "miss", or None
 print("Cache Age (s):     ", meta.response_cache_age) # seconds on hits
-print("Limit Source:      ", meta.limit_source)       # "key", "team", "org", or None
+print("Limit Source:      ", meta.limit_source)       # "key", "team", "org", "pot_window", or None
+print("Funding Source:    ", meta.funding_source)     # x-nr-funding-source: "allowance", "credits", "promo", "hack", or "byok"
+print("Pot Fallback:      ", meta.pot_fallback)       # x-nr-pot-fallback (only on consented pot-to-paid fallback)
 print("Budget Warning:    ", meta.budget_warning)     # "org soft_budget 80.00/100.00" when a soft budget was crossed
 ```
 

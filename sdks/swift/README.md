@@ -102,9 +102,12 @@ print(meta.isPriced ? "cost $\(meta.cost!)" : "cost unpriced")
 ```
 
 `NRouterResponseMeta` carries every `x-nr-*` header the gateway emits, named
-in lowerCamelCase — `x-nr-request-cost` becomes `cost` and
+in lowerCamelCase — `x-nr-request-cost` becomes `cost`,
 `x-nr-cache-read-tokens` becomes `cacheReadTokens` (`x-nr-request-id` is
-`requestID`). The authoritative set is
+`requestID`), `x-nr-funding-source` becomes `fundingSource` (`allowance`,
+`credits`, `promo`, `hack`, or `byok`), and `x-nr-pot-fallback` becomes
+`potFallback` (present only when a promotional or hackathon model falls back to
+prepaid credits with organization consent). The authoritative set is
 [`spec/gateway-response-headers.json`](../../spec/gateway-response-headers.json),
 derived from the gateway and held against this SDK by `conformance/check_conformance.py`. This page does not
 restate it: a copied list of a set that grows is a list that goes stale, and

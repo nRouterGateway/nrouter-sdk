@@ -282,6 +282,30 @@ class NRouterAndroidTest {
         val byokMeta = ai.nrouter.sdk.NRouterResponseMeta.fromLookup { if (it == "x-nr-byok-fallback") "plan_inactive" else null }
         assertEquals("plan_inactive", byokMeta.byokFallback)
 
+        val potMeta = ai.nrouter.sdk.NRouterResponseMeta.fromLookup {
+            when (it) {
+                "x-nr-funding-source" -> "credits"
+                "x-nr-pot-fallback" -> "window_day"
+                "x-nr-limit-source" -> "pot_window"
+                else -> null
+            }
+        }
+        assertEquals("credits", potMeta.fundingSource)
+        assertEquals("window_day", potMeta.potFallback)
+        assertEquals("pot_window", potMeta.limitSource)
+
+        val potLimitErr = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody(
+                "Daily promotional credit spend limit reached",
+                code = "pot_spend_limit_exceeded",
+                status = 429,
+                limitSource = "pot_window",
+            ),
+        )
+        assertTrue(potLimitErr is NRouterError.RateLimit)
+        assertEquals("pot_window", potLimitErr.body?.limitSource)
+        assertTrue(potLimitErr.isRetryable)
+
         val diagnostic = NRouterAndroid.formatDiagnosticMessage(authError)
         assertTrue(diagnostic.contains("[authentication]"))
         assertTrue(diagnostic.contains("sk-nrouter-***"))

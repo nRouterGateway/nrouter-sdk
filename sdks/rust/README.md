@@ -83,8 +83,11 @@ match (out.meta.cost, out.meta.cost_status.as_deref()) {
 ```
 
 `ResponseMeta` carries every `x-nr-*` header the gateway emits, named in
-snake_case — `x-nr-request-cost` becomes `cost` and
-`x-nr-cache-read-tokens` becomes `cache_read_tokens`. The authoritative set is
+snake_case — `x-nr-request-cost` becomes `cost`,
+`x-nr-cache-read-tokens` becomes `cache_read_tokens`, `x-nr-funding-source`
+becomes `funding_source` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
+and `x-nr-pot-fallback` becomes `pot_fallback` (present only when a promotional
+or hackathon model falls back to prepaid credits with organization consent). The authoritative set is
 [`spec/gateway-response-headers.json`](../../spec/gateway-response-headers.json),
 derived from the gateway and held against this SDK by
 `conformance/check_conformance.py`. This page does not restate it: a copied

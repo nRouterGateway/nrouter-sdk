@@ -123,6 +123,44 @@ void main() {
       expect(build('byok_credential_rejected'), isA<NRouterAuthenticationError>());
       expect(build('byok_credential_unavailable'), isA<NRouterOtherError>());
       expect(build('card_required'), isA<NRouterCreditError>());
+      expect(build('insufficient_promo_credit'), isA<NRouterCreditError>());
+      expect(build('insufficient_hack_credit'), isA<NRouterCreditError>());
+      expect(build('pot_spend_limit_exceeded'), isA<NRouterRateLimitError>());
+      expect(build('pot_route_feature_unsupported'), isA<NRouterRequestError>());
+    });
+
+    test('pot refusals preserve code, status, and x-nr-limit-source: pot_window', () {
+      for (final code in ['insufficient_promo_credit', 'insufficient_hack_credit']) {
+        final err = NRouterError.fromCode(
+          NRouterErrorBody(message: 'pot refused', code: code, status: 402),
+        );
+        expect(err, isA<NRouterCreditError>(), reason: code);
+        expect(err.body?.code, code);
+        expect(err.body?.status, 402);
+        expect(err.isRetryable, isFalse, reason: code);
+      }
+
+      final potLimit = NRouterError.fromCode(
+        NRouter.errorBodyFrom(
+          429,
+          {
+            'error': {
+              'message': 'Daily promotional credit spend limit reached',
+              'type': 'rate_limit_error',
+              'code': 'pot_spend_limit_exceeded',
+            }
+          },
+          NRouterResponseMeta.fromHeaders({
+            'x-nr-request-id': 'req-pot-win-429',
+            'x-nr-limit-source': 'pot_window',
+          }),
+        ),
+      );
+      expect(potLimit, isA<NRouterRateLimitError>());
+      expect(potLimit.body?.code, 'pot_spend_limit_exceeded');
+      expect(potLimit.body?.status, 429);
+      expect(potLimit.limitSource, 'pot_window');
+      expect(potLimit.isRetryable, isTrue);
     });
 
     test('guardrail_misconfigured 422 is a non-retryable request error', () {
@@ -343,6 +381,27 @@ void main() {
       });
       expect(byokMeta.fundingSource, 'credits');
       expect(byokMeta.byokFallback, 'plan_inactive');
+
+      final promoMeta = NRouterResponseMeta.fromHeaders({
+        'x-nr-funding-source': 'promo',
+      });
+      expect(promoMeta.fundingSource, 'promo');
+      expect(promoMeta.potFallback, isNull);
+
+      final hackMeta = NRouterResponseMeta.fromHeaders({
+        'x-nr-funding-source': 'hack',
+      });
+      expect(hackMeta.fundingSource, 'hack');
+      expect(hackMeta.potFallback, isNull);
+
+      final potFallbackMeta = NRouterResponseMeta.fromHeaders({
+        'x-nr-funding-source': 'credits',
+        'x-nr-pot-fallback': 'window_day',
+        'x-nr-limit-source': 'pot_window',
+      });
+      expect(potFallbackMeta.fundingSource, 'credits');
+      expect(potFallbackMeta.potFallback, 'window_day');
+      expect(potFallbackMeta.limitSource, 'pot_window');
     });
 
     test('compression, routing, and attempts are null when missing', () {

@@ -119,6 +119,8 @@ when {
 | `compression` | `x-nr-compression` | Prompt compression outcome (`applied`, `not_requested`, `off`, `skipped`) |
 | `routing` | `x-nr-routing` | Which chain entry answered (`direct` or `fallback:<n>`) |
 | `attempts` | `x-nr-attempts` | Provider calls made for this request (>= 1) |
+| `fundingSource` | `x-nr-funding-source` | Funding source (`allowance`, `credits`, `promo`, `hack`, or `byok`) |
+| `potFallback` | `x-nr-pot-fallback` | Present only when a promotional or hackathon model fell back to prepaid credits with organization consent |
 
 The table documents the properties this SDK exposes and what each one means;
 the authoritative header set is

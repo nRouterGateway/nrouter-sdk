@@ -401,8 +401,11 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
   key > team > org > default, and a winner disabled at that scope does not run.
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
-- [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage
-  on billable calls. Free routes are genuinely free and carry no
+- [Observability](https://nrouter.ai/docs/guides/observability) — cost, funding,
+  and usage on billable calls (`x-nr-funding-source`: `allowance`, `credits`,
+  `promo`, `hack`, or `byok`; `x-nr-pot-fallback` when a promotional or
+  hackathon model falls back to prepaid credits with organization consent). Free
+  routes are genuinely free and carry no
   `x-nr-request-cost`: `/v1/messages/count_tokens`, and video polling and
   content retrieval.
 
