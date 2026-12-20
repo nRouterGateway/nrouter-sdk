@@ -52,6 +52,24 @@ final class ContractTests: XCTestCase {
         let byokMeta = NRouterResponseMeta { $0 == "x-nr-byok-fallback" ? "plan_inactive" : nil }
         XCTAssertEqual(byokMeta.byokFallback, "plan_inactive")
 
+        let promoMeta = NRouterResponseMeta { $0 == "x-nr-funding-source" ? "promo" : nil }
+        XCTAssertEqual(promoMeta.fundingSource, "promo")
+        XCTAssertNil(promoMeta.potFallback)
+
+        let hackMeta = NRouterResponseMeta { $0 == "x-nr-funding-source" ? "hack" : nil }
+        XCTAssertEqual(hackMeta.fundingSource, "hack")
+        XCTAssertNil(hackMeta.potFallback)
+
+        let potFbHeaders = [
+            "x-nr-funding-source": "credits",
+            "x-nr-pot-fallback": "window_day",
+            "x-nr-limit-source": "pot_window",
+        ]
+        let potFbMeta = NRouterResponseMeta { potFbHeaders[$0] }
+        XCTAssertEqual(potFbMeta.fundingSource, "credits")
+        XCTAssertEqual(potFbMeta.potFallback, "window_day")
+        XCTAssertEqual(potFbMeta.limitSource, "pot_window")
+
         // Whole milliseconds only: a fractional or garbage value is a mangled
         // header, not a latency a caller should chart.
         for hostile in ["4.5", "not-a-number", ""] {
@@ -101,6 +119,10 @@ final class ContractTests: XCTestCase {
             ("host_not_allowed_for_key", "other"),
             ("byok_plan_required", "credit"),
             ("card_required", "credit"),
+            ("insufficient_promo_credit", "credit"),
+            ("insufficient_hack_credit", "credit"),
+            ("pot_spend_limit_exceeded", "rateLimit"),
+            ("pot_route_feature_unsupported", "request"),
             ("byok_fair_use_exceeded", "rateLimit"),
             ("byok_credential_rejected", "authentication"),
             ("byok_credential_unavailable", "other"),
@@ -150,6 +172,44 @@ final class ContractTests: XCTestCase {
             )
         )
         XCTAssertEqual(caseName(error), "credit")
+    }
+
+    func testPotRefusalsPreserveCodeStatusAndLimitSourcePotWindow() {
+        for code in ["insufficient_promo_credit", "insufficient_hack_credit"] {
+            let err = NRouterError.fromCode(
+                NRouterErrorBody(message: "pot refused", code: code, status: 402)
+            )
+            XCTAssertEqual(caseName(err), "credit", code)
+            XCTAssertEqual(err.body?.code, code)
+            XCTAssertEqual(err.body?.status, 402)
+            XCTAssertFalse(err.isRetryable, code)
+        }
+
+        let potMeta = NRouterResponseMeta { name in
+            switch name {
+            case "x-nr-request-id": return "req-pot-win-swift"
+            case "x-nr-limit-source": return "pot_window"
+            default: return nil
+            }
+        }
+        let potBody = NRouter.errorBody(
+            status: 429,
+            payload: [
+                "error": [
+                    "message": "Daily promotional credit spend limit reached",
+                    "type": "rate_limit_error",
+                    "code": "pot_spend_limit_exceeded",
+                ]
+            ],
+            meta: potMeta
+        )
+        let potErr = NRouterError.fromCode(potBody)
+        XCTAssertEqual(caseName(potErr), "rateLimit")
+        XCTAssertEqual(potErr.body?.code, "pot_spend_limit_exceeded")
+        XCTAssertEqual(potErr.body?.status, 429)
+        XCTAssertEqual(potErr.limitSource, "pot_window")
+        XCTAssertEqual(potErr.body?.requestID, "req-pot-win-swift")
+        XCTAssertTrue(potErr.isRetryable)
     }
 
     func testACodelessFourZeroTwoSeparatesBudgetFromShortfall() {
@@ -1024,7 +1084,49 @@ final class ContractTests: XCTestCase {
 
         XCTAssertTrue(meta.isCacheHit)
         XCTAssertFalse(meta.isCacheMiss)
+        XCTAssertFalse(meta.isCacheBypass)
         XCTAssertEqual(meta.cacheAgeSeconds, 42)
+
+        let bypassMeta = NRouterResponseMeta { name in
+            name == "x-nr-response-cache" ? "bypass" : nil
+        }
+        XCTAssertEqual(bypassMeta.responseCache, "bypass")
+        XCTAssertTrue(bypassMeta.isCacheBypass)
+        XCTAssertFalse(bypassMeta.isCacheHit)
+        XCTAssertFalse(bypassMeta.isCacheMiss)
+        XCTAssertNil(bypassMeta.responseCacheAge)
+        XCTAssertEqual(bypassMeta.cacheAgeSeconds, 0)
+
+        let extra = try! buildExtraBody(
+            NRouterFeatureOptions(
+                promptTemplateID: "tpl-1",
+                promptVersionID: "ver-1",
+                promptVariables: ["user": "alice"],
+                webSearch: true,
+                cache: false,
+                fallbacks: ["openai/gpt-5.4-nano"],
+                optimize: "cost",
+                costBand: "low",
+                guardrails: ["pii-block"],
+                host: "azure"
+            )
+        )
+        XCTAssertEqual(extra["nrouter_prompt_template_id"] as? String, "tpl-1")
+        XCTAssertEqual(extra["nrouter_prompt_version_id"] as? String, "ver-1")
+        XCTAssertEqual(extra["nrouter_web_search"] as? Bool, true)
+        XCTAssertEqual(extra["nrouter_cache"] as? Bool, false)
+        XCTAssertEqual(extra["nrouter_fallbacks"] as? [String], ["openai/gpt-5.4-nano"])
+        XCTAssertEqual(extra["nrouter_optimize"] as? String, "cost")
+        XCTAssertEqual(extra["nrouter_cost_band"] as? String, "low")
+        XCTAssertEqual(extra["nrouter_guardrails"] as? [String], ["pii-block"])
+        XCTAssertEqual(extra["nrouter_host"] as? String, "azure")
+
+        let defaultCacheExtra = try! buildExtraBody(NRouterFeatureOptions(cache: true))
+        XCTAssertNil(defaultCacheExtra["nrouter_cache"])
+        XCTAssertThrowsError(try buildExtraBody(NRouterFeatureOptions(optimize: "turbo")))
+        XCTAssertThrowsError(try buildExtraBody(NRouterFeatureOptions(costBand: "ultra")))
+        XCTAssertThrowsError(try buildExtraBody(NRouterFeatureOptions(promptVersionID: "v1")))
+        XCTAssertThrowsError(try vetExtra(["organization_id": "org_1"]))
     }
 
     func testMediaAudioAndVideoHelpers() async throws {

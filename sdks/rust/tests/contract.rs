@@ -152,6 +152,39 @@ fn each_gateway_code_maps_to_its_variant() {
         };
         assert_eq!(got, want, "code {code} mapped to {got}, expected {want}");
     }
+
+    // Verify pot funding headers and 429 pot_spend_limit_exceeded with x-nr-limit-source: pot_window.
+    let promo_meta = ResponseMeta::from_lookup(|n| match n {
+        "x-nr-funding-source" => Some("promo".into()),
+        _ => None,
+    });
+    assert_eq!(promo_meta.funding_source.as_deref(), Some("promo"));
+    assert_eq!(promo_meta.pot_fallback, None);
+
+    let pot_meta = ResponseMeta::from_lookup(|n| match n {
+        "x-nr-request-id" => Some("req-pot-win-rs".into()),
+        "x-nr-limit-source" => Some("pot_window".into()),
+        "x-nr-funding-source" => Some("credits".into()),
+        "x-nr-pot-fallback" => Some("window_day".into()),
+        _ => None,
+    });
+    assert_eq!(pot_meta.limit_source.as_deref(), Some("pot_window"));
+    assert_eq!(pot_meta.funding_source.as_deref(), Some("credits"));
+    assert_eq!(pot_meta.pot_fallback.as_deref(), Some("window_day"));
+    let pot_err = NRouterError::from_code(ErrorBody {
+        message: "Daily promotional credit spend limit reached".into(),
+        code: Some("pot_spend_limit_exceeded".into()),
+        status: Some(429),
+        request_id: pot_meta.request_id.clone(),
+        limit_source: pot_meta.limit_source.clone(),
+        ..Default::default()
+    });
+    assert!(matches!(pot_err, NRouterError::RateLimit(_)));
+    assert_eq!(
+        pot_err.body().and_then(|b| b.limit_source.as_deref()),
+        Some("pot_window")
+    );
+    assert!(pot_err.is_retryable());
 }
 
 #[test]
@@ -225,10 +258,22 @@ fn a_priced_response_parses_its_numbers() {
     assert!(meta.is_priced());
     assert!(meta.is_cache_hit());
     assert!(!meta.is_cache_miss());
+    assert!(!meta.is_cache_bypass());
     assert_eq!(meta.input_tokens, Some(11));
     assert_eq!(meta.output_tokens, Some(22));
     assert_eq!(meta.response_cache.as_deref(), Some("hit"));
     assert_eq!(meta.response_cache_age, Some(7));
+
+    let bypass_meta = ResponseMeta::from_lookup(|n| match n {
+        "x-nr-response-cache" => Some("bypass".into()),
+        _ => None,
+    });
+    assert_eq!(bypass_meta.response_cache.as_deref(), Some("bypass"));
+    assert!(bypass_meta.is_cache_bypass());
+    assert!(!bypass_meta.is_cache_hit());
+    assert!(!bypass_meta.is_cache_miss());
+    assert_eq!(bypass_meta.response_cache_age, None);
+    assert_eq!(bypass_meta.cache_age_seconds(), 0);
     assert_eq!(
         meta.budget_warning.as_deref(),
         Some("org soft_budget 80.00/100.00")

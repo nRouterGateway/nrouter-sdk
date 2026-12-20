@@ -525,7 +525,12 @@ func TestPromoAndHackRouteCodesMapToTheirKinds(t *testing.T) {
 	}
 	for code, want := range cases {
 		t.Run(code, func(t *testing.T) {
-			c := newTestClient(t, jsonHandler(want.status, nil, map[string]any{
+			hdrs := map[string]string{}
+			if code == "pot_spend_limit_exceeded" {
+				hdrs["x-nr-limit-source"] = "pot_window"
+				hdrs["retry-after"] = "60"
+			}
+			c := newTestClient(t, jsonHandler(want.status, hdrs, map[string]any{
 				"error": map[string]any{"code": code, "message": "refused"},
 			}))
 			_, err := c.Models(context.Background())
@@ -535,6 +540,9 @@ func TestPromoAndHackRouteCodesMapToTheirKinds(t *testing.T) {
 			}
 			if e.Kind != want.kind || e.Code != code || e.Status != want.status {
 				t.Fatalf("code %s: kind/code/status not preserved: %+v", code, e)
+			}
+			if code == "pot_spend_limit_exceeded" && e.LimitSource != "pot_window" {
+				t.Fatalf("pot_spend_limit_exceeded: LimitSource = %q; want %q", e.LimitSource, "pot_window")
 			}
 		})
 	}
@@ -1634,8 +1642,30 @@ func TestResponseMetaHelpers(t *testing.T) {
 	if meta.IsCacheMiss() {
 		t.Error("expected IsCacheMiss to be false")
 	}
+	if meta.IsCacheBypass() {
+		t.Error("expected IsCacheBypass to be false")
+	}
 	if meta.CacheAgeSeconds() != 42 {
 		t.Errorf("expected cache age 42, got %d", meta.CacheAgeSeconds())
+	}
+
+	bypassMeta := MetaFromLookup(func(name string) string {
+		if name == "x-nr-response-cache" {
+			return "bypass"
+		}
+		return ""
+	})
+	if bypassMeta.ResponseCache != "bypass" {
+		t.Errorf("expected ResponseCache bypass, got %q", bypassMeta.ResponseCache)
+	}
+	if !bypassMeta.IsCacheBypass() {
+		t.Error("expected IsCacheBypass to be true")
+	}
+	if bypassMeta.IsCacheHit() || bypassMeta.IsCacheMiss() {
+		t.Error("expected IsCacheHit and IsCacheMiss to be false for bypass")
+	}
+	if bypassMeta.ResponseCacheAge != nil || bypassMeta.CacheAgeSeconds() != 0 {
+		t.Error("expected nil ResponseCacheAge and 0 CacheAgeSeconds for bypass")
 	}
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.9
+
+- Tracks the coordinated 3.1.9 nRouter SDK release.
+- Adds response-cache bypass parity, typed option builders, and pot error/header/`pot_window` parity tests and docs.
+
 ## 3.1.8
 
 - Tracks the coordinated 3.1.8 nRouter SDK release.

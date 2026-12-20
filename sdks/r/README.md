@@ -8,7 +8,7 @@ One API key for models across six provider clouds. There is no official OpenAI
 SDK for R, so this package calls the gateway's HTTP API directly via `httr`.
 
 **Registry & Package URL:** [https://nroutergateway.r-universe.dev/nrouter](https://nroutergateway.r-universe.dev/nrouter)  
-**Registry Status:** 🧪 Public Preview on R-universe (Package `nrouter` v3.1.8)
+**Registry Status:** 🧪 Public Preview on R-universe (Package `nrouter` v3.1.9)
 
 ```r
 # Public preview from R-universe.
@@ -107,8 +107,11 @@ if (nrouter_is_priced(result$meta)) {
 ```
 
 `nrouter_meta` carries every `x-nr-*` header the gateway emits, named in
-snake_case — `x-nr-request-cost` becomes `cost` and
-`x-nr-cache-read-tokens` becomes `cache_read_tokens`. Any element is `NULL`
+snake_case — `x-nr-request-cost` becomes `cost`,
+`x-nr-cache-read-tokens` becomes `cache_read_tokens`, `x-nr-funding-source`
+becomes `funding_source` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
+and `x-nr-pot-fallback` becomes `pot_fallback` (present only when a promotional
+or hackathon model falls back to prepaid credits with organization consent). Any element is `NULL`
 when the gateway did not send that header. The authoritative set is
 [`spec/gateway-response-headers.json`](../../spec/gateway-response-headers.json),
 derived from the gateway and held against this SDK by
@@ -191,10 +194,14 @@ request you were billed for.
 
 ```bash
 cd sdks
-R CMD build r && R CMD check nrouter_3.1.8.tar.gz --as-cran   # Status: OK
+R CMD build r && R CMD check nrouter_3.1.9.tar.gz --as-cran   # Status: OK
 ```
 
 Publishing: [PUBLISHING.md](PUBLISHING.md).
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache = TRUE`). Build typed request options via `nrouter_build_extra_body(cache = FALSE)` to emit `nrouter_cache = FALSE` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `res$meta$response_cache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `NULL`), `res$meta$response_cache_age` (`x-nr-response-cache-age`, seconds on hits), and `nrouter_is_cache_hit(meta)` / `nrouter_is_cache_miss(meta)` / `nrouter_is_cache_bypass(meta)`.
 
 ## How guardrails, budgets and routing work
 

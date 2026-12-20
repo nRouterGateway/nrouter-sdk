@@ -58,7 +58,7 @@ pub struct ResponseMeta {
     pub guardrails: Option<String>,
     /// On a 401, the gateway's stable reason.
     pub auth_reason: Option<String>,
-    /// `hit` or `miss`; absent when the response cache did not participate.
+    /// `hit`, `miss`, or `bypass`; absent when the response cache did not participate.
     pub response_cache: Option<String>,
     /// Age in seconds of a response-cache hit.
     pub response_cache_age: Option<u64>,
@@ -193,6 +193,11 @@ impl ResponseMeta {
     /// True when the response was a cache miss.
     pub fn is_cache_miss(&self) -> bool {
         self.response_cache.as_deref() == Some("miss")
+    }
+
+    /// True when the response cache was bypassed.
+    pub fn is_cache_bypass(&self) -> bool {
+        self.response_cache.as_deref() == Some("bypass")
     }
 
     /// Returns the age of a cached response in seconds, or 0 if not cached or absent.

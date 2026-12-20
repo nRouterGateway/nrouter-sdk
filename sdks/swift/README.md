@@ -6,7 +6,7 @@ URLSession and async/await only.
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.8")
+    .package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.9")
 ]
 ```
 
@@ -21,7 +21,7 @@ Or in Xcode: **File → Add Package Dependencies** and paste the URL.
 > You can use the package in Xcode immediately, without waiting for indexing:
 > 1. Select **File → Add Package Dependencies...**
 > 2. Paste `https://github.com/nRouterGateway/nrouter-sdk.git`
-> 3. Select version `3.1.8`
+> 3. Select version `3.1.9`
 > 4. Add the `NRouter` product.
 >
 > Swift Package Index is only a discovery and compatibility-testing service; the package itself already comes directly from GitHub.
@@ -102,9 +102,12 @@ print(meta.isPriced ? "cost $\(meta.cost!)" : "cost unpriced")
 ```
 
 `NRouterResponseMeta` carries every `x-nr-*` header the gateway emits, named
-in lowerCamelCase — `x-nr-request-cost` becomes `cost` and
+in lowerCamelCase — `x-nr-request-cost` becomes `cost`,
 `x-nr-cache-read-tokens` becomes `cacheReadTokens` (`x-nr-request-id` is
-`requestID`). The authoritative set is
+`requestID`), `x-nr-funding-source` becomes `fundingSource` (`allowance`,
+`credits`, `promo`, `hack`, or `byok`), and `x-nr-pot-fallback` becomes
+`potFallback` (present only when a promotional or hackathon model falls back to
+prepaid credits with organization consent). The authoritative set is
 [`spec/gateway-response-headers.json`](../../spec/gateway-response-headers.json),
 derived from the gateway and held against this SDK by `conformance/check_conformance.py`. This page does not
 restate it: a copied list of a set that grows is a list that goes stale, and
@@ -194,6 +197,10 @@ swift build -Xswiftc -strict-concurrency=complete   # Swift 6 clean
 ```
 
 Publishing: [PUBLISHING.md](PUBLISHING.md).
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Build typed request options via `try buildExtraBody(NRouterFeatureOptions(cache: false))` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `result.meta.responseCache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `nil`), `result.meta.responseCacheAge` (`x-nr-response-cache-age`, seconds on hits), and `meta.isCacheHit` / `meta.isCacheMiss` / `meta.isCacheBypass`.
 
 ## How guardrails, budgets and routing work
 

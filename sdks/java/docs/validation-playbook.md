@@ -233,16 +233,16 @@ Verify typed error class, HTTP status, request ID and message.
 
 ## 9. Cache Validation
 
-Run 3-request sequence: MISS -> HIT -> BYPASS.
+Run 3-request sequence: miss -> hit -> bypass.
 Inspect `x-nr-response-cache` metadata.
 
 ### Short agent prompt
 
 ```text
 Run a 3-request cache sequence using the Java SDK:
-1. normal request (MISS)
-2. identical repeat (HIT)
-3. explicit bypass (BYPASS)
+1. normal request (`miss`)
+2. identical repeat (`hit`)
+3. explicit bypass (`bypass`)
 ```
 
 ---

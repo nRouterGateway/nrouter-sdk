@@ -253,9 +253,12 @@ print("Output Tokens:     ", meta.output_tokens)
 print("Total Tokens:      ", meta.total_tokens)
 print("Cache Read Tokens: ", meta.cache_read_tokens)
 print("Cache Write Tokens:", meta.cache_write_tokens)
-print("Gateway Cache:     ", meta.response_cache)     # "hit", "miss", or None
+print("Gateway Cache:     ", meta.response_cache)     # "hit", "miss", "bypass", or None
+print("Cache Bypassed:    ", meta.is_cache_bypass)    # True when x-nr-response-cache is "bypass"
 print("Cache Age (s):     ", meta.response_cache_age) # seconds on hits
-print("Limit Source:      ", meta.limit_source)       # "key", "team", "org", or None
+print("Limit Source:      ", meta.limit_source)       # "key", "team", "org", "pot_window", or None
+print("Funding Source:    ", meta.funding_source)     # x-nr-funding-source: "allowance", "credits", "promo", "hack", or "byok"
+print("Pot Fallback:      ", meta.pot_fallback)       # x-nr-pot-fallback (only on consented pot-to-paid fallback)
 print("Budget Warning:    ", meta.budget_warning)     # "org soft_budget 80.00/100.00" when a soft budget was crossed
 ```
 
@@ -480,6 +483,10 @@ changes in your code):
   it); `host=` naming another host raises `code == "host_not_allowed_for_key"`.
   Both are 403 before any provider call, `$0`. `nrouter/auto` picks only among
   models on that host.
+
+## Response cache
+
+Buffered text requests (`/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/v1/responses`) participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Pass `cache=False` (or `extra_body={"nrouter_cache": False}`) to force upstream provider egress and receive `x-nr-response-cache: bypass`. Streaming calls (`stream=True`) and non-text routes always bypass. Inspect outcomes via `meta.response_cache` (`"hit"`, `"miss"`, `"bypass"`, or `None`), `meta.response_cache_age` (`x-nr-response-cache-age`, seconds on hits), and `meta.is_cache_hit` / `meta.is_cache_miss` / `meta.is_cache_bypass`.
 
 ## How guardrails, budgets and routing work
 

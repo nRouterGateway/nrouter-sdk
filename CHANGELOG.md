@@ -9,6 +9,11 @@ Dates are the registry upload date, which is the only date a consumer can
 observe. Versions are immutable once published; nothing here is ever rewritten
 to correct a release, only appended to.
 
+## [3.1.9] - 2026-12-20
+
+- Coordinated release 3.1.9 across all ten SDKs.
+- Adds response-cache bypass parity (`nrouter_cache`), typed option builders, and response-cache header/doc alignment across all 10 SDKs, plus pot error, header, and `pot_window` parity tests and README updates across all 10 SDKs.
+
 ## [3.1.8] - 2026-12-19
 
 - Coordinated release 3.1.8 across all ten SDKs.

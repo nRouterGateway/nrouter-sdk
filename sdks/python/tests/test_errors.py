@@ -416,11 +416,21 @@ def test_cache_hit_and_miss_and_budget_warning():
     )
     assert meta_hit.is_cache_hit is True
     assert meta_hit.is_cache_miss is False
+    assert meta_hit.is_cache_bypass is False
     assert meta_hit.response_cache_age == 42
 
     meta_miss = nRouterResponseMeta.from_headers({"x-nr-response-cache": "miss"})
     assert meta_miss.is_cache_hit is False
     assert meta_miss.is_cache_miss is True
+    assert meta_miss.is_cache_bypass is False
+
+    meta_bypass = nRouterResponseMeta.from_headers({"x-nr-response-cache": "bypass"})
+    assert meta_bypass.response_cache == "bypass"
+    assert meta_bypass.is_cache_hit is False
+    assert meta_bypass.is_cache_miss is False
+    assert meta_bypass.is_cache_bypass is True
+    assert meta_bypass.response_cache_age is None
+    assert meta_bypass.cache_age_seconds == 0
 
     warning_meta = nRouterResponseMeta.from_headers(
         {"x-nr-budget-warning": "org soft_budget 80.00/100.00"}
@@ -571,6 +581,23 @@ def test_pot_fallback_is_parsed_and_absent_means_none():
     assert meta.funding_source == "credits"
     assert meta.pot_fallback == "window_day"
     assert nRouterResponseMeta.from_headers({"x-nr-funding-source": "promo"}).pot_fallback is None
+    hack_meta = nRouterResponseMeta.from_headers({"x-nr-funding-source": "hack"})
+    assert hack_meta.funding_source == "hack"
+    assert hack_meta.pot_fallback is None
+
+
+def test_pot_spend_limit_exceeded_preserves_pot_window_limit_source():
+    err = status_error(
+        429,
+        "Daily promotional credit spend limit reached",
+        {"x-nr-request-id": "req-pot-win-py", "x-nr-limit-source": "pot_window", "retry-after": "60"},
+        code="pot_spend_limit_exceeded",
+    )
+    with pytest.raises(nRouterRateLimitError) as caught:
+        _maybe_raise_nrouter_error(err)
+    assert caught.value.code == "pot_spend_limit_exceeded"
+    assert caught.value.limit_source == "pot_window"
+    assert caught.value.request_id == "req-pot-win-py"
 
 
 def test_model_deprecated_and_deprecation_notice_are_parsed_from_headers():

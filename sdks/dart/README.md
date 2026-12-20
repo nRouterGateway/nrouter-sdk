@@ -17,7 +17,7 @@ Or specify directly in `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  nrouter: ^3.1.8
+  nrouter: ^3.1.9
 ```
 
 For development from a local repository checkout:
@@ -116,8 +116,11 @@ print(meta.isPriced ? 'cost \$${meta.cost}' : 'cost unpriced');
 ```
 
 `NRouterResponseMeta` carries every `x-nr-*` header the gateway emits, named
-in Dart lowerCamelCase — `x-nr-request-cost` becomes `cost` and
-`x-nr-cache-read-tokens` becomes `cacheReadTokens`. The authoritative set is
+in Dart lowerCamelCase — `x-nr-request-cost` becomes `cost`,
+`x-nr-cache-read-tokens` becomes `cacheReadTokens`, `x-nr-funding-source`
+becomes `fundingSource` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
+and `x-nr-pot-fallback` becomes `potFallback` (present only when a promotional
+or hackathon model falls back to prepaid credits with organization consent). The authoritative set is
 [`spec/gateway-response-headers.json`](../../spec/gateway-response-headers.json),
 derived from the gateway and held against this SDK by
 `conformance/check_conformance.py`. This page does not restate it: a copied
@@ -198,6 +201,10 @@ dart test
 ```
 
 Publishing: [PUBLISHING.md](PUBLISHING.md).
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Build typed request options via `buildExtraBody(const NRouterFeatureOptions(cache: false))` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `result.meta.responseCache` (`x-nr-response-cache`: `'hit'`, `'miss'`, `'bypass'`, or `null`), `result.meta.responseCacheAge` (`x-nr-response-cache-age`, seconds on hits), and `meta.isCacheHit` / `meta.isCacheMiss` / `meta.isCacheBypass`.
 
 ## How guardrails, budgets and routing work
 

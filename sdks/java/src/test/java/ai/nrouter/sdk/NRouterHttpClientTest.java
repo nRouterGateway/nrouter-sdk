@@ -200,6 +200,48 @@ class NRouterHttpClientTest {
         NRouterException rlUnavailable = NRouterException.gateway("refused", "rate_limit_unavailable", 503, null);
         assertEquals(NRouterException.Kind.SERVICE, rlUnavailable.kind());
         assertTrue(rlUnavailable.isRetryable());
+
+        // Promotional and hackathon pot headers and error codes
+        NRouterResponseMeta promoMeta = NRouterResponseMeta.fromHeaders(HttpHeaders.of(
+                Map.of("x-nr-funding-source", List.of("promo")), (a, b) -> true));
+        assertEquals("promo", promoMeta.fundingSource());
+        assertNull(promoMeta.potFallback());
+
+        NRouterResponseMeta hackMeta = NRouterResponseMeta.fromHeaders(HttpHeaders.of(
+                Map.of("x-nr-funding-source", List.of("hack")), (a, b) -> true));
+        assertEquals("hack", hackMeta.fundingSource());
+        assertNull(hackMeta.potFallback());
+
+        NRouterResponseMeta potFbMeta = NRouterResponseMeta.fromHeaders(HttpHeaders.of(
+                Map.of(
+                        "x-nr-funding-source", List.of("credits"),
+                        "x-nr-pot-fallback", List.of("window_day"),
+                        "x-nr-limit-source", List.of("pot_window")),
+                (a, b) -> true));
+        assertEquals("credits", potFbMeta.fundingSource());
+        assertEquals("window_day", potFbMeta.potFallback());
+        assertEquals("pot_window", potFbMeta.limitSource());
+
+        for (String potCode : List.of("insufficient_promo_credit", "insufficient_hack_credit")) {
+            NRouterException potErr = NRouterException.gateway("pot refused", potCode, 402, null);
+            assertEquals(NRouterException.Kind.CREDIT, potErr.kind(), potCode);
+            assertEquals(potCode, potErr.code());
+            assertEquals(402, potErr.status());
+            assertFalse(potErr.isRetryable(), potCode);
+        }
+
+        NRouterException potLimitErr = NRouterException.gateway(
+                "Daily promotional credit spend limit reached", "pot_spend_limit_exceeded", 429, potFbMeta);
+        assertEquals(NRouterException.Kind.RATE_LIMIT, potLimitErr.kind());
+        assertEquals("pot_spend_limit_exceeded", potLimitErr.code());
+        assertEquals(429, potLimitErr.status());
+        assertEquals("pot_window", potLimitErr.meta().limitSource());
+        assertTrue(potLimitErr.isRetryable());
+
+        NRouterException potFeatErr = NRouterException.gateway(
+                "feature unsupported on pot", "pot_route_feature_unsupported", 400, null);
+        assertEquals(NRouterException.Kind.REQUEST, potFeatErr.kind());
+        assertFalse(potFeatErr.isRetryable());
     }
 
     @Test

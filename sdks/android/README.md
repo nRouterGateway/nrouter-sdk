@@ -16,7 +16,7 @@ cd ../android && ./gradlew clean build publishToMavenLocal
 // app/build.gradle.kts
 repositories { mavenLocal() }
 dependencies {
-    implementation("ai.nrouter:nrouter-sdk-android:3.1.8")
+    implementation("ai.nrouter:nrouter-sdk-android:3.1.9")
 }
 ```
 
@@ -107,6 +107,8 @@ NRouterAndroid.manifestKey(context)       // null when absent — not an error
 
 ## Errors
 
+Every response also carries typed `NRouterResponseMeta` (delegated from the shared Kotlin module), including `fundingSource` (`x-nr-funding-source`: `allowance`, `credits`, `promo`, `hack`, or `byok`) and `potFallback` (`x-nr-pot-fallback`, present only when a promotional or hackathon model falls back to prepaid credits with organization consent).
+
 Every refusal is a typed subclass of `NRouterError`, chosen from the gateway's
 stable `code` — not the HTTP status alone, which cannot separate multiple `400`, `402`
 or `429` conditions.
@@ -169,6 +171,10 @@ export ANDROID_HOME=$HOME/Library/Android/sdk    # or set sdk.dir in local.prope
 ```
 
 The source-distribution contract is in [PUBLISHING.md](PUBLISHING.md).
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Build typed request options via `buildExtraBody(NRouterFeatureOptions(cache = false))` (re-exported from `ai.nrouter.sdk`) to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `result.meta.responseCache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `null`), `result.meta.responseCacheAge` (`x-nr-response-cache-age`, seconds on hits), and `meta.isCacheHit` / `meta.isCacheMiss` / `meta.isCacheBypass`.
 
 ## How guardrails, budgets and routing work
 

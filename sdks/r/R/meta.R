@@ -186,6 +186,15 @@ nrouter_is_cache_miss <- function(meta) {
   identical(meta$response_cache, "miss")
 }
 
+#' Check if response cache was bypassed
+#'
+#' @param meta An \code{nrouter_meta} object.
+#' @return Logical TRUE if cache bypass.
+#' @export
+nrouter_is_cache_bypass <- function(meta) {
+  identical(meta$response_cache, "bypass")
+}
+
 #' Cache age in seconds
 #'
 #' @param meta An \code{nrouter_meta} object.

@@ -123,6 +123,44 @@ void main() {
       expect(build('byok_credential_rejected'), isA<NRouterAuthenticationError>());
       expect(build('byok_credential_unavailable'), isA<NRouterOtherError>());
       expect(build('card_required'), isA<NRouterCreditError>());
+      expect(build('insufficient_promo_credit'), isA<NRouterCreditError>());
+      expect(build('insufficient_hack_credit'), isA<NRouterCreditError>());
+      expect(build('pot_spend_limit_exceeded'), isA<NRouterRateLimitError>());
+      expect(build('pot_route_feature_unsupported'), isA<NRouterRequestError>());
+    });
+
+    test('pot refusals preserve code, status, and x-nr-limit-source: pot_window', () {
+      for (final code in ['insufficient_promo_credit', 'insufficient_hack_credit']) {
+        final err = NRouterError.fromCode(
+          NRouterErrorBody(message: 'pot refused', code: code, status: 402),
+        );
+        expect(err, isA<NRouterCreditError>(), reason: code);
+        expect(err.body?.code, code);
+        expect(err.body?.status, 402);
+        expect(err.isRetryable, isFalse, reason: code);
+      }
+
+      final potLimit = NRouterError.fromCode(
+        NRouter.errorBodyFrom(
+          429,
+          {
+            'error': {
+              'message': 'Daily promotional credit spend limit reached',
+              'type': 'rate_limit_error',
+              'code': 'pot_spend_limit_exceeded',
+            }
+          },
+          NRouterResponseMeta.fromHeaders({
+            'x-nr-request-id': 'req-pot-win-429',
+            'x-nr-limit-source': 'pot_window',
+          }),
+        ),
+      );
+      expect(potLimit, isA<NRouterRateLimitError>());
+      expect(potLimit.body?.code, 'pot_spend_limit_exceeded');
+      expect(potLimit.body?.status, 429);
+      expect(potLimit.limitSource, 'pot_window');
+      expect(potLimit.isRetryable, isTrue);
     });
 
     test('guardrail_misconfigured 422 is a non-retryable request error', () {
@@ -343,6 +381,27 @@ void main() {
       });
       expect(byokMeta.fundingSource, 'credits');
       expect(byokMeta.byokFallback, 'plan_inactive');
+
+      final promoMeta = NRouterResponseMeta.fromHeaders({
+        'x-nr-funding-source': 'promo',
+      });
+      expect(promoMeta.fundingSource, 'promo');
+      expect(promoMeta.potFallback, isNull);
+
+      final hackMeta = NRouterResponseMeta.fromHeaders({
+        'x-nr-funding-source': 'hack',
+      });
+      expect(hackMeta.fundingSource, 'hack');
+      expect(hackMeta.potFallback, isNull);
+
+      final potFallbackMeta = NRouterResponseMeta.fromHeaders({
+        'x-nr-funding-source': 'credits',
+        'x-nr-pot-fallback': 'window_day',
+        'x-nr-limit-source': 'pot_window',
+      });
+      expect(potFallbackMeta.fundingSource, 'credits');
+      expect(potFallbackMeta.potFallback, 'window_day');
+      expect(potFallbackMeta.limitSource, 'pot_window');
     });
 
     test('compression, routing, and attempts are null when missing', () {
@@ -1778,6 +1837,83 @@ void main() {
       expect((resp.answers['severity']! as RubricAnswer).score, 0.75);
       expect(resp.usage.totalTokens, 14);
       expect(seen, ['/v1/decisions']);
+    });
+  });
+
+  group('response cache bypass and feature options', () {
+    test('parses x-nr-response-cache bypass and exposes isCacheBypass', () {
+      final hit = NRouterResponseMeta.fromHeaders({
+        'x-nr-response-cache': 'hit',
+        'x-nr-response-cache-age': '12',
+      });
+      expect(hit.isCacheHit, isTrue);
+      expect(hit.isCacheMiss, isFalse);
+      expect(hit.isCacheBypass, isFalse);
+      expect(hit.cacheAgeSeconds, 12);
+
+      final miss = NRouterResponseMeta.fromHeaders({
+        'x-nr-response-cache': 'miss',
+      });
+      expect(miss.isCacheHit, isFalse);
+      expect(miss.isCacheMiss, isTrue);
+      expect(miss.isCacheBypass, isFalse);
+
+      final bypass = NRouterResponseMeta.fromHeaders({
+        'x-nr-response-cache': 'bypass',
+      });
+      expect(bypass.responseCache, 'bypass');
+      expect(bypass.isCacheBypass, isTrue);
+      expect(bypass.isCacheHit, isFalse);
+      expect(bypass.isCacheMiss, isFalse);
+      expect(bypass.responseCacheAge, isNull);
+      expect(bypass.cacheAgeSeconds, 0);
+    });
+
+    test('buildExtraBody maps all 10 extra_body_fields and validates inputs', () {
+      final extra = buildExtraBody(const NRouterFeatureOptions(
+        promptTemplateId: 'tpl-1',
+        promptVersionId: 'ver-1',
+        promptVariables: {'user': 'alice'},
+        webSearch: true,
+        cache: false,
+        fallbacks: ['openai/gpt-5.4-nano'],
+        optimize: 'cost',
+        costBand: 'low',
+        guardrails: ['pii-block'],
+        host: 'azure',
+      ));
+      expect(extra['nrouter_prompt_template_id'], 'tpl-1');
+      expect(extra['nrouter_prompt_version_id'], 'ver-1');
+      expect(extra['nrouter_prompt_variables'], {'user': 'alice'});
+      expect(extra['nrouter_web_search'], isTrue);
+      expect(extra['nrouter_cache'], isFalse);
+      expect(extra['nrouter_fallbacks'], ['openai/gpt-5.4-nano']);
+      expect(extra['nrouter_optimize'], 'cost');
+      expect(extra['nrouter_cost_band'], 'low');
+      expect(extra['nrouter_guardrails'], ['pii-block']);
+      expect(extra['nrouter_host'], 'azure');
+
+      expect(
+        buildExtraBody(const NRouterFeatureOptions(cache: true))
+            .containsKey('nrouter_cache'),
+        isFalse,
+      );
+      expect(
+        () => buildExtraBody(const NRouterFeatureOptions(optimize: 'turbo')),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => buildExtraBody(const NRouterFeatureOptions(costBand: 'ultra')),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => buildExtraBody(const NRouterFeatureOptions(promptVersionId: 'v1')),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => vetExtra({'organization_id': 'org_1'}),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
     });
   });
 }

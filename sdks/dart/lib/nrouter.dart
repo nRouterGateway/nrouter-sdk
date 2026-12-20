@@ -15,6 +15,7 @@ export 'src/meta.dart'
 export 'src/memory.dart';
 export 'src/models.dart';
 export 'src/decisions.dart';
+export 'src/options.dart';
 export 'src/prompts.dart';
 export 'src/media.dart';
 export 'src/sampling.dart';

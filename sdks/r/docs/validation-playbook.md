@@ -102,7 +102,7 @@ Verify typed R error conditions.
 ---
 
 ## 9. Cache Validation
-Run 3-request sequence: MISS -> HIT -> BYPASS.
+Run 3-request sequence: miss -> hit -> bypass.
 
 ---
 

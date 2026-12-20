@@ -56,7 +56,7 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     public var guardrails: String?
     /// On a 401, the gateway's stable reason.
     public var authReason: String?
-    /// `hit` or `miss`; absent when the response cache did not participate.
+    /// `hit`, `miss`, or `bypass`; absent when the response cache did not participate.
     public var responseCache: String?
     /// Age in seconds of a response-cache hit.
     public var responseCacheAge: Int?
@@ -207,5 +207,6 @@ public struct NRouterResponseMeta: Equatable, Sendable {
 
     public var isCacheHit: Bool { responseCache == "hit" }
     public var isCacheMiss: Bool { responseCache == "miss" }
+    public var isCacheBypass: Bool { responseCache == "bypass" }
     public var cacheAgeSeconds: Int { responseCacheAge ?? 0 }
 }

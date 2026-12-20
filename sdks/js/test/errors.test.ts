@@ -124,6 +124,23 @@ test('rate_limit_unavailable maps to retryable nRouterServiceError without fabri
   assert.strictEqual(isRetryable(err), true);
 });
 
+test('pot_spend_limit_exceeded 429 preserves x-nr-limit-source: pot_window and retryability', () => {
+  const err = createError('Daily promotional credit spend limit reached', {
+    code: 'pot_spend_limit_exceeded',
+    status: 429,
+    limitSource: 'pot_window',
+    retryAfter: 60,
+    requestId: 'req-pot-win-js',
+  });
+  assert.strictEqual(err.name, 'nRouterRateLimitError');
+  assert.ok(err instanceof errors.nRouterRateLimitError);
+  assert.strictEqual(err.code, 'pot_spend_limit_exceeded');
+  assert.strictEqual(err.status, 429);
+  assert.strictEqual(err.limitSource, 'pot_window');
+  assert.strictEqual(err.retryAfter, 60);
+  assert.strictEqual(isRetryable(err), true);
+});
+
 // covers: SDK-10
 test('every spec code maps to the class the spec names, at the status it names', () => {
   for (const [code, declared] of Object.entries(SPEC.errors)) {

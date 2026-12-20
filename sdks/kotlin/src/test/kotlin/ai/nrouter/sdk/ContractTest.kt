@@ -130,6 +130,30 @@ class ContractTest {
         assertEquals("credits", byokMeta.fundingSource)
         assertEquals("plan_inactive", byokMeta.byokFallback)
 
+        val promoMeta = NRouterResponseMeta.fromLookup {
+            if (it == "x-nr-funding-source") "promo" else null
+        }
+        assertEquals("promo", promoMeta.fundingSource)
+        assertNull(promoMeta.potFallback)
+
+        val hackMeta = NRouterResponseMeta.fromLookup {
+            if (it == "x-nr-funding-source") "hack" else null
+        }
+        assertEquals("hack", hackMeta.fundingSource)
+        assertNull(hackMeta.potFallback)
+
+        val potFbMeta = NRouterResponseMeta.fromLookup {
+            when (it) {
+                "x-nr-funding-source" -> "credits"
+                "x-nr-pot-fallback" -> "window_day"
+                "x-nr-limit-source" -> "pot_window"
+                else -> null
+            }
+        }
+        assertEquals("credits", potFbMeta.fundingSource)
+        assertEquals("window_day", potFbMeta.potFallback)
+        assertEquals("pot_window", potFbMeta.limitSource)
+
         // Whole milliseconds only: a fractional or garbage value is a mangled
         // header, not a latency a caller should chart.
         listOf("4.5", "not-a-number", "").forEach { hostile ->
@@ -182,6 +206,10 @@ class ContractTest {
             "host_not_allowed_for_key" to NRouterError.Other::class,
             "byok_plan_required" to NRouterError.Credit::class,
             "card_required" to NRouterError.Credit::class,
+            "insufficient_promo_credit" to NRouterError.Credit::class,
+            "insufficient_hack_credit" to NRouterError.Credit::class,
+            "pot_spend_limit_exceeded" to NRouterError.RateLimit::class,
+            "pot_route_feature_unsupported" to NRouterError.Request::class,
             "budget_exceeded" to NRouterError.BudgetExceeded::class,
             "byok_fair_use_exceeded" to NRouterError.RateLimit::class,
             "byok_credential_rejected" to NRouterError.Authentication::class,
@@ -215,6 +243,35 @@ class ContractTest {
         assertEquals(NRouterError.Credit::class, error::class)
         assertEquals("card_required", error.body?.code)
         assertEquals(402, error.body?.status)
+    }
+
+    @Test
+    fun `pot refusals preserve code, status, and x-nr-limit-source pot_window`() = runBlocking {
+        for (code in listOf("insufficient_promo_credit", "insufficient_hack_credit")) {
+            val err = NRouterError.fromCode(NRouterErrorBody("pot refused", code = code, status = 402))
+            assertEquals(NRouterError.Credit::class, err::class, code)
+            assertEquals(code, err.body?.code)
+            assertEquals(402, err.body?.status)
+            assertFalse(err.isRetryable, code)
+        }
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(429)
+                .setHeader("content-type", "application/json")
+                .setHeader("x-nr-request-id", "req-pot-win-kt")
+                .setHeader("x-nr-limit-source", "pot_window")
+                .setHeader("retry-after", "60")
+                .setBody("""{"error":{"message":"Daily promotional credit spend limit reached","code":"pot_spend_limit_exceeded"}}"""),
+        )
+        val potLimit = assertFailsWith<NRouterError.RateLimit> {
+            clientFor(server).chatCompletions(JSONObject())
+        }
+        assertEquals("pot_spend_limit_exceeded", potLimit.body?.code)
+        assertEquals(429, potLimit.body?.status)
+        assertEquals("pot_window", potLimit.body?.limitSource)
+        assertEquals("req-pot-win-kt", potLimit.body?.requestId)
+        assertTrue(potLimit.isRetryable)
     }
 
     @Test
@@ -789,11 +846,52 @@ class ContractTest {
         assertTrue(meta.isPriced)
         assertTrue(meta.isCacheHit)
         assertFalse(meta.isCacheMiss)
+        assertFalse(meta.isCacheBypass)
         val warning = meta.parseBudgetWarning()
         assertNotNull(warning)
         assertEquals("org", warning.scope)
         assertEquals(80.0, warning.spend)
         assertEquals(100.0, warning.ceiling)
+
+        val bypassMeta = NRouterResponseMeta.fromLookup { name ->
+            if (name == "x-nr-response-cache") "bypass" else null
+        }
+        assertEquals("bypass", bypassMeta.responseCache)
+        assertTrue(bypassMeta.isCacheBypass)
+        assertFalse(bypassMeta.isCacheHit)
+        assertFalse(bypassMeta.isCacheMiss)
+        assertNull(bypassMeta.responseCacheAge)
+        assertEquals(0L, bypassMeta.cacheAgeSeconds)
+
+        val extra = buildExtraBody(
+            NRouterFeatureOptions(
+                promptTemplateId = "tpl-1",
+                promptVersionId = "ver-1",
+                promptVariables = mapOf("user" to "alice"),
+                webSearch = true,
+                cache = false,
+                fallbacks = listOf("openai/gpt-5.4-nano"),
+                optimize = "cost",
+                costBand = "mid",
+                guardrails = listOf("pii-block"),
+                host = "azure",
+            )
+        )
+        assertEquals("tpl-1", extra["nrouter_prompt_template_id"])
+        assertEquals("ver-1", extra["nrouter_prompt_version_id"])
+        assertEquals(mapOf("user" to "alice"), extra["nrouter_prompt_variables"])
+        assertEquals(true, extra["nrouter_web_search"])
+        assertEquals(false, extra["nrouter_cache"])
+        assertEquals(listOf("openai/gpt-5.4-nano"), extra["nrouter_fallbacks"])
+        assertEquals("cost", extra["nrouter_optimize"])
+        assertEquals("mid", extra["nrouter_cost_band"])
+        assertEquals(listOf("pii-block"), extra["nrouter_guardrails"])
+        assertEquals("azure", extra["nrouter_host"])
+        assertFalse(buildExtraBody(NRouterFeatureOptions(cache = true)).containsKey("nrouter_cache"))
+        assertFailsWith<NRouterError.Configuration> { buildExtraBody(NRouterFeatureOptions(optimize = "fast")) }
+        assertFailsWith<NRouterError.Configuration> { buildExtraBody(NRouterFeatureOptions(costBand = "ultra")) }
+        assertFailsWith<NRouterError.Configuration> { buildExtraBody(NRouterFeatureOptions(promptVersionId = "v1")) }
+        assertFailsWith<NRouterError.Configuration> { vetExtra(mapOf("organization_id" to "org_1")) }
     }
 
     // ---- timeouts -----------------------------------------------------------

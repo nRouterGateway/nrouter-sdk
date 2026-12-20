@@ -9,7 +9,7 @@ around the official `openai-java` client — same API surface, pre-configured fo
 <dependency>
     <groupId>ai.nrouter</groupId>
     <artifactId>nrouter-sdk</artifactId>
-    <version>3.1.8</version>
+    <version>3.1.9</version>
 </dependency>
 ```
 
@@ -130,6 +130,8 @@ NRouterHttpResponse response = client.messages(Map.of(
 ));
 
 System.out.println(response.meta().requestId());
+System.out.println(response.meta().fundingSource()); // x-nr-funding-source: allowance|credits|promo|hack|byok
+System.out.println(response.meta().potFallback());   // x-nr-pot-fallback (only on consented pot-to-paid fallback)
 if (response.meta().isPriced()) {
     System.out.println(response.meta().cost());
 }
@@ -214,6 +216,10 @@ memory.add(Map.of("role", "assistant", "content", "Hi! How can I help you today?
 
 System.out.println("Stored messages: " + memory.messages().size());
 ```
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Build typed request options via `NRouter.buildExtraBody(NRouter.FeatureOptions.builder().cache(false).build())` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `meta.responseCache()` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `null`), `meta.responseCacheAge()` (`x-nr-response-cache-age`, seconds on hits), and `meta.isCacheHit()` / `meta.isCacheMiss()` / `meta.isCacheBypass()`.
 
 ## How guardrails, budgets and routing work
 

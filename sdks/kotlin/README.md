@@ -16,7 +16,7 @@ cd sdks/kotlin
 ```kotlin
 repositories { mavenLocal() }
 dependencies {
-    implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.8")
+    implementation("ai.nrouter:nrouter-sdk-kotlin:3.1.9")
 }
 ```
 
@@ -115,10 +115,12 @@ when {
 | `budgetWarning` | `x-nr-budget-warning` | A soft budget you configured was crossed; the request still served (`<scope> soft_budget <spend>/<ceiling>`) |
 | `guardrails` | `x-nr-guardrails` | Pre-call guardrail posture (`none`, `monitor`, `redacted`, `pass`, `partial`, `blocked`, `unavailable`); **null** means the response makes no guardrail claim — never "none", which is an explicit token |
 | `authReason` | `x-nr-auth-reason` | On a 401, the gateway's stable reason |
-| `responseCache` / `responseCacheAge` | `x-nr-response-cache*` | `hit`/`miss` and age in seconds |
+| `responseCache` / `responseCacheAge` | `x-nr-response-cache`, `x-nr-response-cache-age` | `hit`, `miss`, `bypass`, and age in seconds on hits |
 | `compression` | `x-nr-compression` | Prompt compression outcome (`applied`, `not_requested`, `off`, `skipped`) |
 | `routing` | `x-nr-routing` | Which chain entry answered (`direct` or `fallback:<n>`) |
 | `attempts` | `x-nr-attempts` | Provider calls made for this request (>= 1) |
+| `fundingSource` | `x-nr-funding-source` | Funding source (`allowance`, `credits`, `promo`, `hack`, or `byok`) |
+| `potFallback` | `x-nr-pot-fallback` | Present only when a promotional or hackathon model fell back to prepaid credits with organization consent |
 
 The table documents the properties this SDK exposes and what each one means;
 the authoritative header set is
@@ -203,6 +205,10 @@ export JAVA_HOME=/path/to/jdk-17
 
 Publishing: [PUBLISHING.md](PUBLISHING.md).
 
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Build typed request options via `buildExtraBody(NRouterFeatureOptions(cache = false))` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `result.meta.responseCache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `null`), `result.meta.responseCacheAge` (`x-nr-response-cache-age`, seconds on hits), and `meta.isCacheHit` / `meta.isCacheMiss` / `meta.isCacheBypass`.
 
 ## How guardrails, budgets and routing work
 

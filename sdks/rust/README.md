@@ -15,7 +15,7 @@ Add `nrouter` to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-nrouter = "3.1.8"
+nrouter = "3.1.9"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -83,8 +83,11 @@ match (out.meta.cost, out.meta.cost_status.as_deref()) {
 ```
 
 `ResponseMeta` carries every `x-nr-*` header the gateway emits, named in
-snake_case — `x-nr-request-cost` becomes `cost` and
-`x-nr-cache-read-tokens` becomes `cache_read_tokens`. The authoritative set is
+snake_case — `x-nr-request-cost` becomes `cost`,
+`x-nr-cache-read-tokens` becomes `cache_read_tokens`, `x-nr-funding-source`
+becomes `funding_source` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
+and `x-nr-pot-fallback` becomes `pot_fallback` (present only when a promotional
+or hackathon model falls back to prepaid credits with organization consent). The authoritative set is
 [`spec/gateway-response-headers.json`](../../spec/gateway-response-headers.json),
 derived from the gateway and held against this SDK by
 `conformance/check_conformance.py`. This page does not restate it: a copied
@@ -191,6 +194,10 @@ cargo metadata --format-version 1 --locked \
 ``` Publishing: [PUBLISHING.md](PUBLISHING.md).
 
 [`async-openai`]: https://crates.io/crates/async-openai
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Set `FeatureOptions { cache: Some(false), ..Default::default() }` with `build_extra_body(...)` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `meta.response_cache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `None`), `meta.response_cache_age` (`x-nr-response-cache-age`, seconds on hits), and `meta.is_cache_hit()` / `meta.is_cache_miss()` / `meta.is_cache_bypass()`.
 
 ## How guardrails, budgets and routing work
 
