@@ -1,5 +1,5 @@
 // TypeSafe Jev System One decision example via POST /v1/decisions (Android coroutine).
-// Copy into an app module alongside `implementation("ai.nrouter:nrouter-sdk-android:3.1.8")`.
+// Copy into an app module alongside `implementation("ai.nrouter:nrouter-sdk-android:3.1.9")`.
 package demo
 
 import ai.nrouter.sdk.DecisionQuestion
