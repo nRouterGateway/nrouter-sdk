@@ -1166,8 +1166,9 @@ def _override_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def check_readme_parity(root: Path = ROOT) -> list[str]:
-    """Every shipped SDK README carries the routing section, and none arms retries.
+def check_readme_parity(root: Path = ROOT, spec: dict | None = None) -> list[str]:
+    """Every shipped SDK README carries the routing section, none arms retries,
+    and the root and Python Supported Endpoints tables cover every spec endpoint.
 
     ROUTDOC-012 — nine of the ten READMEs carried an identical "How guardrails,
     budgets and routing work" section; the Python one, the flagship, carried no
@@ -1225,6 +1226,33 @@ def check_readme_parity(root: Path = ROOT) -> list[str]:
                 f"({armed.group(0)!r}) — on a text wire a retry is a second "
                 f"provider bill; use 0, or put the example on a GET"
             )
+
+    spec = spec or load_spec()
+    spec_endpoints = [ep["path"] for ep in spec.get("supported_endpoints", [])]
+    for label, rel in (("root", "README.md"), ("python", "sdks/python/README.md")):
+        readme_path = root / rel
+        if not readme_path.exists():
+            failures.append(f"{label}: {rel} is missing — cannot verify endpoint table parity")
+            continue
+        readme_text = readme_path.read_text(encoding="utf-8", errors="replace")
+        section_match = re.search(
+            r"^## Supported Endpoints\b.*?(?=^#{2,3} |\Z)",
+            readme_text,
+            flags=re.MULTILINE | re.DOTALL,
+        )
+        if section_match is None:
+            failures.append(f"{label}: {rel} is missing the '## Supported Endpoints' section")
+            continue
+        section_text = section_match.group(0)
+        for ep_path in spec_endpoints:
+            # Match the exact endpoint path token inside the Supported Endpoints
+            # section so prose elsewhere cannot mask a missing table row, and
+            # `/v1/videos/{id}` is not satisfied by `/v1/videos/{id}/content`.
+            if re.search(rf"(?<![A-Za-z0-9_/\-{{}}]){re.escape(ep_path)}(?![A-Za-z0-9_/\-{{}}])", section_text) is None:
+                failures.append(
+                    f"{label}: {rel} Supported Endpoints table is missing {ep_path!r} "
+                    f"from spec/nrouter-sdk-spec.json"
+                )
     return failures
 
 
@@ -1823,8 +1851,9 @@ def check(root: Path = ROOT, spec: dict | None = None) -> list[str]:
     # STRONGER false claim than the count it replaced.
     failures.extend(check_doc_header_enumeration(root))
     # ROUTDOC-012 / ROUTDOC-007 — the ten READMEs are one contract surface: the
-    # routing section, and no example arming client-wide retries.
-    failures.extend(check_readme_parity(root))
+    # routing section, no example arming client-wide retries, and 16/16 endpoint
+    # parity on the root and Python READMEs.
+    failures.extend(check_readme_parity(root, spec))
     return failures
 
 
@@ -1996,6 +2025,7 @@ def self_test() -> int:
         # EMPTY tree rather than on anything this self-test is testing — and the
         # only other way to make that green would be to let the parity check
         # pass when it finds no READMEs, which is the gate-checks-nothing shape.
+        copied_paths.add("README.md")
         copied_paths.update(
             str(p.relative_to(ROOT)) for p in ROOT.glob("sdks/*/README.md")
         )
@@ -2150,6 +2180,35 @@ def self_test() -> int:
         if not any("readme parity: found" in f for f in check(root=fake_root)):
             problems.append("deleting an entire SDK README did not fail the check")
         victim.write_text(readme, encoding="utf-8")
+
+        # Removing a spec endpoint from root README.md or sdks/python/README.md
+        # Supported Endpoints table must fail the 16/16 endpoint table parity check.
+        for label, rel, needle in (
+            ("root", "README.md", "| `POST /v1/decisions` |"),
+            ("python", "sdks/python/README.md", "| `POST /v1/decisions` |"),
+            ("python", "sdks/python/README.md", "| `GET /v1/videos/{id}` |"),
+        ):
+            ep_victim = fake_root / rel
+            ep_text = ep_victim.read_text(encoding="utf-8")
+            ep_victim.write_text(
+                _mutate(
+                    ep_text,
+                    needle,
+                    "| `POST /v1/removed_endpoint` |",
+                    problems,
+                    f"{label} README endpoint {needle}",
+                ),
+                encoding="utf-8",
+            )
+            expected_path = needle.split()[2].strip("`")
+            if not any(
+                f"{label}: {rel} Supported Endpoints table is missing {expected_path!r}" in f
+                for f in check(root=fake_root)
+            ):
+                problems.append(
+                    f"removing {expected_path} from {rel} did not fail check_readme_parity"
+                )
+            ep_victim.write_text(ep_text, encoding="utf-8")
 
         # A package-version drift must stop every publish workflow that invokes
         # this gate, before any registry credential becomes reachable.

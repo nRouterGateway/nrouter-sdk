@@ -98,8 +98,9 @@ field is a pointer, deliberately:
 | `LatencyMs` | `x-nr-latency-ms` | the header was absent or unparseable; the edge stamps it on every response, and it is time-to-HEADERS, never time to the last streamed byte |
 | `TraceID` | `x-nr-trace-id` | no valid trace existed for this request |
 | `Cost` | `x-nr-request-cost` | **unpriced or `byok`, not free** |
-| `CostStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, or `"byok"` |
+| `CostStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, `"byok"`, or `"pending"` (stream) |
 | `Model` | `x-nr-model` | the model that served it |
+| `Host` | `x-nr-host` | the provider host that served the request (or empty when omitted) |
 | `InputTokens` / `OutputTokens` / `TotalTokens` | `x-nr-*-tokens` | not measured |
 | `CacheReadTokens` / `CacheWriteTokens` | `x-nr-cache-*-tokens` | zero, so omitted |
 | `LimitSource` | `x-nr-limit-source` | the gateway did not say which limit |
@@ -192,8 +193,8 @@ mutate the caller's map. `Stream` remains the generic escape hatch.
 ## Binary endpoints
 
 The JSON helpers refuse a non-JSON 2xx rather than handing back an empty body
-for a request you were billed for. Use `Bytes` for `/audio/speech` and
-`/videos/{id}/content`:
+for a request you were billed for. Use `AudioSpeech` (`/v1/audio/speech`) and
+`DownloadVideoContent` (`/v1/videos/{id}/content`), or the generic `Bytes` helper:
 
 ```go
 audio, err := client.AudioSpeech(ctx, map[string]any{
@@ -203,10 +204,11 @@ audio, err := client.AudioSpeech(ctx, map[string]any{
 
 ## Endpoints
 
-All 15 gateway operations have named buffered helpers: `ChatCompletions`, `Completions`,
-`Embeddings`, `ImagesGenerations`, `Messages`, `CountTokens`, `Responses`,
-`Models`, `Model`, `CreateVideo`, `RetrieveVideo`, `DownloadVideoContent`,
-`AudioSpeech`, `AudioTranscriptions`, and `AudioTranslations`. `Post`, `Get`,
+All 16 gateway operations have named buffered helpers: `ChatCompletions`, `Completions`,
+`Decisions` (`POST /v1/decisions`), `Embeddings`, `ImagesGenerations`, `Messages`,
+`CountTokens`, `Responses`, `Models`, `Model`, `CreateVideo` (`POST /v1/videos`),
+`RetrieveVideo`, `DownloadVideoContent`, `AudioSpeech` (`POST /v1/audio/speech`),
+`AudioTranscriptions`, and `AudioTranslations`. `Post`, `Get`,
 `Bytes`, `Multipart`, and `Stream` remain available as escape hatches.
 
 ## Test

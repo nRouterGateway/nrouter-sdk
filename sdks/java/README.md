@@ -130,6 +130,8 @@ NRouterHttpResponse response = client.messages(Map.of(
 ));
 
 System.out.println(response.meta().requestId());
+System.out.println(response.meta().host());          // x-nr-host: serving provider host
+System.out.println(response.meta().guardrails());    // x-nr-guardrails: pre-call guardrail posture
 System.out.println(response.meta().fundingSource()); // x-nr-funding-source: allowance|credits|promo|hack|byok
 System.out.println(response.meta().potFallback());   // x-nr-pot-fallback (only on consented pot-to-paid fallback)
 if (response.meta().isPriced()) {
@@ -186,10 +188,11 @@ The native client covers every operation in the canonical gateway spec:
 | Capability | Named Java helpers |
 |---|---|
 | Text | `chatCompletions`, `completions`, `messages`, `responses`, `countTokens` |
+| Decisions | `decisions` (`POST /v1/decisions`) |
 | Discovery | `models`, `model` |
 | Image and embeddings | `imagesGenerations`, `embeddings` |
-| Audio | `audioSpeech`, `audioTranscriptions`, `audioTranslations` |
-| Video | `createVideo`, `retrieveVideo`, `downloadVideoContent` |
+| Audio | `audioSpeech` (`POST /v1/audio/speech`), `audioTranscriptions`, `audioTranslations` |
+| Video | `createVideo` (`POST /v1/videos`), `retrieveVideo`, `downloadVideoContent` |
 | Incremental SSE | `chatCompletionsStream`, `completionsStream`, `messagesStream`, `responsesStream` |
 
 Audio uploads use multipart bodies and reject CR/LF header injection in field

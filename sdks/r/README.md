@@ -107,7 +107,8 @@ if (nrouter_is_priced(result$meta)) {
 ```
 
 `nrouter_meta` carries every `x-nr-*` header the gateway emits, named in
-snake_case — `x-nr-request-cost` becomes `cost`,
+snake_case — `x-nr-request-cost` becomes `cost`, `x-nr-host` becomes `host`,
+`x-nr-guardrails` becomes `guardrails`,
 `x-nr-cache-read-tokens` becomes `cache_read_tokens`, `x-nr-funding-source`
 becomes `funding_source` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
 and `x-nr-pot-fallback` becomes `pot_fallback` (present only when a promotional
@@ -172,12 +173,13 @@ nrouter_client(
 
 ## Endpoints
 
-All 15 gateway operations have named helpers: `nrouter_chat_completions()`,
-`nrouter_completions()`, `nrouter_embeddings()`,
-`nrouter_images_generations()`, `nrouter_messages()`, `nrouter_count_tokens()`,
-`nrouter_responses()`, `nrouter_models()`, `nrouter_model()`,
-`nrouter_create_video()`, `nrouter_retrieve_video()`,
-`nrouter_download_video_content()`, `nrouter_audio_speech()`,
+All 16 gateway operations have named helpers: `nrouter_chat_completions()`,
+`nrouter_completions()`, `nrouter_decisions()` (`POST /v1/decisions`),
+`nrouter_embeddings()`, `nrouter_images_generations()`, `nrouter_messages()`,
+`nrouter_count_tokens()`, `nrouter_responses()`, `nrouter_models()`,
+`nrouter_model()`, `nrouter_create_video()` (`POST /v1/videos`),
+`nrouter_retrieve_video()`, `nrouter_download_video_content()`,
+`nrouter_audio_speech()` (`POST /v1/audio/speech`),
 `nrouter_audio_transcriptions()`, and `nrouter_audio_translations()`.
 `nrouter_request()`, `nrouter_bytes()`, and `nrouter_multipart()` remain
 available as escape hatches.

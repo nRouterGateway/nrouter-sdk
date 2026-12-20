@@ -116,7 +116,8 @@ print(meta.isPriced ? 'cost \$${meta.cost}' : 'cost unpriced');
 ```
 
 `NRouterResponseMeta` carries every `x-nr-*` header the gateway emits, named
-in Dart lowerCamelCase — `x-nr-request-cost` becomes `cost`,
+in Dart lowerCamelCase — `x-nr-request-cost` becomes `cost`, `x-nr-host`
+becomes `host`, `x-nr-guardrails` becomes `guardrails`,
 `x-nr-cache-read-tokens` becomes `cacheReadTokens`, `x-nr-funding-source`
 becomes `fundingSource` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
 and `x-nr-pot-fallback` becomes `potFallback` (present only when a promotional
@@ -179,10 +180,11 @@ itself is released by `close()`.
 
 ## Endpoints
 
-All 15 gateway operations have named helpers: `chatCompletions`, `completions`,
-`embeddings`, `imagesGenerations`, `messages`, `countTokens`, `responses`,
-`models`, `model`, `createVideo`, `retrieveVideo`, `downloadVideoContent`,
-`audioSpeech`, `audioTranscriptions`, and `audioTranslations`. `post`, `get`,
+All 16 gateway operations have named helpers: `chatCompletions`, `completions`,
+`decisions` (`POST /v1/decisions`), `embeddings`, `imagesGenerations`, `messages`,
+`countTokens`, `responses`, `models`, `model`, `createVideo` (`POST /v1/videos`),
+`retrieveVideo`, `downloadVideoContent`, `audioSpeech` (`POST /v1/audio/speech`),
+`audioTranscriptions`, and `audioTranslations`. `post`, `get`,
 `bytes`, and `multipart` remain available as escape hatches.
 
 **Not JSON:** `audioTranscriptions` and `audioTranslations` send multipart/form-data

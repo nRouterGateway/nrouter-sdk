@@ -178,8 +178,8 @@ Other helpers:
 
 ## Audio and voice
 
-`speech()` returns audio BYTES with the metadata attached, and `transcribe()` /
-`translate()` return a result discriminated on the media type you asked for, so
+`speech()` (`POST /v1/audio/speech`) returns audio BYTES with the metadata attached, and `transcribe()` (`POST /v1/audio/transcriptions`) /
+`translate()` (`POST /v1/audio/translations`) return a result discriminated on the media type you asked for, so
 an `srt` request comes back as a cue track rather than flattened into `{ text }`:
 
 ```typescript
@@ -242,7 +242,7 @@ and the semantics are in [docs/images.md](./docs/images.md).
 
 ## Video
 
-Video is asynchronous: the create returns a job, and you collect the result over
+Video (`POST /v1/videos`, `GET /v1/videos/{id}`, `GET /v1/videos/{id}/content`) is asynchronous: the create returns a job, and you collect the result over
 two more calls. **Only the create bills.**
 
 ```typescript
@@ -399,7 +399,8 @@ this package. The useful guarantee is not that they are always on — it is that
 included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
-  injection protection, secret and keyword scanning, pre-call and post-call.
+  injection protection, secret and keyword scanning, pre-call and post-call
+  (reported via `x-nr-guardrails` / `result.meta.guardrails`).
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.

@@ -85,7 +85,7 @@ if (!API_KEY) {
 }
 
 const BASE_URL = env.NROUTER_BASE_URL || 'https://api.nrouter.ai/v1';
-const VIDEO_MODEL = env.NROUTER_VIDEO_MODEL || 'sora-2';
+const VIDEO_MODEL = env.NROUTER_VIDEO_MODEL || 'google/veo-3.1-fast';
 
 // `seconds` and `size` are not decoration: the reservation is computed from the
 // seconds you ASK for, and the settlement from the seconds the accepted job

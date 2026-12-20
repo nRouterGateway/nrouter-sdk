@@ -389,25 +389,31 @@ All endpoints route through `https://api.nrouter.ai/v1`:
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/v1/chat/completions` | `client.chat.completions.create()` | OpenAI-compatible chat |
-| `/v1/messages` | `client.messages.create()` | Anthropic-compatible Messages |
-| `/v1/messages/count_tokens` | `client.messages.count_tokens()` | Pre-call token counting |
-| `/v1/completions` | `client.completions.create()` | Legacy text completions |
-| `/v1/embeddings` | `client.embeddings.create()` | Text embeddings |
-| `/v1/images/generations` | `client.images.generate()` | Image generation |
-| `/v1/audio/speech` | `client.audio.speech.create()` | Text-to-Speech (TTS) |
-| `/v1/audio/transcriptions` | `client.audio.transcriptions.create()` | Speech-to-Text (STT) |
-| `/v1/audio/translations` | `client.audio.translations.create()` | Audio translations |
-| `/v1/responses` | `client.responses.create()` | OpenAI Responses API |
-| `/v1/models` | `client.models.list()` | Organization model catalog |
-| `/v1/videos` | `client.videos.create()` | Video generation jobs |
+| `POST /v1/chat/completions` | `client.chat.completions.create()` | OpenAI-compatible chat |
+| `POST /v1/messages` | `client.messages.create()` | Anthropic-compatible Messages |
+| `POST /v1/messages/count_tokens` | `client.messages.count_tokens()` | Pre-call token counting (free) |
+| `POST /v1/completions` | `client.completions.create()` | Legacy text completions |
+| `POST /v1/decisions` | `client.decisions.create()` | Structured decisions (`noul`, `choice`, `rubric`) |
+| `POST /v1/embeddings` | `client.embeddings.create()` | Text embeddings |
+| `POST /v1/images/generations` | `client.images.generate()` | Image generation |
+| `POST /v1/audio/speech` | `client.audio.speech.create()` | Text-to-Speech (TTS) |
+| `POST /v1/audio/transcriptions` | `client.audio.transcriptions.create()` | Speech-to-Text (STT) |
+| `POST /v1/audio/translations` | `client.audio.translations.create()` | Audio translations |
+| `POST /v1/responses` | `client.responses.create()` | OpenAI Responses API |
+| `GET /v1/models` | `client.models.list()` | Organization model catalog |
+| `GET /v1/models/{model_id}` | `client.models.retrieve()` | Retrieve one model |
+| `POST /v1/videos` | `client.videos.create()` | Start a video generation job (billed) |
+| `GET /v1/videos/{id}` | `client.videos.retrieve()` | Poll video job status (free) |
+| `GET /v1/videos/{id}/content` | `client.videos.download_content()` | Download video bytes (free) |
 
 ---
 
 ## Per-request routing and guardrail overrides
 
 Four options on `client.nrouter.chat()` reach the gateway's per-request overrides.
-All are text wires only (chat completions, completions, messages, responses);
+`guardrails` (`nrouter_guardrails`) also applies on `POST /v1/decisions` and multipart
+audio uploads (`/v1/audio/transcriptions`, `/v1/audio/translations`); `fallbacks`
+applies to the four text wires (chat completions, completions, messages, responses);
 `optimize` and `cost_band` apply to `nrouter/auto`, which is served on chat
 completions, messages and responses only (legacy completions answers `404`).
 

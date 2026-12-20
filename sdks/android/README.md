@@ -105,9 +105,20 @@ NRouterAndroid.manifestKey(context)       // null when absent — not an error
 > start with `sk-nrouter-` so this is unlikely, but it is why `manifestKey`
 > returns `null` rather than throwing.
 
+## Endpoints (delegated to Kotlin core)
+
+`NRouterAndroid.create(...)` returns an `ai.nrouter.sdk.NRouter` client with all
+16 gateway helpers delegated directly to [`sdks/kotlin`](../kotlin):
+`chatCompletions`, `completions`, `decisions` (`POST /v1/decisions`),
+`embeddings`, `imagesGenerations`, `messages`, `countTokens`, `responses`,
+`models`, `model`, `createVideo` (`POST /v1/videos`), `retrieveVideo`,
+`downloadVideoContent`, `audioSpeech` (`POST /v1/audio/speech`),
+`audioTranscriptions` (`POST /v1/audio/transcriptions`), and
+`audioTranslations` (`POST /v1/audio/translations`).
+
 ## Errors
 
-Every response also carries typed `NRouterResponseMeta` (delegated from the shared Kotlin module), including `fundingSource` (`x-nr-funding-source`: `allowance`, `credits`, `promo`, `hack`, or `byok`) and `potFallback` (`x-nr-pot-fallback`, present only when a promotional or hackathon model falls back to prepaid credits with organization consent).
+Every response also carries typed `NRouterResponseMeta` (delegated from the shared Kotlin module), including `host` (`x-nr-host`), `guardrails` (`x-nr-guardrails`), `fundingSource` (`x-nr-funding-source`: `allowance`, `credits`, `promo`, `hack`, or `byok`) and `potFallback` (`x-nr-pot-fallback`, present only when a promotional or hackathon model falls back to prepaid credits with organization consent).
 
 Every refusal is a typed subclass of `NRouterError`, chosen from the gateway's
 stable `code` — not the HTTP status alone, which cannot separate multiple `400`, `402`

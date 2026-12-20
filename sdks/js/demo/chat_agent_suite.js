@@ -282,9 +282,9 @@ function startMock(options = {}) {
             'x-nr-request-id': requestId,
             'x-nr-model': 'mock-chat-1',
             // A STREAM'S COST HEADERS ARE WRITTEN BEFORE THE FIRST TOKEN
-            // EXISTS. `unpriced` with no amount is the permanent, correct state
-            // for the response — not a race to re-read later.
-            'x-nr-cost-status': streamCarriesCost ? 'exact' : 'unpriced',
+            // EXISTS. Credit-funded streams emit `pending` with no opening cost
+            // header; final SSE usage frames carry `usage.cost` + `usage.cost_status`.
+            'x-nr-cost-status': streamCarriesCost ? 'exact' : 'pending',
             // Guardrails ARE reported on a stream. Its absence would read as
             // "no guardrail applied", which is the explicit `none`, not null.
             'x-nr-guardrails': 'pass',
@@ -321,7 +321,16 @@ function startMock(options = {}) {
             // gateway forces `stream_options.include_usage` on this wire, so
             // this frame always arrives — and a reader that indexes
             // `choices[0]` to find the usage throws on it.
-            frames.push({ choices: [], usage: { prompt_tokens: 55, completion_tokens: 25, total_tokens: 80 } });
+            frames.push({
+              choices: [],
+              usage: {
+                prompt_tokens: 55,
+                completion_tokens: 25,
+                total_tokens: 80,
+                cost: SETTLED_STREAM_USD,
+                cost_status: 'exact',
+              },
+            });
           } else {
             frames.push({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] });
           }
@@ -733,9 +742,11 @@ async function main() {
     for (const rec of streamRecords) {
       assert.equal(rec.streamed, true, 'a streamed call must be marked streamed');
       // The property the whole example exists to demonstrate.
-      assert.equal(rec.priced, false, 'a streamed call is unpriced by construction');
-      assert.equal(rec.costStatus, 'unpriced');
-      assert.equal(rec.cost, null, 'a streamed call must log a null cost, never 0');
+      assert.equal(rec.priced, false, 'a streamed call is not summed from opening headers');
+      assert.equal(rec.costStatus, 'pending');
+      assert.equal(rec.cost, null, 'a streamed call must log a null header cost, never 0');
+      assert.equal(rec.streamFrameCost, SETTLED_STREAM_USD, 'final SSE usage frame cost must be recorded');
+      assert.equal(rec.streamFrameCostStatus, 'exact', 'final SSE usage frame cost_status must be recorded');
       assert.equal(rec.gatewayMs, GATEWAY_MS.stream);
       // The token counts came from the final usage FRAME, not the headers, and
       // the record says so. A usage number whose provenance is unrecorded is a
@@ -1037,6 +1048,8 @@ async function main() {
     const bareStream = d.records.find((r) => r.step === 'stream');
     assert.equal(bareStream.gatewayMs, null, 'an absent x-nr-latency-ms must log null, never 0');
     assert.equal(bareStream.usageFrom, null, 'no usage frame means no usage provenance');
+    assert.equal(bareStream.streamFrameCost, null, 'no usage frame means no stream frame cost');
+    assert.equal(bareStream.streamFrameCostStatus, null, 'no usage frame means no stream frame cost status');
     assert.equal(bareStream.recomputedUsd, null, 'no token counts means no estimate — never a 0');
     assert.equal(bareStream.inputTokens, null, 'absent token counts are null, never 0');
     assert.equal(bareStream.outputTokens, null);
@@ -1204,9 +1217,11 @@ async function main() {
     }
 
     const joinStream = f.records.find((r) => r.step === 'stream');
-    // THE WHOLE POINT: the response carried no price, and the spend row does.
-    assert.equal(joinStream.cost, null, 'the streamed RESPONSE still carries no price');
-    assert.equal(joinStream.costStatus, 'unpriced');
+    // THE WHOLE POINT: the opening response header carried no price (`pending`),
+    // while the final usage frame and the spend row carry the settled amount.
+    assert.equal(joinStream.cost, null, 'the streamed RESPONSE header still carries no price');
+    assert.equal(joinStream.costStatus, 'pending');
+    assert.equal(joinStream.streamFrameCost, SETTLED_STREAM_USD, 'the final SSE usage frame carried usage.cost');
     assert.equal(joinStream.settledUsd, SETTLED_STREAM_USD, 'the settled figure came from the spend row');
     assert.ok(
       Math.abs(joinStream.settledUsd - joinStream.recomputedUsd) > 1e-9,

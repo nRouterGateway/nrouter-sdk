@@ -83,7 +83,8 @@ match (out.meta.cost, out.meta.cost_status.as_deref()) {
 ```
 
 `ResponseMeta` carries every `x-nr-*` header the gateway emits, named in
-snake_case — `x-nr-request-cost` becomes `cost`,
+snake_case — `x-nr-request-cost` becomes `cost`, `x-nr-host` becomes `host`,
+`x-nr-guardrails` becomes `guardrails`,
 `x-nr-cache-read-tokens` becomes `cache_read_tokens`, `x-nr-funding-source`
 becomes `funding_source` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
 and `x-nr-pot-fallback` becomes `pot_fallback` (present only when a promotional
@@ -165,10 +166,11 @@ let client = nrouter::http::Client::new("sk-nrouter-...")?
 
 ## Endpoints
 
-All 15 gateway operations have named buffered helpers: `chat_completions`, `completions`,
-`embeddings`, `images_generations`, `messages`, `count_tokens`, `responses`,
-`models`, `model`, `create_video`, `retrieve_video`, `download_video_content`,
-`audio_speech`, `audio_transcriptions`, and `audio_translations`. `post`, `get`,
+All 16 gateway operations have named buffered helpers: `chat_completions`, `completions`,
+`decisions` (`POST /v1/decisions`), `embeddings`, `images_generations`, `messages`,
+`count_tokens`, `responses`, `models`, `model`, `create_video` (`POST /v1/videos`),
+`retrieve_video`, `download_video_content`, `audio_speech` (`POST /v1/audio/speech`),
+`audio_transcriptions`, and `audio_translations`. `post`, `get`,
 `bytes`, `multipart`, and `stream` remain available as escape hatches.
 
 **Not JSON:** `audio_transcriptions` and `audio_translations` send multipart/form-data

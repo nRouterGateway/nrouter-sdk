@@ -109,6 +109,7 @@ when {
 | `cost` | `x-nr-request-cost` | Exact USD; **null** when unpriced or `byok`, never `0` |
 | `costStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, `"byok"`, or `"pending"` (stream) |
 | `model` | `x-nr-model` | Model that served the request |
+| `host` | `x-nr-host` | Provider host that served the request |
 | `inputTokens` / `outputTokens` / `totalTokens` | `x-nr-*-tokens` | Token counts |
 | `cacheReadTokens` / `cacheWriteTokens` | `x-nr-cache-*-tokens` | Provider cache tokens |
 | `limitSource` | `x-nr-limit-source` | On a 429, which ceiling refused |
@@ -180,10 +181,11 @@ NRouter(
 
 ## Endpoints
 
-All 15 gateway operations have named buffered helpers: `chatCompletions`, `completions`,
-`embeddings`, `imagesGenerations`, `messages`, `countTokens`, `responses`,
-`models`, `model`, `createVideo`, `retrieveVideo`, `downloadVideoContent`,
-`audioSpeech`, `audioTranscriptions`, and `audioTranslations`. `post`, `get`,
+All 16 gateway operations have named buffered helpers: `chatCompletions`, `completions`,
+`decisions` (`POST /v1/decisions`), `embeddings`, `imagesGenerations`, `messages`,
+`countTokens`, `responses`, `models`, `model`, `createVideo` (`POST /v1/videos`),
+`retrieveVideo`, `downloadVideoContent`, `audioSpeech` (`POST /v1/audio/speech`),
+`audioTranscriptions`, and `audioTranslations`. `post`, `get`,
 `bytes`, `multipart`, and `stream` remain available as escape hatches.
 
 **Not JSON:** `audioTranscriptions` and `audioTranslations` send multipart/form-data
