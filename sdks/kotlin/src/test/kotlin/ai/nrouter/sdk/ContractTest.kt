@@ -846,11 +846,52 @@ class ContractTest {
         assertTrue(meta.isPriced)
         assertTrue(meta.isCacheHit)
         assertFalse(meta.isCacheMiss)
+        assertFalse(meta.isCacheBypass)
         val warning = meta.parseBudgetWarning()
         assertNotNull(warning)
         assertEquals("org", warning.scope)
         assertEquals(80.0, warning.spend)
         assertEquals(100.0, warning.ceiling)
+
+        val bypassMeta = NRouterResponseMeta.fromLookup { name ->
+            if (name == "x-nr-response-cache") "bypass" else null
+        }
+        assertEquals("bypass", bypassMeta.responseCache)
+        assertTrue(bypassMeta.isCacheBypass)
+        assertFalse(bypassMeta.isCacheHit)
+        assertFalse(bypassMeta.isCacheMiss)
+        assertNull(bypassMeta.responseCacheAge)
+        assertEquals(0L, bypassMeta.cacheAgeSeconds)
+
+        val extra = buildExtraBody(
+            NRouterFeatureOptions(
+                promptTemplateId = "tpl-1",
+                promptVersionId = "ver-1",
+                promptVariables = mapOf("user" to "alice"),
+                webSearch = true,
+                cache = false,
+                fallbacks = listOf("openai/gpt-5.4-nano"),
+                optimize = "cost",
+                costBand = "mid",
+                guardrails = listOf("pii-block"),
+                host = "azure",
+            )
+        )
+        assertEquals("tpl-1", extra["nrouter_prompt_template_id"])
+        assertEquals("ver-1", extra["nrouter_prompt_version_id"])
+        assertEquals(mapOf("user" to "alice"), extra["nrouter_prompt_variables"])
+        assertEquals(true, extra["nrouter_web_search"])
+        assertEquals(false, extra["nrouter_cache"])
+        assertEquals(listOf("openai/gpt-5.4-nano"), extra["nrouter_fallbacks"])
+        assertEquals("cost", extra["nrouter_optimize"])
+        assertEquals("mid", extra["nrouter_cost_band"])
+        assertEquals(listOf("pii-block"), extra["nrouter_guardrails"])
+        assertEquals("azure", extra["nrouter_host"])
+        assertFalse(buildExtraBody(NRouterFeatureOptions(cache = true)).containsKey("nrouter_cache"))
+        assertFailsWith<NRouterError.Configuration> { buildExtraBody(NRouterFeatureOptions(optimize = "fast")) }
+        assertFailsWith<NRouterError.Configuration> { buildExtraBody(NRouterFeatureOptions(costBand = "ultra")) }
+        assertFailsWith<NRouterError.Configuration> { buildExtraBody(NRouterFeatureOptions(promptVersionId = "v1")) }
+        assertFailsWith<NRouterError.Configuration> { vetExtra(mapOf("organization_id" to "org_1")) }
     }
 
     // ---- timeouts -----------------------------------------------------------

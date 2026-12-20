@@ -275,9 +275,9 @@ Do not trigger budget/auth/rate-limit/account-changing tests unless explicitly s
 ## 9. Cache Validation
 
 Run a 3-request sequence:
-1. Request A: normal request → expect `MISS`
-2. Request B: identical request → expect `HIT`
-3. Request C: same request with cache bypass → expect `BYPASS`
+1. Request A: normal request → expect `miss`
+2. Request B: identical request → expect `hit`
+3. Request C: same request with cache bypass → expect `bypass`
 
 Do not infer cache state from latency. Only use explicit cache metadata.
 
@@ -289,7 +289,7 @@ Run a 3-request cache sequence using the packed Python SDK:
 2. identical repeat
 3. explicit bypass
 Capture request IDs and explicit cache metadata.
-Expected: MISS -> HIT -> BYPASS.
+Expected: miss -> hit -> bypass.
 Do not infer cache state from latency.
 ```
 
@@ -363,7 +363,7 @@ Search the blocked request ID:
 
 ## 16. Cache
 Search the three cache request IDs:
-- verify MISS, HIT, BYPASS.
+- verify miss, hit, bypass.
 
 ## 17. Cost & Usage
 For successful requests compare input/output tokens and cost.
@@ -406,7 +406,7 @@ Flow:
 6. install wheel in fresh external venv
 7. run core live APIs
 8. run safe error matrix
-9. run cache MISS/HIT/BYPASS
+9. run cache miss/hit/bypass
 10. run guardrail control/block
 11. run routing/model checks
 12. output exact request IDs and expected Dashboard values

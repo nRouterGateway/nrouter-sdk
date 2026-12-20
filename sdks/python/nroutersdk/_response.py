@@ -56,11 +56,12 @@ class nRouterResponseMeta:
             ``key_route_not_allowed``. Advertised in :attr:`HEADER_NAMES`, so it
             has to be parsed here too — a name in that list the parser ignores
             is a promise the SDK does not keep.
-        response_cache: Executable nRouter response-cache outcome (``hit`` or
-            ``miss``), absent when caching did not participate.
+        response_cache: Executable nRouter response-cache outcome (``hit``,
+            ``miss``, or ``bypass``), absent when caching did not participate.
         response_cache_age: Age in seconds of a response-cache hit.
         compression: Prompt compression outcome (``applied``, ``not_requested``,
-            ``off``, or ``skipped``), absent on cache hits and refusals.
+            ``off``, or ``skipped`` — ``skipped`` on response-cache hits; absent
+            on refusals).
         routing: Which chain entry answered (``direct`` or ``fallback:<n>``),
             absent on cache hits and refusals.
         attempts: Provider calls made for this request (>= 1), absent on cache
@@ -247,6 +248,10 @@ class nRouterResponseMeta:
     @property
     def is_cache_miss(self) -> bool:
         return self.response_cache == "miss"
+
+    @property
+    def is_cache_bypass(self) -> bool:
+        return self.response_cache == "bypass"
 
     def parse_budget_warning(self) -> BudgetWarningInfo | None:
         if not self.budget_warning:

@@ -27,13 +27,35 @@ public final class NRouter {
     public static final String PROMPT_TEMPLATE_ID_FIELD = "nrouter_prompt_template_id";
     public static final String PROMPT_VERSION_ID_FIELD = "nrouter_prompt_version_id";
     public static final String PROMPT_VARIABLES_FIELD = "nrouter_prompt_variables";
+    public static final String WEB_SEARCH_FIELD = "nrouter_web_search";
     public static final String CACHE_FIELD = "nrouter_cache";
+    public static final String FALLBACKS_FIELD = "nrouter_fallbacks";
+    public static final String OPTIMIZE_FIELD = "nrouter_optimize";
+    public static final String COST_BAND_FIELD = "nrouter_cost_band";
     public static final String GUARDRAILS_FIELD = "nrouter_guardrails";
     public static final String HOST_FIELD = "nrouter_host";
+    public static final java.util.List<String> EXTRA_BODY_FIELDS =
+            Collections.unmodifiableList(Arrays.asList(
+                    PROMPT_TEMPLATE_ID_FIELD,
+                    PROMPT_VERSION_ID_FIELD,
+                    PROMPT_VARIABLES_FIELD,
+                    WEB_SEARCH_FIELD,
+                    CACHE_FIELD,
+                    FALLBACKS_FIELD,
+                    OPTIMIZE_FIELD,
+                    COST_BAND_FIELD,
+                    GUARDRAILS_FIELD,
+                    HOST_FIELD));
     private static final java.util.regex.Pattern HOST_KEY_PATTERN =
             java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9_-]*$");
+    /** The gateway accepts at most this many per-request fallback models. */
+    public static final int MAX_FALLBACKS = 4;
     /** The gateway accepts at most this many distinct per-request guardrails. */
     public static final int MAX_GUARDRAILS = 8;
+    public static final java.util.List<String> OPTIMIZE_VALUES =
+            Collections.unmodifiableList(Arrays.asList("quality", "balanced", "cost"));
+    public static final java.util.List<String> COST_BAND_VALUES =
+            Collections.unmodifiableList(Arrays.asList("low", "mid", "high"));
     public static final java.util.List<String> PROMPT_WIRE_FIELDS =
             Collections.unmodifiableList(Arrays.asList(
                     PROMPT_TEMPLATE_ID_FIELD, PROMPT_VERSION_ID_FIELD, PROMPT_VARIABLES_FIELD));
@@ -259,57 +281,160 @@ public final class NRouter {
             java.util.List<String> guardrailIds,
             Boolean cache,
             String host) {
+        return buildExtraBody(FeatureOptions.builder()
+                .promptTemplateId(promptTemplateId)
+                .promptVersionId(promptVersionId)
+                .promptVariables(promptVariables)
+                .guardrails(guardrailIds)
+                .cache(cache)
+                .host(host)
+                .build());
+    }
+
+    /**
+     * Maps typed {@link FeatureOptions} onto the closed set of gateway {@code extra_body_fields}.
+     */
+    public static Map<String, Object> buildExtraBody(FeatureOptions options) {
         Map<String, Object> out = new LinkedHashMap<>();
-        if (guardrailIds != null && !guardrailIds.isEmpty()) {
-            out.put(GUARDRAILS_FIELD, guardrailNames(guardrailIds));
+        if (options == null) {
+            return out;
         }
-        boolean hasTemplateId = promptTemplateId != null && !promptTemplateId.isBlank();
+        boolean hasTemplateId = options.promptTemplateId() != null && !options.promptTemplateId().isBlank();
         if (hasTemplateId) {
-            out.put(PROMPT_TEMPLATE_ID_FIELD, promptTemplateId);
+            out.put(PROMPT_TEMPLATE_ID_FIELD, options.promptTemplateId());
         }
-        if (promptVersionId != null && !promptVersionId.isBlank()) {
+        if (options.promptVersionId() != null && !options.promptVersionId().isBlank()) {
             if (!hasTemplateId) {
                 throw new IllegalArgumentException(
                         "promptVersionId requires promptTemplateId; the gateway refuses nrouter_prompt_version_id without nrouter_prompt_template_id.");
             }
-            out.put(PROMPT_VERSION_ID_FIELD, promptVersionId.trim());
+            out.put(PROMPT_VERSION_ID_FIELD, options.promptVersionId().trim());
         }
-        if (promptVariables != null && !promptVariables.isEmpty()) {
-            out.put(PROMPT_VARIABLES_FIELD, new LinkedHashMap<>(promptVariables));
+        if (options.promptVariables() != null && !options.promptVariables().isEmpty()) {
+            out.put(PROMPT_VARIABLES_FIELD, new LinkedHashMap<>(options.promptVariables()));
         }
-        if (Boolean.FALSE.equals(cache)) {
+        if (options.webSearch() != null) {
+            out.put(WEB_SEARCH_FIELD, options.webSearch());
+        }
+        if (Boolean.FALSE.equals(options.cache())) {
             out.put(CACHE_FIELD, false);
         }
-        if (host != null && !host.isEmpty()) {
-            out.put(HOST_FIELD, formatHost(host));
+        if (options.fallbacks() != null && !options.fallbacks().isEmpty()) {
+            out.put(FALLBACKS_FIELD, overrideNames(options.fallbacks(), "fallbacks", MAX_FALLBACKS, false));
+        }
+        if (options.optimize() != null && !options.optimize().isEmpty()) {
+            if (!OPTIMIZE_VALUES.contains(options.optimize())) {
+                throw new IllegalArgumentException(
+                        "optimize must be \"quality\", \"balanced\", or \"cost\"; it maps onto the gateway field nrouter_optimize and applies to nrouter/auto only.");
+            }
+            out.put(OPTIMIZE_FIELD, options.optimize());
+        }
+        if (options.costBand() != null && !options.costBand().isEmpty()) {
+            if (!COST_BAND_VALUES.contains(options.costBand())) {
+                throw new IllegalArgumentException(
+                        "costBand must be \"low\", \"mid\", or \"high\"; it maps onto the gateway field nrouter_cost_band and applies to cost-mode nrouter/auto requests only.");
+            }
+            out.put(COST_BAND_FIELD, options.costBand());
+        }
+        if (options.guardrails() != null && !options.guardrails().isEmpty()) {
+            out.put(GUARDRAILS_FIELD, overrideNames(options.guardrails(), "guardrailIds", MAX_GUARDRAILS, true));
+        }
+        if (options.host() != null && !options.host().isEmpty()) {
+            out.put(HOST_FIELD, formatHost(options.host()));
         }
         return out;
     }
 
+    /** Typed builder for all 10 gateway {@code extra_body_fields}. */
+    public static final class FeatureOptions {
+        private final String promptTemplateId;
+        private final String promptVersionId;
+        private final Map<String, ?> promptVariables;
+        private final Boolean webSearch;
+        private final Boolean cache;
+        private final java.util.List<String> fallbacks;
+        private final String optimize;
+        private final String costBand;
+        private final java.util.List<String> guardrails;
+        private final String host;
+
+        private FeatureOptions(Builder b) {
+            this.promptTemplateId = b.promptTemplateId;
+            this.promptVersionId = b.promptVersionId;
+            this.promptVariables = b.promptVariables == null ? null
+                    : Collections.unmodifiableMap(new LinkedHashMap<>(b.promptVariables));
+            this.webSearch = b.webSearch;
+            this.cache = b.cache;
+            this.fallbacks = b.fallbacks == null ? null : java.util.List.copyOf(b.fallbacks);
+            this.optimize = b.optimize;
+            this.costBand = b.costBand;
+            this.guardrails = b.guardrails == null ? null : java.util.List.copyOf(b.guardrails);
+            this.host = b.host;
+        }
+
+        public static Builder builder() { return new Builder(); }
+
+        public String promptTemplateId() { return promptTemplateId; }
+        public String promptVersionId() { return promptVersionId; }
+        public Map<String, ?> promptVariables() { return promptVariables; }
+        public Boolean webSearch() { return webSearch; }
+        public Boolean cache() { return cache; }
+        public java.util.List<String> fallbacks() { return fallbacks; }
+        public String optimize() { return optimize; }
+        public String costBand() { return costBand; }
+        public java.util.List<String> guardrails() { return guardrails; }
+        public String host() { return host; }
+
+        public static final class Builder {
+            private String promptTemplateId;
+            private String promptVersionId;
+            private Map<String, ?> promptVariables;
+            private Boolean webSearch;
+            private Boolean cache;
+            private java.util.List<String> fallbacks;
+            private String optimize;
+            private String costBand;
+            private java.util.List<String> guardrails;
+            private String host;
+
+            public Builder promptTemplateId(String promptTemplateId) { this.promptTemplateId = promptTemplateId; return this; }
+            public Builder promptVersionId(String promptVersionId) { this.promptVersionId = promptVersionId; return this; }
+            public Builder promptVariables(Map<String, ?> promptVariables) { this.promptVariables = promptVariables; return this; }
+            public Builder webSearch(Boolean webSearch) { this.webSearch = webSearch; return this; }
+            public Builder cache(Boolean cache) { this.cache = cache; return this; }
+            public Builder fallbacks(java.util.List<String> fallbacks) { this.fallbacks = fallbacks; return this; }
+            public Builder optimize(String optimize) { this.optimize = optimize; return this; }
+            public Builder costBand(String costBand) { this.costBand = costBand; return this; }
+            public Builder guardrails(java.util.List<String> guardrails) { this.guardrails = guardrails; return this; }
+            public Builder host(String host) { this.host = host; return this; }
+            public FeatureOptions build() { return new FeatureOptions(this); }
+        }
+    }
+
     /**
-     * Validates per-request guardrails, sent as {@code nrouter_guardrails}. They are ADD-ONLY: they
-     * run in addition to the guardrails assigned to the key, team or organization and never remove
-     * one. A blank entry is refused rather than dropped, because a shorter list than the caller
-     * wrote is a guardrail the request was never inspected by.
+     * Validates a per-request override list (fallbacks or add-only guardrails).
+     * A blank entry is refused rather than dropped, because silently shortening
+     * the list drops a safety control or fallback the caller asked for.
      */
-    private static java.util.List<String> guardrailNames(java.util.List<String> guardrailIds) {
+    private static java.util.List<String> overrideNames(
+            java.util.List<String> entries, String field, int ceiling, boolean requireDistinct) {
         java.util.List<String> names = new java.util.ArrayList<>();
-        for (String entry : guardrailIds) {
+        for (String entry : entries) {
             if (entry == null || entry.isBlank()) {
                 throw new IllegalArgumentException(
-                        "guardrailIds contains an empty entry; every entry must be a non-empty guardrail id or name.");
+                        field + " contains an empty entry; every entry must be a non-empty name.");
             }
             String name = entry.strip();
-            if (names.contains(name)) {
+            if (requireDistinct && names.contains(name)) {
                 throw new IllegalArgumentException(
-                        "guardrailIds names \"" + name + "\" twice; entries must be distinct.");
+                        field + " names \"" + name + "\" twice; entries must be distinct.");
             }
             names.add(name);
         }
-        if (names.size() > MAX_GUARDRAILS) {
+        if (names.size() > ceiling) {
             throw new IllegalArgumentException(
-                    "guardrailIds carries " + names.size() + " entries; the gateway accepts at most "
-                            + MAX_GUARDRAILS + " distinct guardrail ids or names.");
+                    field + " carries " + names.size() + " entries; the gateway accepts at most "
+                            + ceiling + " entries.");
         }
         return Collections.unmodifiableList(names);
     }

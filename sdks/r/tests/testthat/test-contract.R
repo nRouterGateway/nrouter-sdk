@@ -905,3 +905,55 @@ test_that("nrouter_model rejects traversal and injection before network IO", {
     "/models/openai/gpt-5.4-nano"
   )
 })
+
+test_that("nrouter_is_cache_bypass handles bypass, hit, and miss", {
+  hit <- nrouter_meta(list("x-nr-response-cache" = "hit", "x-nr-response-cache-age" = "15"))
+  expect_true(nrouter_is_cache_hit(hit))
+  expect_false(nrouter_is_cache_miss(hit))
+  expect_false(nrouter_is_cache_bypass(hit))
+  expect_equal(nrouter_cache_age_seconds(hit), 15)
+
+  miss <- nrouter_meta(list("x-nr-response-cache" = "miss"))
+  expect_false(nrouter_is_cache_hit(miss))
+  expect_true(nrouter_is_cache_miss(miss))
+  expect_false(nrouter_is_cache_bypass(miss))
+
+  bypass <- nrouter_meta(list("x-nr-response-cache" = "bypass"))
+  expect_equal(bypass$response_cache, "bypass")
+  expect_true(nrouter_is_cache_bypass(bypass))
+  expect_false(nrouter_is_cache_hit(bypass))
+  expect_false(nrouter_is_cache_miss(bypass))
+  expect_null(bypass$response_cache_age)
+  expect_equal(nrouter_cache_age_seconds(bypass), 0)
+})
+
+test_that("nrouter_build_extra_body maps all 10 extra_body_fields and validates inputs", {
+  extra <- nrouter_build_extra_body(
+    prompt_template_id = "tpl-1",
+    prompt_version_id = "ver-1",
+    prompt_variables = list(user = "alice"),
+    web_search = TRUE,
+    cache = FALSE,
+    fallbacks = c("openai/gpt-5.4-nano"),
+    optimize = "cost",
+    cost_band = "low",
+    guardrails = c("pii-block"),
+    host = "azure"
+  )
+  expect_equal(extra$nrouter_prompt_template_id, "tpl-1")
+  expect_equal(extra$nrouter_prompt_version_id, "ver-1")
+  expect_equal(extra$nrouter_prompt_variables, list(user = "alice"))
+  expect_identical(extra$nrouter_web_search, TRUE)
+  expect_identical(extra$nrouter_cache, FALSE)
+  expect_equal(extra$nrouter_fallbacks, list("openai/gpt-5.4-nano"))
+  expect_equal(extra$nrouter_optimize, "cost")
+  expect_equal(extra$nrouter_cost_band, "low")
+  expect_equal(extra$nrouter_guardrails, list("pii-block"))
+  expect_equal(extra$nrouter_host, "azure")
+
+  expect_null(nrouter_build_extra_body(cache = TRUE)$nrouter_cache)
+  expect_error(nrouter_build_extra_body(optimize = "turbo"), class = "nrouter_configuration_error")
+  expect_error(nrouter_build_extra_body(cost_band = "ultra"), class = "nrouter_configuration_error")
+  expect_error(nrouter_build_extra_body(prompt_version_id = "v1"), class = "nrouter_configuration_error")
+  expect_error(nrouter_vet_extra(list(organization_id = "org_1")), class = "nrouter_configuration_error")
+})

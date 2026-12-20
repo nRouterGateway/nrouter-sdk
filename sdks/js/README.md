@@ -387,6 +387,10 @@ dependencies of its own, where `openai` 4 pulled in 36 transitive packages —
 which is where every supply-chain advisory against this package used to come
 from.
 
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Pass `cache: false` (mapped to `nrouter_cache: false` by `buildExtraBody`) to bypass the cache and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `res.meta.responseCache` (`x-nr-response-cache`: `'hit'`, `'miss'`, `'bypass'`, or `null`), `res.meta.responseCacheAge` (`x-nr-response-cache-age`, seconds on hits), and `isCacheHit(meta)` / `isCacheMiss(meta)` / `isCacheBypass(meta)`.
+
 ## How guardrails, budgets and routing work
 
 They are configured in the dashboard and enforced at the **gateway**, not in

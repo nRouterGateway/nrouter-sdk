@@ -199,6 +199,10 @@ R CMD build r && R CMD check nrouter_3.1.8.tar.gz --as-cran   # Status: OK
 
 Publishing: [PUBLISHING.md](PUBLISHING.md).
 
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache = TRUE`). Build typed request options via `nrouter_build_extra_body(cache = FALSE)` to emit `nrouter_cache = FALSE` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `res$meta$response_cache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `NULL`), `res$meta$response_cache_age` (`x-nr-response-cache-age`, seconds on hits), and `nrouter_is_cache_hit(meta)` / `nrouter_is_cache_miss(meta)` / `nrouter_is_cache_bypass(meta)`.
+
 ## How guardrails, budgets and routing work
 
 They are configured in the dashboard and enforced at the **gateway**, not in

@@ -98,7 +98,7 @@ class NRouterResponseMeta {
   /// On a 401, the gateway's stable reason.
   final String? authReason;
 
-  /// `hit` or `miss`; absent when the response cache did not participate.
+  /// `hit`, `miss`, or `bypass`; absent when the response cache did not participate.
   final String? responseCache;
 
   /// Age in seconds of a response-cache hit.
@@ -220,6 +220,7 @@ class NRouterResponseMeta {
 
   bool get isCacheHit => responseCache == 'hit';
   bool get isCacheMiss => responseCache == 'miss';
+  bool get isCacheBypass => responseCache == 'bypass';
   int get cacheAgeSeconds => responseCacheAge ?? 0;
 
   BudgetWarningInfo? parseBudgetWarning() {

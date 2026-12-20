@@ -217,6 +217,10 @@ memory.add(Map.of("role", "assistant", "content", "Hi! How can I help you today?
 System.out.println("Stored messages: " + memory.messages().size());
 ```
 
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Build typed request options via `NRouter.buildExtraBody(NRouter.FeatureOptions.builder().cache(false).build())` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `meta.responseCache()` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `null`), `meta.responseCacheAge()` (`x-nr-response-cache-age`, seconds on hits), and `meta.isCacheHit()` / `meta.isCacheMiss()` / `meta.isCacheBypass()`.
+
 ## How guardrails, budgets and routing work
 
 They are configured in the dashboard and enforced at the **gateway**, not in

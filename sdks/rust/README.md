@@ -195,6 +195,10 @@ cargo metadata --format-version 1 --locked \
 
 [`async-openai`]: https://crates.io/crates/async-openai
 
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Set `FeatureOptions { cache: Some(false), ..Default::default() }` with `build_extra_body(...)` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `meta.response_cache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `None`), `meta.response_cache_age` (`x-nr-response-cache-age`, seconds on hits), and `meta.is_cache_hit()` / `meta.is_cache_miss()` / `meta.is_cache_bypass()`.
+
 ## How guardrails, budgets and routing work
 
 They are configured in the dashboard and enforced at the **gateway**, not in

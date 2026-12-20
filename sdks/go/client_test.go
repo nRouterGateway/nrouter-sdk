@@ -1642,8 +1642,30 @@ func TestResponseMetaHelpers(t *testing.T) {
 	if meta.IsCacheMiss() {
 		t.Error("expected IsCacheMiss to be false")
 	}
+	if meta.IsCacheBypass() {
+		t.Error("expected IsCacheBypass to be false")
+	}
 	if meta.CacheAgeSeconds() != 42 {
 		t.Errorf("expected cache age 42, got %d", meta.CacheAgeSeconds())
+	}
+
+	bypassMeta := MetaFromLookup(func(name string) string {
+		if name == "x-nr-response-cache" {
+			return "bypass"
+		}
+		return ""
+	})
+	if bypassMeta.ResponseCache != "bypass" {
+		t.Errorf("expected ResponseCache bypass, got %q", bypassMeta.ResponseCache)
+	}
+	if !bypassMeta.IsCacheBypass() {
+		t.Error("expected IsCacheBypass to be true")
+	}
+	if bypassMeta.IsCacheHit() || bypassMeta.IsCacheMiss() {
+		t.Error("expected IsCacheHit and IsCacheMiss to be false for bypass")
+	}
+	if bypassMeta.ResponseCacheAge != nil || bypassMeta.CacheAgeSeconds() != 0 {
+		t.Error("expected nil ResponseCacheAge and 0 CacheAgeSeconds for bypass")
 	}
 }
 

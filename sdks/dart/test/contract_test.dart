@@ -1839,4 +1839,81 @@ void main() {
       expect(seen, ['/v1/decisions']);
     });
   });
+
+  group('response cache bypass and feature options', () {
+    test('parses x-nr-response-cache bypass and exposes isCacheBypass', () {
+      final hit = NRouterResponseMeta.fromHeaders({
+        'x-nr-response-cache': 'hit',
+        'x-nr-response-cache-age': '12',
+      });
+      expect(hit.isCacheHit, isTrue);
+      expect(hit.isCacheMiss, isFalse);
+      expect(hit.isCacheBypass, isFalse);
+      expect(hit.cacheAgeSeconds, 12);
+
+      final miss = NRouterResponseMeta.fromHeaders({
+        'x-nr-response-cache': 'miss',
+      });
+      expect(miss.isCacheHit, isFalse);
+      expect(miss.isCacheMiss, isTrue);
+      expect(miss.isCacheBypass, isFalse);
+
+      final bypass = NRouterResponseMeta.fromHeaders({
+        'x-nr-response-cache': 'bypass',
+      });
+      expect(bypass.responseCache, 'bypass');
+      expect(bypass.isCacheBypass, isTrue);
+      expect(bypass.isCacheHit, isFalse);
+      expect(bypass.isCacheMiss, isFalse);
+      expect(bypass.responseCacheAge, isNull);
+      expect(bypass.cacheAgeSeconds, 0);
+    });
+
+    test('buildExtraBody maps all 10 extra_body_fields and validates inputs', () {
+      final extra = buildExtraBody(const NRouterFeatureOptions(
+        promptTemplateId: 'tpl-1',
+        promptVersionId: 'ver-1',
+        promptVariables: {'user': 'alice'},
+        webSearch: true,
+        cache: false,
+        fallbacks: ['openai/gpt-5.4-nano'],
+        optimize: 'cost',
+        costBand: 'low',
+        guardrails: ['pii-block'],
+        host: 'azure',
+      ));
+      expect(extra['nrouter_prompt_template_id'], 'tpl-1');
+      expect(extra['nrouter_prompt_version_id'], 'ver-1');
+      expect(extra['nrouter_prompt_variables'], {'user': 'alice'});
+      expect(extra['nrouter_web_search'], isTrue);
+      expect(extra['nrouter_cache'], isFalse);
+      expect(extra['nrouter_fallbacks'], ['openai/gpt-5.4-nano']);
+      expect(extra['nrouter_optimize'], 'cost');
+      expect(extra['nrouter_cost_band'], 'low');
+      expect(extra['nrouter_guardrails'], ['pii-block']);
+      expect(extra['nrouter_host'], 'azure');
+
+      expect(
+        buildExtraBody(const NRouterFeatureOptions(cache: true))
+            .containsKey('nrouter_cache'),
+        isFalse,
+      );
+      expect(
+        () => buildExtraBody(const NRouterFeatureOptions(optimize: 'turbo')),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => buildExtraBody(const NRouterFeatureOptions(costBand: 'ultra')),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => buildExtraBody(const NRouterFeatureOptions(promptVersionId: 'v1')),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => vetExtra({'organization_id': 'org_1'}),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+    });
+  });
 }

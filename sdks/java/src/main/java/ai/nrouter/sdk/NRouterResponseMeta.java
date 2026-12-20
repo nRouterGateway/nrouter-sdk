@@ -203,6 +203,7 @@ public final class NRouterResponseMeta {
     public boolean isPriced() { return cost != null && "exact".equals(costStatus); }
     public boolean isCacheHit() { return "hit".equals(responseCache); }
     public boolean isCacheMiss() { return "miss".equals(responseCache); }
+    public boolean isCacheBypass() { return "bypass".equals(responseCache); }
     public long cacheAgeSeconds() { return responseCacheAge != null ? responseCacheAge : 0L; }
 
     public static final class BudgetWarningInfo {

@@ -1253,6 +1253,10 @@ def check_readme_parity(root: Path = ROOT) -> list[str]:
 # `nrouter_` prefix plus a snake_case tail is the whole namespace; it cannot
 # match the `nroutersdk` package name (no underscore) or a `nRouter*` class.
 _NROUTER_FIELD = re.compile(r"nrouter_[a-z0-9_]+")
+# R prefixes exported package functions with `nrouter_` (e.g.
+# `nrouter_build_extra_body`, `nrouter_configuration_condition`), while every
+# wire field in R is a quoted string literal `"nrouter_..."`.
+_NROUTER_QUOTED_FIELD = re.compile(r'["\'](nrouter_[a-z0-9_]+)["\']')
 
 OPTION_BUILDERS: dict[str, list[str]] = {
     "python": ["sdks/python/nroutersdk/_options.py"],
@@ -1261,6 +1265,23 @@ OPTION_BUILDERS: dict[str, list[str]] = {
     "js": ["sdks/js/src/options.ts", "sdks/js/src/types.ts"],
     "go": ["sdks/go/options.go"],
     "rust": ["sdks/rust/src/options.rs"],
+    "java": ["sdks/java/src/main/java/ai/nrouter/sdk/NRouter.java"],
+    "kotlin": [
+        "sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/Options.kt",
+        "sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/Prompts.kt",
+    ],
+    "swift": [
+        "sdks/swift/Sources/NRouter/Options.swift",
+        "sdks/swift/Sources/NRouter/Prompts.swift",
+    ],
+    "dart": [
+        "sdks/dart/lib/src/options.dart",
+        "sdks/dart/lib/src/prompts.dart",
+    ],
+    "r": [
+        "sdks/r/R/options.R",
+        "sdks/r/R/prompts.R",
+    ],
 }
 
 # An SDK with NO typed option builder, and why. Each entry names the files that
@@ -1271,28 +1292,6 @@ NO_OPTION_BUILDER: dict[str, dict] = {
         "reason": "WRAPPER — delegates every wire concern to sdks/kotlin; it "
         "builds no request body of its own",
         "files": [],
-    },
-    "java": {
-        "reason": "NO-BUILDER — NRouterPrompts is a PROMPT-ONLY helper (the "
-        "template id and its variables); there is no type that maps the rest "
-        "of extra_body_fields, so a caller reaches them through a raw map",
-        "files": ["sdks/java/src/main/java/ai/nrouter/sdk/NRouterPrompts.java"],
-    },
-    "kotlin": {
-        "reason": "NO-BUILDER — Prompts.kt is prompt-only, same shape as java",
-        "files": ["sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/Prompts.kt"],
-    },
-    "swift": {
-        "reason": "NO-BUILDER — Prompts.swift is prompt-only, same shape as java",
-        "files": ["sdks/swift/Sources/NRouter/Prompts.swift"],
-    },
-    "dart": {
-        "reason": "NO-BUILDER — prompts.dart is prompt-only, same shape as java",
-        "files": ["sdks/dart/lib/src/prompts.dart"],
-    },
-    "r": {
-        "reason": "NO-BUILDER — prompts.R is prompt-only, same shape as java",
-        "files": ["sdks/r/R/prompts.R"],
     },
 }
 
@@ -1362,7 +1361,8 @@ def check_option_builders(root: Path = ROOT, spec: dict | None = None) -> list[s
                             f"{sdk}: option builder for {field!r} does not "
                             f"contain enum literal {val!r}"
                         )
-        for invented in sorted(set(_NROUTER_FIELD.findall(blob)) - set(fields)):
+        field_pattern = _NROUTER_QUOTED_FIELD if sdk == "r" else _NROUTER_FIELD
+        for invented in sorted(set(field_pattern.findall(blob)) - set(fields)):
             failures.append(
                 f"{sdk}: option builder names {invented!r}, which the spec's "
                 f"extra_body_fields does not carry — the gateway reads only "

@@ -416,11 +416,21 @@ def test_cache_hit_and_miss_and_budget_warning():
     )
     assert meta_hit.is_cache_hit is True
     assert meta_hit.is_cache_miss is False
+    assert meta_hit.is_cache_bypass is False
     assert meta_hit.response_cache_age == 42
 
     meta_miss = nRouterResponseMeta.from_headers({"x-nr-response-cache": "miss"})
     assert meta_miss.is_cache_hit is False
     assert meta_miss.is_cache_miss is True
+    assert meta_miss.is_cache_bypass is False
+
+    meta_bypass = nRouterResponseMeta.from_headers({"x-nr-response-cache": "bypass"})
+    assert meta_bypass.response_cache == "bypass"
+    assert meta_bypass.is_cache_hit is False
+    assert meta_bypass.is_cache_miss is False
+    assert meta_bypass.is_cache_bypass is True
+    assert meta_bypass.response_cache_age is None
+    assert meta_bypass.cache_age_seconds == 0
 
     warning_meta = nRouterResponseMeta.from_headers(
         {"x-nr-budget-warning": "org soft_budget 80.00/100.00"}

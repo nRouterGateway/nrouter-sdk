@@ -562,4 +562,26 @@ class NRouterAndroidTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun `Android exposes response cache bypass and typed extra_body option builder`() {
+        val bypassMeta = ai.nrouter.sdk.NRouterResponseMeta.fromLookup { name ->
+            if (name == "x-nr-response-cache") "bypass" else null
+        }
+        assertEquals("bypass", bypassMeta.responseCache)
+        assertTrue(bypassMeta.isCacheBypass)
+        assertFalse(bypassMeta.isCacheHit)
+        assertFalse(bypassMeta.isCacheMiss)
+
+        val extra = ai.nrouter.sdk.buildExtraBody(
+            ai.nrouter.sdk.NRouterFeatureOptions(
+                cache = false,
+                optimize = "balanced",
+                host = "openai",
+            )
+        )
+        assertEquals(false, extra["nrouter_cache"])
+        assertEquals("balanced", extra["nrouter_optimize"])
+        assertEquals("openai", extra["nrouter_host"])
+    }
 }

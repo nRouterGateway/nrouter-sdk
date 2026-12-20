@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -326,6 +327,66 @@ class NRouterTest {
         assertEquals("guardrail_misconfigured", error.code());
         assertEquals(NRouterException.Kind.REQUEST, error.kind());
         assertFalse(error.isRetryable());
+    }
+
+    @Test
+    void responseCacheBypassAndTypedFeatureOptions() {
+        HttpHeaders hitHeaders = HttpHeaders.of(
+                Map.of("x-nr-response-cache", List.of("hit"), "x-nr-response-cache-age", List.of("19")),
+                (a, b) -> true);
+        NRouterResponseMeta hitMeta = NRouterResponseMeta.fromHeaders(hitHeaders);
+        assertTrue(hitMeta.isCacheHit());
+        assertFalse(hitMeta.isCacheMiss());
+        assertFalse(hitMeta.isCacheBypass());
+        assertEquals(19L, hitMeta.cacheAgeSeconds());
+
+        HttpHeaders bypassHeaders = HttpHeaders.of(
+                Map.of("x-nr-response-cache", List.of("bypass")),
+                (a, b) -> true);
+        NRouterResponseMeta bypassMeta = NRouterResponseMeta.fromHeaders(bypassHeaders);
+        assertEquals("bypass", bypassMeta.responseCache());
+        assertTrue(bypassMeta.isCacheBypass());
+        assertFalse(bypassMeta.isCacheHit());
+        assertFalse(bypassMeta.isCacheMiss());
+        assertNull(bypassMeta.responseCacheAge());
+        assertEquals(0L, bypassMeta.cacheAgeSeconds());
+
+        Map<String, Object> extra = NRouter.buildExtraBody(NRouter.FeatureOptions.builder()
+                .promptTemplateId("tpl-1")
+                .promptVersionId("ver-1")
+                .promptVariables(Map.of("user", "alice"))
+                .webSearch(true)
+                .cache(false)
+                .fallbacks(List.of("openai/gpt-5.4-nano", "anthropic/claude-haiku-4-5"))
+                .optimize("cost")
+                .costBand("low")
+                .guardrails(List.of("pii-block"))
+                .host("azure")
+                .build());
+        assertEquals("tpl-1", extra.get("nrouter_prompt_template_id"));
+        assertEquals("ver-1", extra.get("nrouter_prompt_version_id"));
+        assertEquals(Map.of("user", "alice"), extra.get("nrouter_prompt_variables"));
+        assertEquals(Boolean.TRUE, extra.get("nrouter_web_search"));
+        assertEquals(Boolean.FALSE, extra.get("nrouter_cache"));
+        assertEquals(List.of("openai/gpt-5.4-nano", "anthropic/claude-haiku-4-5"), extra.get("nrouter_fallbacks"));
+        assertEquals("cost", extra.get("nrouter_optimize"));
+        assertEquals("low", extra.get("nrouter_cost_band"));
+        assertEquals(List.of("pii-block"), extra.get("nrouter_guardrails"));
+        assertEquals("azure", extra.get("nrouter_host"));
+
+        // Default cache=true omits nrouter_cache
+        assertFalse(NRouter.buildExtraBody(NRouter.FeatureOptions.builder().cache(true).build())
+                .containsKey("nrouter_cache"));
+
+        // Invalid enum / ceiling / pairing refusals
+        assertThrows(IllegalArgumentException.class, () -> NRouter.buildExtraBody(
+                NRouter.FeatureOptions.builder().optimize("turbo").build()));
+        assertThrows(IllegalArgumentException.class, () -> NRouter.buildExtraBody(
+                NRouter.FeatureOptions.builder().costBand("ultra").build()));
+        assertThrows(IllegalArgumentException.class, () -> NRouter.buildExtraBody(
+                NRouter.FeatureOptions.builder().fallbacks(List.of("m1", "m2", "m3", "m4", "m5")).build()));
+        assertThrows(IllegalArgumentException.class, () -> NRouter.buildExtraBody(
+                NRouter.FeatureOptions.builder().promptVersionId("ver-only").build()));
     }
 }
 

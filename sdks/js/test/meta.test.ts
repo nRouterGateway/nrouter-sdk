@@ -39,6 +39,7 @@ const {
   parseBudgetWarning,
   isCacheHit,
   isCacheMiss,
+  isCacheBypass,
 } = meta;
 
 /**
@@ -306,7 +307,7 @@ test('a cost that underflows to zero is unknown, not free', () => {
   }
 });
 
-test('parseBudgetWarning, isCacheHit, isCacheMiss helpers', () => {
+test('parseBudgetWarning, isCacheHit, isCacheMiss, isCacheBypass helpers', () => {
   const bw = parseBudgetWarning('org soft_budget 80.50/100.00');
   assert.deepEqual(bw, { scope: 'org', spend: 80.5, ceiling: 100 });
   assert.equal(parseBudgetWarning('garbage'), null);
@@ -315,10 +316,19 @@ test('parseBudgetWarning, isCacheHit, isCacheMiss helpers', () => {
   const hitMeta = { ...EMPTY_META, responseCache: 'hit' };
   assert.equal(isCacheHit(hitMeta), true);
   assert.equal(isCacheMiss(hitMeta), false);
+  assert.equal(isCacheBypass(hitMeta), false);
 
   const missMeta = { ...EMPTY_META, responseCache: 'miss' };
   assert.equal(isCacheHit(missMeta), false);
   assert.equal(isCacheMiss(missMeta), true);
+  assert.equal(isCacheBypass(missMeta), false);
+
+  const bypassMeta = metaFromHeaders({ 'x-nr-response-cache': 'bypass' });
+  assert.equal(bypassMeta.responseCache, 'bypass');
+  assert.equal(bypassMeta.responseCacheAge, null);
+  assert.equal(isCacheHit(bypassMeta), false);
+  assert.equal(isCacheMiss(bypassMeta), false);
+  assert.equal(isCacheBypass(bypassMeta), true);
 });
 
 

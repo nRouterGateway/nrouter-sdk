@@ -198,6 +198,10 @@ swift build -Xswiftc -strict-concurrency=complete   # Swift 6 clean
 
 Publishing: [PUBLISHING.md](PUBLISHING.md).
 
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Build typed request options via `try buildExtraBody(NRouterFeatureOptions(cache: false))` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `result.meta.responseCache` (`x-nr-response-cache`: `"hit"`, `"miss"`, `"bypass"`, or `nil`), `result.meta.responseCacheAge` (`x-nr-response-cache-age`, seconds on hits), and `meta.isCacheHit` / `meta.isCacheMiss` / `meta.isCacheBypass`.
+
 ## How guardrails, budgets and routing work
 
 They are configured in the dashboard and enforced at the **gateway**, not in

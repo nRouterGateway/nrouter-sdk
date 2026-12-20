@@ -389,6 +389,10 @@ export function isCacheMiss(meta: ResponseMeta): boolean {
   return meta.responseCache === 'miss';
 }
 
+export function isCacheBypass(meta: ResponseMeta): boolean {
+  return meta.responseCache === 'bypass';
+}
+
 /** Age in seconds of a response-cache hit, or 0 if absent or not a hit. */
 export function cacheAgeSeconds(meta: ResponseMeta): number {
   return meta.responseCacheAge ?? 0;

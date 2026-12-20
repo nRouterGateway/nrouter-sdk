@@ -1084,7 +1084,49 @@ final class ContractTests: XCTestCase {
 
         XCTAssertTrue(meta.isCacheHit)
         XCTAssertFalse(meta.isCacheMiss)
+        XCTAssertFalse(meta.isCacheBypass)
         XCTAssertEqual(meta.cacheAgeSeconds, 42)
+
+        let bypassMeta = NRouterResponseMeta { name in
+            name == "x-nr-response-cache" ? "bypass" : nil
+        }
+        XCTAssertEqual(bypassMeta.responseCache, "bypass")
+        XCTAssertTrue(bypassMeta.isCacheBypass)
+        XCTAssertFalse(bypassMeta.isCacheHit)
+        XCTAssertFalse(bypassMeta.isCacheMiss)
+        XCTAssertNil(bypassMeta.responseCacheAge)
+        XCTAssertEqual(bypassMeta.cacheAgeSeconds, 0)
+
+        let extra = try! buildExtraBody(
+            NRouterFeatureOptions(
+                promptTemplateID: "tpl-1",
+                promptVersionID: "ver-1",
+                promptVariables: ["user": "alice"],
+                webSearch: true,
+                cache: false,
+                fallbacks: ["openai/gpt-5.4-nano"],
+                optimize: "cost",
+                costBand: "low",
+                guardrails: ["pii-block"],
+                host: "azure"
+            )
+        )
+        XCTAssertEqual(extra["nrouter_prompt_template_id"] as? String, "tpl-1")
+        XCTAssertEqual(extra["nrouter_prompt_version_id"] as? String, "ver-1")
+        XCTAssertEqual(extra["nrouter_web_search"] as? Bool, true)
+        XCTAssertEqual(extra["nrouter_cache"] as? Bool, false)
+        XCTAssertEqual(extra["nrouter_fallbacks"] as? [String], ["openai/gpt-5.4-nano"])
+        XCTAssertEqual(extra["nrouter_optimize"] as? String, "cost")
+        XCTAssertEqual(extra["nrouter_cost_band"] as? String, "low")
+        XCTAssertEqual(extra["nrouter_guardrails"] as? [String], ["pii-block"])
+        XCTAssertEqual(extra["nrouter_host"] as? String, "azure")
+
+        let defaultCacheExtra = try! buildExtraBody(NRouterFeatureOptions(cache: true))
+        XCTAssertNil(defaultCacheExtra["nrouter_cache"])
+        XCTAssertThrowsError(try buildExtraBody(NRouterFeatureOptions(optimize: "turbo")))
+        XCTAssertThrowsError(try buildExtraBody(NRouterFeatureOptions(costBand: "ultra")))
+        XCTAssertThrowsError(try buildExtraBody(NRouterFeatureOptions(promptVersionID: "v1")))
+        XCTAssertThrowsError(try vetExtra(["organization_id": "org_1"]))
     }
 
     func testMediaAudioAndVideoHelpers() async throws {

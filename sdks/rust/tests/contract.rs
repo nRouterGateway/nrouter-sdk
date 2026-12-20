@@ -258,10 +258,22 @@ fn a_priced_response_parses_its_numbers() {
     assert!(meta.is_priced());
     assert!(meta.is_cache_hit());
     assert!(!meta.is_cache_miss());
+    assert!(!meta.is_cache_bypass());
     assert_eq!(meta.input_tokens, Some(11));
     assert_eq!(meta.output_tokens, Some(22));
     assert_eq!(meta.response_cache.as_deref(), Some("hit"));
     assert_eq!(meta.response_cache_age, Some(7));
+
+    let bypass_meta = ResponseMeta::from_lookup(|n| match n {
+        "x-nr-response-cache" => Some("bypass".into()),
+        _ => None,
+    });
+    assert_eq!(bypass_meta.response_cache.as_deref(), Some("bypass"));
+    assert!(bypass_meta.is_cache_bypass());
+    assert!(!bypass_meta.is_cache_hit());
+    assert!(!bypass_meta.is_cache_miss());
+    assert_eq!(bypass_meta.response_cache_age, None);
+    assert_eq!(bypass_meta.cache_age_seconds(), 0);
     assert_eq!(
         meta.budget_warning.as_deref(),
         Some("org soft_budget 80.00/100.00")

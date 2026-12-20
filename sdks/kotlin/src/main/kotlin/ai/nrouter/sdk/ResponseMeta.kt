@@ -65,7 +65,7 @@ public data class NRouterResponseMeta(
     val guardrails: String? = null,
     /** On a 401, the gateway's stable reason. */
     val authReason: String? = null,
-    /** `hit` or `miss`; absent when the response cache did not participate. */
+    /** `hit`, `miss`, or `bypass`; absent when the response cache did not participate. */
     val responseCache: String? = null,
     /** Age in seconds of a response-cache hit. */
     val responseCacheAge: Long? = null,
@@ -111,6 +111,9 @@ public data class NRouterResponseMeta(
 
     /** True when the response was a cache miss. */
     val isCacheMiss: Boolean get() = responseCache == "miss"
+
+    /** True when the response cache was bypassed. */
+    val isCacheBypass: Boolean get() = responseCache == "bypass"
 
     /** Age in seconds of a cached response, or 0 if not cached or absent. */
     val cacheAgeSeconds: Long get() = responseCacheAge ?: 0L

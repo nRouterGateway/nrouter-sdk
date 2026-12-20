@@ -99,8 +99,8 @@ type ResponseMeta struct {
 	// a 401, e.g. "key_route_not_allowed".
 	AuthReason string
 
-	// ResponseCache is "hit" or "miss"; empty when the response cache did not
-	// participate at all (streaming and the non-text modalities bypass it).
+	// ResponseCache is "hit", "miss", or "bypass"; empty when the response cache did not
+	// participate at all (unconfigured or disabled platform feature).
 	ResponseCache string
 
 	// ResponseCacheAge is whole seconds since a cached response was produced.
@@ -124,7 +124,7 @@ type ResponseMeta struct {
 	AllowanceReset *uint64
 
 	// Compression is the prompt compression outcome: "applied", "not_requested",
-	// "off", or "skipped". Empty on cache hits and refusals.
+	// "off", or "skipped" ("skipped" on cache hits; empty on refusals).
 	Compression string
 
 	// Routing is which chain entry answered: "direct" for the first entry,
@@ -297,6 +297,11 @@ func (m ResponseMeta) IsCacheHit() bool {
 // IsCacheMiss reports whether the response cache was queried but missed.
 func (m ResponseMeta) IsCacheMiss() bool {
 	return m.ResponseCache == "miss"
+}
+
+// IsCacheBypass reports whether the response cache was bypassed.
+func (m ResponseMeta) IsCacheBypass() bool {
+	return m.ResponseCache == "bypass"
 }
 
 // CacheAgeSeconds returns the cached age in seconds, or 0 if absent.

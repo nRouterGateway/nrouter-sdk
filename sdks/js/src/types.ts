@@ -94,7 +94,7 @@ export interface ResponseMeta {
   guardrails: string | null;
   /** The gateway's stable reason for refusing a virtual key on a 401. */
   authReason: string | null;
-  /** `hit` or `miss`; null when the response cache did not participate. */
+  /** `hit`, `miss`, or `bypass`; null when the response cache did not participate. */
   responseCache: string | null;
   /** Whole seconds since a cached response was produced. Hits only. */
   responseCacheAge: number | null;

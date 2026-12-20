@@ -278,9 +278,9 @@ Do not trigger budget/auth/rate-limit/account-changing tests unless explicitly s
 
 Run three requests:
 
-- Request A: normal request → expect `MISS`
-- Request B: identical request → expect `HIT`
-- Request C: same request with cache bypass → expect `BYPASS`
+- Request A: normal request → expect `miss`
+- Request B: identical request → expect `hit`
+- Request C: same request with cache bypass → expect `bypass`
 
 Do not infer cache state from latency. Only use explicit cache metadata.
 
@@ -292,7 +292,7 @@ Run a 3-request cache sequence using the packed npm SDK:
 2. identical repeat
 3. explicit bypass
 Capture request IDs and explicit cache metadata.
-Expected: MISS -> HIT -> BYPASS.
+Expected: miss -> hit -> bypass.
 Do not infer cache state from latency.
 ```
 
@@ -433,7 +433,7 @@ Verify:
 
 - first = MISS
 - second = HIT
-- third = BYPASS
+- third = bypass
 
 If Dashboard displays `—` for bypass, inspect the request detail before calling it a bug.
 
@@ -478,7 +478,7 @@ Update the final report manually with these items:
 4. **Performance** — Add actual total/success/error/error-rate values after manual check.
 5. **Advanced Errors** — Add exact results for 400/404/routing failures.
 6. **Guardrails** — Add Dashboard result for blocked request.
-7. **Cache** — Add Dashboard MISS/HIT/BYPASS result.
+7. **Cache** — Add Dashboard miss/hit/bypass result.
 8. **Billing** — Add one exact cost reconciliation example.
 9. **Routing** — Keep `nrouter-auto` classified as routing/configuration unless evidence changes.
 10. **R** — Remove R environment notes from the JS-only executive summary.
@@ -519,7 +519,7 @@ Flow:
 6. install tarball in fresh external consumer
 7. run core live APIs with maxRetries: 0
 8. run safe error matrix
-9. run cache MISS/HIT/BYPASS
+9. run cache miss/hit/bypass
 10. run guardrail control/block
 11. run routing/model checks
 12. output exact request IDs and expected Dashboard values

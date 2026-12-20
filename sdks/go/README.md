@@ -106,7 +106,7 @@ field is a pointer, deliberately:
 | `BudgetWarning` | `x-nr-budget-warning` | no soft budget was crossed (`<scope> soft_budget <spend>/<ceiling>` when one was) |
 | `Guardrails` | `x-nr-guardrails` | this response makes no guardrail claim — never "none", which is an explicit token |
 | `AuthReason` | `x-nr-auth-reason` | — |
-| `ResponseCache` / `ResponseCacheAge` | `x-nr-response-cache*` | the cache did not participate |
+| `ResponseCache` / `ResponseCacheAge` | `x-nr-response-cache`, `x-nr-response-cache-age` | `hit`, `miss`, `bypass`, and age in seconds on hits (empty when the cache did not participate) |
 | `FundingSource` | `x-nr-funding-source` | funding source (`allowance`, `credits`, `promo`, `hack`, or `byok`) |
 | `PotFallback` | `x-nr-pot-fallback` | no pot-to-paid fallback occurred; set only when a promotional or hackathon model fell back to prepaid credits with organization consent |
 
@@ -251,6 +251,10 @@ nothing is reserved and nothing is spent; this SDK refuses an over-long slice
 locally so you do not pay a round trip to learn the ceiling.
 
 A nil or empty slice means *no selection* and is omitted rather than sent.
+
+## Response cache
+
+Buffered text requests participate in nRouter's tenant-isolated response cache by default (`nrouter_cache: true`). Pass `Cache: &noCache` (with `noCache := false`) to `BuildExtraBody(FeatureOptions{...})` to emit `nrouter_cache: false` and force upstream provider egress. Streaming calls and non-text routes always bypass. Inspect outcomes via `meta.ResponseCache` (`"hit"`, `"miss"`, `"bypass"`, or `""`), `meta.ResponseCacheAge` (`x-nr-response-cache-age`, seconds on hits), and `meta.IsCacheHit()` / `meta.IsCacheMiss()` / `meta.IsCacheBypass()`.
 
 ## How guardrails, budgets and routing work
 
