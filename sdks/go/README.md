@@ -105,7 +105,7 @@ field is a pointer, deliberately:
 | `CacheReadTokens` / `CacheWriteTokens` | `x-nr-cache-*-tokens` | zero, so omitted |
 | `LimitSource` | `x-nr-limit-source` | the gateway did not say which limit |
 | `BudgetWarning` | `x-nr-budget-warning` | no soft budget was crossed (`<scope> soft_budget <spend>/<ceiling>` when one was) |
-| `Guardrails` | `x-nr-guardrails` | this response makes no guardrail claim — never "none", which is an explicit token |
+| `Guardrails` | `x-nr-guardrails` | Closed `GuardrailStatus` posture tokens (`none`, `monitor`, `redacted`, `pass`, `partial`, `blocked`, `unavailable`); empty string means this response makes no guardrail claim — never `none`, which is an explicit token |
 | `AuthReason` | `x-nr-auth-reason` | — |
 | `ResponseCache` / `ResponseCacheAge` | `x-nr-response-cache`, `x-nr-response-cache-age` | `hit`, `miss`, `bypass`, and age in seconds on hits (empty when the cache did not participate) |
 | `FundingSource` | `x-nr-funding-source` | funding source (`allowance`, `credits`, `promo`, `hack`, or `byok`) |
@@ -223,9 +223,13 @@ python3 ../../conformance/check_conformance.py
 
 ## Per-request routing and guardrail overrides
 
-Four `FeatureOptions` fields reach the gateway's per-request overrides. All are
-text wires only (chat completions, completions, messages, responses);
-`Optimize` and `CostBand` apply to `nrouter/auto`, which is served on chat
+Four `FeatureOptions` fields reach the gateway's per-request overrides.
+`Guardrails` (`nrouter_guardrails`) applies across all 12 guardrail-bearing POST
+routes (`/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/v1/responses`,
+`/v1/messages/count_tokens`, `/v1/decisions`, `/v1/embeddings`, `/v1/images/generations`,
+`/v1/videos`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/audio/translations`);
+`Fallbacks` applies to the four text wires (chat completions, completions, messages,
+responses); `Optimize` and `CostBand` apply to `nrouter/auto`, which is served on chat
 completions, messages and responses only (legacy completions answers `404`).
 
 | Field | Wire field | Notes |

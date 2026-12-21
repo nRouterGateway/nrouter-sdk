@@ -411,11 +411,13 @@ All endpoints route through `https://api.nrouter.ai/v1`:
 ## Per-request routing and guardrail overrides
 
 Four options on `client.nrouter.chat()` reach the gateway's per-request overrides.
-`guardrails` (`nrouter_guardrails`) also applies on `POST /v1/decisions` and multipart
-audio uploads (`/v1/audio/transcriptions`, `/v1/audio/translations`); `fallbacks`
-applies to the four text wires (chat completions, completions, messages, responses);
-`optimize` and `cost_band` apply to `nrouter/auto`, which is served on chat
-completions, messages and responses only (legacy completions answers `404`).
+`guardrails` (`nrouter_guardrails`) applies across all 12 guardrail-bearing POST
+routes (`/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/v1/responses`,
+`/v1/messages/count_tokens`, `/v1/decisions`, `/v1/embeddings`, `/v1/images/generations`,
+`/v1/videos`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/audio/translations`);
+`fallbacks` applies to the four text wires (chat completions, completions, messages,
+responses); `optimize` and `cost_band` apply to `nrouter/auto`, which is served on
+chat completions, messages and responses only (legacy completions answers `404`).
 
 | Option | Wire field | Notes |
 |---|---|---|
@@ -503,6 +505,11 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
   injection protection, secret and keyword scanning, pre-call and post-call.
+  `client.last_response.guardrails` reads `x-nr-guardrails` against the closed
+  `GuardrailStatus` posture tokens (`none`, `monitor`, `redacted`, `pass`,
+  `partial`, `blocked`, `unavailable`; `None` means no guardrail claim, never
+  `none`). Per-request `guardrails` (`nrouter_guardrails`, up to 8 org-owned
+  ids or names) is add-only across all 12 guardrail-bearing POST routes.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.

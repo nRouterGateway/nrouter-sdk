@@ -284,7 +284,7 @@ The method column is the spec's canonical name; each language spells it in its o
 
 ### Per-request options
 
-Also from the spec (`request_headers`, `extra_body_fields`). `nrouter_host` applies to JSON wires (and the `x-nr-host` request header applies across wires), and `nrouter_guardrails` applies to text wires, `POST /v1/decisions`, and multipart audio uploads (`/v1/audio/transcriptions`, `/v1/audio/translations`). The remaining text-routing fields (`nrouter_cache`, `nrouter_fallbacks`, `nrouter_web_search`, `nrouter_prompt_*`) apply to the four text wires; `nrouter_optimize` and `nrouter_cost_band` apply to `nrouter/auto`, which is served on `/v1/chat/completions`, `/v1/messages` and `/v1/responses` only (`/v1/completions` answers `404`).
+Also from the spec (`request_headers`, `extra_body_fields`). `nrouter_host` applies to JSON wires (and the `x-nr-host` request header applies across wires), and `nrouter_guardrails` applies to all 12 guardrail-bearing POST routes (`/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/v1/responses`, `/v1/messages/count_tokens`, `/v1/decisions`, `/v1/embeddings`, `/v1/images/generations`, `/v1/videos`, `/v1/audio/speech`, `/v1/audio/transcriptions`, and `/v1/audio/translations`). The remaining text-routing fields (`nrouter_cache`, `nrouter_fallbacks`, `nrouter_web_search`, `nrouter_prompt_*`) apply to the four text wires; `nrouter_optimize` and `nrouter_cost_band` apply to `nrouter/auto`, which is served on `/v1/chat/completions`, `/v1/messages` and `/v1/responses` only (`/v1/completions` answers `404`).
 
 | Option | Where | What it does |
 |---|---|---|

@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const meta = require('../dist/meta');
-const { HEADER_NAMES } = require('../dist/types');
+const { HEADER_NAMES, GUARDRAIL_STATUS, GUARDRAIL_STATUS_VALUES } = require('../dist/types');
 
 // DERIVED, never a literal. The count used to sit here as `15` and was a third
 // snapshot of a set that already has two: the spec and HEADER_NAMES. It rotted
@@ -406,6 +406,8 @@ test('every x-nr-guardrails posture token in the spec reaches meta.guardrails ve
   for (const token of header.values ?? []) {
     assert.equal(metaFromHeaders({ 'x-nr-guardrails': token }).guardrails, token, token);
   }
+  assert.deepEqual([...GUARDRAIL_STATUS_VALUES], header.values);
+  assert.deepEqual(Object.values(GUARDRAIL_STATUS).sort(), [...(header.values ?? [])].sort());
   // Absence is "no claim", never the explicit token `none`.
   assert.equal(metaFromHeaders({ 'x-nr-request-id': 'r' }).guardrails, null);
   // Case-sensitive by contract: the SDK must not fold an unknown token onto a known one.

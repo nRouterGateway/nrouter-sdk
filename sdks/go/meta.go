@@ -147,6 +147,30 @@ type ResponseMeta struct {
 	DeprecationNotice string
 }
 
+// GuardrailStatus is a closed-set wire token from the x-nr-guardrails response header.
+type GuardrailStatus = string
+
+const (
+	GuardrailStatusNone        GuardrailStatus = "none"
+	GuardrailStatusMonitor     GuardrailStatus = "monitor"
+	GuardrailStatusRedacted    GuardrailStatus = "redacted"
+	GuardrailStatusPass        GuardrailStatus = "pass"
+	GuardrailStatusPartial     GuardrailStatus = "partial"
+	GuardrailStatusBlocked     GuardrailStatus = "blocked"
+	GuardrailStatusUnavailable GuardrailStatus = "unavailable"
+)
+
+// GuardrailStatusValues lists the closed set of x-nr-guardrails posture tokens.
+var GuardrailStatusValues = []string{
+	GuardrailStatusNone,
+	GuardrailStatusMonitor,
+	GuardrailStatusRedacted,
+	GuardrailStatusPass,
+	GuardrailStatusPartial,
+	GuardrailStatusBlocked,
+	GuardrailStatusUnavailable,
+}
+
 // HeaderNames lists every response header this SDK reads, exactly as the
 // gateway spells them. Kept as data so callers can forward the same set
 // through their own logging or tracing layer without retyping it.

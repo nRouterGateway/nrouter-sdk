@@ -8,6 +8,7 @@ export 'src/client.dart'
 export 'src/errors.dart';
 export 'src/meta.dart'
     show
+        GuardrailStatus,
         NRouterResponseMeta,
         extractTraceHeaders,
         extractTraceHeadersFromMap,

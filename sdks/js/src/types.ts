@@ -173,6 +173,32 @@ export const HEADER_NAMES = [
 export type HeaderName = (typeof HEADER_NAMES)[number];
 
 /**
+ * Closed-set wire tokens for the `x-nr-guardrails` response header.
+ * Match exactly and case-sensitively.
+ */
+export const GUARDRAIL_STATUS_VALUES = [
+  'none',
+  'monitor',
+  'redacted',
+  'pass',
+  'partial',
+  'blocked',
+  'unavailable',
+] as const;
+
+export type GuardrailStatus = (typeof GUARDRAIL_STATUS_VALUES)[number];
+
+export const GUARDRAIL_STATUS = Object.freeze({
+  NONE: 'none',
+  MONITOR: 'monitor',
+  REDACTED: 'redacted',
+  PASS: 'pass',
+  PARTIAL: 'partial',
+  BLOCKED: 'blocked',
+  UNAVAILABLE: 'unavailable',
+} as const);
+
+/**
  * The nRouter-specific request fields, exactly as `extra_body_fields` in
  * spec/nrouter-sdk-spec.json names them. This list is closed: the gateway
  * ignores anything else, so an invented field is a silently dead option.

@@ -5,6 +5,22 @@ import java.util.List;
 
 /** The customer-visible x-nr-* response headers; the set is fixed by spec/nrouter-sdk-spec.json. */
 public final class NRouterResponseMeta {
+    /** Closed-set wire tokens for the {@code x-nr-guardrails} response header. */
+    public static final class GuardrailStatus {
+        public static final String NONE = "none";
+        public static final String MONITOR = "monitor";
+        public static final String REDACTED = "redacted";
+        public static final String PASS = "pass";
+        public static final String PARTIAL = "partial";
+        public static final String BLOCKED = "blocked";
+        public static final String UNAVAILABLE = "unavailable";
+
+        public static final List<String> VALUES = List.of(
+                NONE, MONITOR, REDACTED, PASS, PARTIAL, BLOCKED, UNAVAILABLE);
+
+        private GuardrailStatus() {}
+    }
+
     /** Every customer-visible response header this SDK parses. */
     public static final List<String> HEADER_NAMES = List.of(
             "x-nr-request-id",

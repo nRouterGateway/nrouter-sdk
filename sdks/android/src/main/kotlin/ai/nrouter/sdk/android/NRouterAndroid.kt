@@ -6,6 +6,12 @@ import ai.nrouter.sdk.NRouter
 import ai.nrouter.sdk.NRouterError
 import okhttp3.OkHttpClient
 
+/** Convenience re-export of the shared Kotlin per-request feature options builder. */
+public typealias NRouterFeatureOptions = ai.nrouter.sdk.NRouterFeatureOptions
+
+/** Convenience re-export of the closed-set `x-nr-guardrails` posture tokens. */
+public typealias GuardrailStatus = ai.nrouter.sdk.GuardrailStatus
+
 /**
  * Android entry point for the nRouter SDK.
  *
@@ -198,7 +204,11 @@ public object NRouterAndroid {
             is NRouterError.RateLimit -> "Rate limit reached. Please wait and try again."
             is NRouterError.Credit, is NRouterError.BudgetExceeded -> "Credit balance or budget limit reached."
             is NRouterError.GuardrailBlocked -> "Request blocked by safety guardrails."
-            is NRouterError.Service -> "Service temporarily unavailable. Please retry shortly."
+            is NRouterError.Service -> if (error.guardrails == ai.nrouter.sdk.GuardrailStatus.UNAVAILABLE) {
+                "Safety guardrails are temporarily unavailable. Your content was not judged; please retry shortly."
+            } else {
+                "Service temporarily unavailable. Please retry shortly."
+            }
             is NRouterError.Transport -> "Network connection error. Please check your connection."
             is NRouterError.NotFound -> "Requested resource or model was not found."
             else -> "Request failed. Please try again."
@@ -240,4 +250,13 @@ public object NRouterAndroid {
     @JvmStatic
     public fun withTraceContext(headers: Map<String, String>?, traceId: String?, sessionId: String?): Map<String, String> =
         ai.nrouter.sdk.withTraceContext(headers, traceId, sessionId)
+
+    /**
+     * Map typed [NRouterFeatureOptions] (including `guardrails` -> `nrouter_guardrails`,
+     * max 8 entries) onto the gateway's closed set of `extra_body_fields`.
+     * Delegates to [ai.nrouter.sdk.buildExtraBody].
+     */
+    @JvmStatic
+    public fun buildExtraBody(options: ai.nrouter.sdk.NRouterFeatureOptions): Map<String, Any> =
+        ai.nrouter.sdk.buildExtraBody(options)
 }

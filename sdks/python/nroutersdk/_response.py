@@ -3,7 +3,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, ClassVar
+
+
+class GuardrailStatus(str, Enum):
+    """Closed-set wire tokens for the ``x-nr-guardrails`` response header."""
+
+    NONE = "none"
+    MONITOR = "monitor"
+    REDACTED = "redacted"
+    PASS = "pass"
+    PARTIAL = "partial"
+    BLOCKED = "blocked"
+    UNAVAILABLE = "unavailable"
+
+
+GUARDRAIL_STATUS_VALUES: tuple[str, ...] = tuple(status.value for status in GuardrailStatus)
 
 
 @dataclass(frozen=True)

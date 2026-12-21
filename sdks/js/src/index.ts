@@ -33,7 +33,10 @@ export {
 // The contract: metadata, options and the wire shapes.
 export {
   HEADER_NAMES,
+  GUARDRAIL_STATUS,
+  GUARDRAIL_STATUS_VALUES,
   NROUTER_HOST_EXAMPLES,
+  type GuardrailStatus,
   type ResponseMeta,
   type HeaderName,
   type NRouterHost,

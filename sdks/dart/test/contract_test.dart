@@ -1915,5 +1915,52 @@ void main() {
         throwsA(isA<NRouterConfigurationError>()),
       );
     });
+
+    test('GuardrailStatus closed 7 tokens and guardrail error classification', () {
+      expect(
+        GuardrailStatus.values,
+        ['none', 'monitor', 'redacted', 'pass', 'partial', 'blocked', 'unavailable'],
+      );
+      for (final token in GuardrailStatus.values) {
+        final meta = NRouterResponseMeta.fromHeaders({'x-nr-guardrails': token});
+        expect(meta.guardrails, token);
+      }
+      expect(NRouterResponseMeta.fromHeaders({}).guardrails, isNull);
+
+      final notFound = NRouterError.fromCode(const NRouterErrorBody(
+        message: 'guardrail "missing" is not owned by this organization',
+        code: 'guardrail_not_found',
+        status: 400,
+      ));
+      expect(notFound, isA<NRouterRequestError>());
+      expect(notFound.isRetryable, isFalse);
+
+      final misconfigured = NRouterError.fromCode(const NRouterErrorBody(
+        message: 'guardrail rule is misconfigured',
+        code: 'guardrail_misconfigured',
+        status: 422,
+      ));
+      expect(misconfigured, isA<NRouterRequestError>());
+      expect(misconfigured.isRetryable, isFalse);
+
+      final blocked = NRouterError.fromCode(const NRouterErrorBody(
+        message: 'request blocked by a guardrail',
+        code: 'guardrail_blocked',
+        status: 400,
+        guardrails: GuardrailStatus.blocked,
+      ));
+      expect(blocked, isA<NRouterGuardrailBlockedError>());
+      expect(blocked.isRetryable, isFalse);
+
+      final unavailable = NRouterError.fromCode(const NRouterErrorBody(
+        message: 'guardrail check temporarily unavailable',
+        code: 'service_unavailable',
+        status: 503,
+        guardrails: GuardrailStatus.unavailable,
+      ));
+      expect(unavailable, isA<NRouterServiceError>());
+      expect(unavailable.guardrails, GuardrailStatus.unavailable);
+      expect(unavailable.isRetryable, isTrue);
+    });
   });
 }

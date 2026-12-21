@@ -213,6 +213,13 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
   injection protection, secret and keyword scanning, pre-call and post-call.
+  `res.meta.guardrails` (and `res.meta.guardrailStatus`) reads
+  `x-nr-guardrails` against the closed `GuardrailStatus` enum (`none`,
+  `monitor`, `redacted`, `pass`, `partial`, `blocked`, `unavailable`; `nil`
+  means no guardrail claim, never `none`). Pass per-request add-only
+  `nrouter_guardrails` (up to 8 org-owned ids or names across all 12
+  guardrail-bearing POST routes) via
+  `try buildExtraBody(NRouterFeatureOptions(guardrails: ["pii-strict"]))`.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.

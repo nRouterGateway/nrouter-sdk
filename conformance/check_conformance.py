@@ -1668,6 +1668,147 @@ def check_key_redaction(root: Path = ROOT) -> list[str]:
     return failures
 
 
+_GUARDRAIL_STATUS_TOKENS: tuple[str, ...] = (
+    "none",
+    "monitor",
+    "redacted",
+    "pass",
+    "partial",
+    "blocked",
+    "unavailable",
+)
+_GUARDRAIL_REQUIRED_TEST_CODES: tuple[str, ...] = (
+    "guardrail_blocked",
+    "guardrail_not_found",
+    "guardrail_misconfigured",
+    "service_unavailable",
+)
+_TEST_SKIP_PARTS: frozenset[str] = frozenset(
+    {"node_modules", "target", ".build", "build", ".dart_tool", "__pycache__", ".gradle", ".kotlin"}
+)
+
+
+def _sdk_test_files(root: Path, sdk: str) -> list[Path]:
+    sdk_dir = root / "sdks" / sdk
+    if not sdk_dir.exists():
+        return []
+    if sdk == "go":
+        return sorted(sdk_dir.glob("*_test.go"))
+    files: list[Path] = []
+    for path in sorted(sdk_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        rel_parts = set(path.relative_to(sdk_dir).parts)
+        if rel_parts & _TEST_SKIP_PARTS:
+            continue
+        if rel_parts & {"test", "tests", "Tests", "testthat"}:
+            files.append(path)
+    return files
+
+
+def check_guardrail_contract(root: Path = ROOT, spec: dict | None = None) -> list[str]:
+    """Pin guardrail route parity, closed posture constants, READMEs, and test coverage."""
+    spec = spec or load_spec()
+    failures: list[str] = []
+
+    expected_tokens = list(_GUARDRAIL_STATUS_TOKENS)
+    spec_tokens = (
+        spec.get("response_headers", {}).get("x-nr-guardrails", {}).get("values")
+    )
+    if spec_tokens != expected_tokens:
+        failures.append(
+            f"spec: x-nr-guardrails.values must be {expected_tokens}, got {spec_tokens!r}"
+        )
+
+    # All guardrail-bearing POST routes in supported_endpoints must be named in
+    # extra_body_fields.nrouter_guardrails.description (12 POST routes).
+    guardrail_post_routes = [
+        ep["path"]
+        for ep in spec.get("supported_endpoints", [])
+        if ep.get("method") == "POST" and "guardrails" in ep.get("features", [])
+    ]
+    gr_desc = str(
+        spec.get("extra_body_fields", {})
+        .get("nrouter_guardrails", {})
+        .get("description", "")
+    )
+    for route in guardrail_post_routes:
+        if re.search(rf"(?<![A-Za-z0-9_/\-{{}}]){re.escape(route)}(?![A-Za-z0-9_/\-{{}}])", gr_desc) is None:
+            failures.append(
+                f"spec: extra_body_fields.nrouter_guardrails.description omits guardrail-bearing POST route {route!r}"
+            )
+
+    # Closed posture token constants/enum in every SDK source.
+    for sdk, rel_paths in SDK_SOURCES.items():
+        parts = []
+        for rel in rel_paths:
+            path = root / rel
+            if path.exists():
+                parts.append(path.read_text(encoding="utf-8", errors="replace"))
+        if not parts:
+            continue
+        blob = strip_comments("\n".join(parts))
+        if sdk in WRAPPER_ONLY:
+            if "ai.nrouter.sdk.GuardrailStatus" not in blob:
+                failures.append(
+                    f"{sdk}: wrapper must re-export or reference ai.nrouter.sdk.GuardrailStatus"
+                )
+            if "ai.nrouter.sdk.buildExtraBody" not in blob:
+                failures.append(
+                    f"{sdk}: wrapper must expose buildExtraBody delegating to ai.nrouter.sdk.buildExtraBody"
+                )
+            continue
+        if not any(sym in blob for sym in ("GuardrailStatus", "GUARDRAIL_STATUS", "NROUTER_GUARDRAIL_STATUS")):
+            failures.append(
+                f"{sdk}: missing closed GuardrailStatus constant/enum definition"
+            )
+        for token in expected_tokens:
+            if re.search(rf'["\']{re.escape(token)}["\']', blob) is None:
+                failures.append(
+                    f"{sdk}: GuardrailStatus source is missing posture token {token!r}"
+                )
+
+    # README parity: root README.md + all 10 per-SDK READMEs must document
+    # `nrouter_guardrails` and every closed `x-nr-guardrails` posture token.
+    readme_targets: list[tuple[str, Path]] = [("root", root / "README.md")]
+    for sdk in sorted(SDK_SOURCES):
+        readme_targets.append((sdk, root / "sdks" / sdk / "README.md"))
+    for label, path in readme_targets:
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "nrouter_guardrails" not in text:
+            failures.append(
+                f"{label}: {path.relative_to(root)} must document `nrouter_guardrails`"
+            )
+        for token in expected_tokens:
+            if f"`{token}`" not in text and f'"{token}"' not in text and f"'{token}'" not in text:
+                failures.append(
+                    f"{label}: {path.relative_to(root)} must document x-nr-guardrails posture token `{token}`"
+                )
+
+    # Unit-test parity across all 10 SDKs for guardrail refusal codes + unavailable posture.
+    for sdk in sorted(SDK_SOURCES):
+        test_files = _sdk_test_files(root, sdk)
+        if not test_files:
+            failures.append(f"{sdk}: no unit test files found for guardrail contract coverage")
+            continue
+        test_blob = "\n".join(
+            p.read_text(encoding="utf-8", errors="replace") for p in test_files
+        )
+        for code in _GUARDRAIL_REQUIRED_TEST_CODES:
+            if code not in test_blob:
+                failures.append(
+                    f"{sdk}: unit tests do not cover guardrail error code {code!r}"
+                )
+        if "unavailable" not in test_blob:
+            failures.append(
+                f"{sdk}: unit tests do not cover x-nr-guardrails posture token 'unavailable'"
+            )
+
+    return failures
+
+
 def check(root: Path = ROOT, spec: dict | None = None) -> list[str]:
     """Return a list of failure strings; empty means conformant."""
     spec = spec or load_spec()
@@ -1830,6 +1971,7 @@ def check(root: Path = ROOT, spec: dict | None = None) -> list[str]:
         )
 
     failures.extend(check_byok_spec_contract(spec))
+    failures.extend(check_guardrail_contract(root, spec))
     failures.extend(check_key_redaction(root))
     failures.extend(check_optimize_default_contract(spec))
     route_failures, _, _ = route_coverage(root, spec)
@@ -2009,6 +2151,22 @@ def self_test() -> int:
                 }
             ),
         ),
+        (
+            "nrouter_guardrails omitting a guardrail-bearing POST route",
+            lambda d: d["extra_body_fields"]["nrouter_guardrails"].update(
+                {
+                    "description": d["extra_body_fields"]["nrouter_guardrails"]["description"].replace(
+                        "/v1/embeddings", "/v1/removed"
+                    )
+                }
+            ),
+        ),
+        (
+            "x-nr-guardrails missing redacted posture token",
+            lambda d: d["response_headers"]["x-nr-guardrails"].update(
+                {"values": ["none", "monitor", "pass", "partial", "blocked", "unavailable"]}
+            ),
+        ),
     ):
         mutated = json.loads(json.dumps(spec))
         mutate(mutated)
@@ -2037,6 +2195,9 @@ def self_test() -> int:
             copied_paths.update(paths)
         for entry in NO_OPTION_BUILDER.values():
             copied_paths.update(entry["files"])
+        for sdk in SDK_SOURCES:
+            for test_path in _sdk_test_files(ROOT, sdk):
+                copied_paths.add(str(test_path.relative_to(ROOT)))
         for rel in copied_paths:
             src = ROOT / rel
             if not src.exists():
@@ -2640,6 +2801,36 @@ def self_test() -> int:
         )
         if not any("NRouterHttpClient is missing a key-redacting" in f for f in check(root=fake_root)):
             problems.append("deleting Java NRouterHttpClient.toString() did not fail the check")
+        victim.write_text(text)
+
+        # Removing a GuardrailStatus token from an SDK source must fail the gate.
+        victim = fake_root / "sdks/r/R/meta.R"
+        text = victim.read_text(encoding="utf-8")
+        victim.write_text(
+            _mutate(text, 'redacted = "redacted",', 'redacted = "REMOVED",', problems, "R GuardrailStatus token")
+        )
+        if not any("GuardrailStatus source is missing posture token 'redacted'" in f and f.startswith("r:") for f in check(root=fake_root)):
+            problems.append("removing a GuardrailStatus token from R meta.R did not fail the check")
+        victim.write_text(text)
+
+        # Removing nrouter_guardrails from an SDK README must fail the gate.
+        victim = fake_root / "sdks/swift/README.md"
+        text = victim.read_text(encoding="utf-8")
+        victim.write_text(
+            _mutate(text, "nrouter_guardrails", "removed_guardrails", problems, "Swift README nrouter_guardrails")
+        )
+        if not any("must document `nrouter_guardrails`" in f and f.startswith("swift:") for f in check(root=fake_root)):
+            problems.append("removing nrouter_guardrails from Swift README did not fail the check")
+        victim.write_text(text)
+
+        # Removing guardrail_not_found from an SDK's unit tests must fail the gate.
+        victim = fake_root / "sdks/go/errors_test.go"
+        text = victim.read_text(encoding="utf-8")
+        if "guardrail_not_found" not in text:
+            problems.append("STALE MUTATION (Go guardrail_not_found test): token absent")
+        victim.write_text(text.replace("guardrail_not_found", "removed_code"))
+        if not any("unit tests do not cover guardrail error code 'guardrail_not_found'" in f and f.startswith("go:") for f in check(root=fake_root)):
+            problems.append("removing guardrail_not_found from Go unit tests did not fail the check")
         victim.write_text(text)
 
         # Remove a whole SDK file: must ERROR, never silently skip.

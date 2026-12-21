@@ -957,3 +957,50 @@ test_that("nrouter_build_extra_body maps all 10 extra_body_fields and validates 
   expect_error(nrouter_build_extra_body(prompt_version_id = "v1"), class = "nrouter_configuration_error")
   expect_error(nrouter_vet_extra(list(organization_id = "org_1")), class = "nrouter_configuration_error")
 })
+
+test_that("NROUTER_GUARDRAIL_STATUS closed 7 tokens and guardrail error codes classify accurately", {
+  expect_equal(
+    unname(NROUTER_GUARDRAIL_STATUS),
+    c("none", "monitor", "redacted", "pass", "partial", "blocked", "unavailable")
+  )
+  for (token in unname(NROUTER_GUARDRAIL_STATUS)) {
+    meta <- nrouter_meta(list("x-nr-guardrails" = token))
+    expect_equal(meta$guardrails, token)
+  }
+  expect_null(nrouter_meta(list())$guardrails)
+
+  not_found <- nrouter_error_from_payload(
+    400L,
+    list(error = list(message = 'guardrail "missing" is not owned by this organization', code = "guardrail_not_found")),
+    nrouter_meta(list())
+  )
+  expect_s3_class(not_found, "nrouter_request_error")
+  expect_equal(not_found$code, "guardrail_not_found")
+  expect_false(nrouter_is_retryable(not_found))
+
+  misconfigured <- nrouter_error_from_payload(
+    422L,
+    list(error = list(message = "guardrail rule is misconfigured", code = "guardrail_misconfigured")),
+    nrouter_meta(list())
+  )
+  expect_s3_class(misconfigured, "nrouter_request_error")
+  expect_false(nrouter_is_retryable(misconfigured))
+
+  blocked <- nrouter_error_from_payload(
+    400L,
+    list(error = list(message = "request blocked by a guardrail", code = "guardrail_blocked")),
+    nrouter_meta(list("x-nr-guardrails" = NROUTER_GUARDRAIL_STATUS[["blocked"]]))
+  )
+  expect_s3_class(blocked, "nrouter_guardrail_blocked_error")
+  expect_equal(blocked$guardrails, "blocked")
+  expect_false(nrouter_is_retryable(blocked))
+
+  unavailable <- nrouter_error_from_payload(
+    503L,
+    list(error = list(message = "guardrail check temporarily unavailable", code = "service_unavailable")),
+    nrouter_meta(list("x-nr-guardrails" = NROUTER_GUARDRAIL_STATUS[["unavailable"]]))
+  )
+  expect_s3_class(unavailable, "nrouter_service_error")
+  expect_equal(unavailable$guardrails, "unavailable")
+  expect_true(nrouter_is_retryable(unavailable))
+})

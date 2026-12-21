@@ -1,5 +1,27 @@
 package ai.nrouter.sdk
 
+/** Closed-set wire tokens for the `x-nr-guardrails` response header. */
+public object GuardrailStatus {
+    public const val NONE: String = "none"
+    public const val MONITOR: String = "monitor"
+    public const val REDACTED: String = "redacted"
+    public const val PASS: String = "pass"
+    public const val PARTIAL: String = "partial"
+    public const val BLOCKED: String = "blocked"
+    public const val UNAVAILABLE: String = "unavailable"
+
+    @JvmField
+    public val VALUES: List<String> = listOf(
+        NONE,
+        MONITOR,
+        REDACTED,
+        PASS,
+        PARTIAL,
+        BLOCKED,
+        UNAVAILABLE,
+    )
+}
+
 /**
  * Per-request metadata carried on the `x-nr-*` response headers.
  *

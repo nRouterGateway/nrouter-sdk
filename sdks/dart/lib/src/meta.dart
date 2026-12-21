@@ -1,5 +1,26 @@
 import 'errors.dart';
 
+/// Closed-set wire tokens for the `x-nr-guardrails` response header.
+abstract final class GuardrailStatus {
+  static const String none = 'none';
+  static const String monitor = 'monitor';
+  static const String redacted = 'redacted';
+  static const String pass = 'pass';
+  static const String partial = 'partial';
+  static const String blocked = 'blocked';
+  static const String unavailable = 'unavailable';
+
+  static const List<String> values = [
+    none,
+    monitor,
+    redacted,
+    pass,
+    partial,
+    blocked,
+    unavailable,
+  ];
+}
+
 /// Per-request metadata carried on the `x-nr-*` response headers.
 ///
 /// Every field is nullable on purpose. The gateway omits a header rather than

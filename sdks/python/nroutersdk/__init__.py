@@ -40,7 +40,12 @@ from nroutersdk._options import (
     HostName,
     format_host,
 )
-from nroutersdk._response import BudgetWarningInfo, nRouterResponseMeta
+from nroutersdk._response import (
+    GUARDRAIL_STATUS_VALUES,
+    BudgetWarningInfo,
+    GuardrailStatus,
+    nRouterResponseMeta,
+)
 from nroutersdk._unsupported import nRouterUnsupportedError
 from nroutersdk._version import __version__
 from nroutersdk.decisions import (
@@ -136,6 +141,8 @@ __all__ = [
     "DecisionTextPart",
     "DecisionUsage",
     "DEFAULT_MODEL",
+    "GUARDRAIL_STATUS_VALUES",
+    "GuardrailStatus",
     "HOST_EXAMPLES",
     "HostName",
     "PROMPT_TEMPLATE_ID_FIELD",

@@ -781,21 +781,20 @@ fn guardrail_not_found_with_a_guardrail_message_is_still_a_request_error() {
 fn every_guardrail_posture_token_reaches_the_metadata_verbatim() {
     // spec response_headers.x-nr-guardrails.values; case-sensitive, and an
     // absent header is "no claim" (None), never the explicit token `none`.
-    for token in [
-        "none",
-        "monitor",
-        "redacted",
-        "pass",
-        "partial",
-        "blocked",
-        "unavailable",
-    ] {
+    for token in nrouter::GUARDRAIL_STATUS_VALUES {
         let meta = ResponseMeta::from_lookup(|n| match n {
             "x-nr-guardrails" => Some(token.into()),
             _ => None,
         });
         assert_eq!(meta.guardrails.as_deref(), Some(token));
+        let parsed = meta
+            .guardrail_status()
+            .expect("closed-set token must parse");
+        assert_eq!(parsed.as_str(), token);
     }
+    assert_eq!(nrouter::GuardrailStatus::ALL.len(), 7);
+    assert_eq!(nrouter::GuardrailStatus::from_wire("Blocked"), None);
+    assert_eq!(ResponseMeta::from_lookup(|_| None).guardrail_status(), None);
     assert_eq!(ResponseMeta::from_lookup(|_| None).guardrails, None);
 }
 

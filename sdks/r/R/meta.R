@@ -72,8 +72,8 @@ nrouter_meta <- function(headers = list()) {
       cache_read_tokens  = get_num("x-nr-cache-read-tokens"),
       cache_write_tokens = get_num("x-nr-cache-write-tokens"),
       limit_source       = get_chr("x-nr-limit-source"),
-      # Posture only: `none`|`monitor`|`pass`|`partial`|`blocked`, matched
-      # exactly and case-sensitively. NULL is "no guardrail claim made",
+      # Posture only: `none`|`monitor`|`redacted`|`pass`|`partial`|`blocked`|`unavailable`,
+      # matched exactly and case-sensitively. NULL is "no guardrail claim made",
       # never "no guardrail applied" — that is the explicit "none".
       guardrails         = get_chr("x-nr-guardrails"),
       budget_warning     = get_chr("x-nr-budget-warning"),
@@ -99,6 +99,19 @@ nrouter_meta <- function(headers = list()) {
     )
   )
 }
+
+#' Closed-set wire tokens for the \code{x-nr-guardrails} response header
+#'
+#' @export
+NROUTER_GUARDRAIL_STATUS <- c(
+  none = "none",
+  monitor = "monitor",
+  redacted = "redacted",
+  pass = "pass",
+  partial = "partial",
+  blocked = "blocked",
+  unavailable = "unavailable"
+)
 
 #' Every response header this SDK reads
 #'

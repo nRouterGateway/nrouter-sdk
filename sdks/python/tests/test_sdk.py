@@ -191,3 +191,22 @@ async def test_async_rejects_traversal_and_injection_before_network(bad_id: str)
         with pytest.raises(nRouterConfigurationError):
             await client.models.retrieve(bad_id)
     assert seen == []
+
+
+def test_guardrail_status_closed_seven_tokens():
+    from nroutersdk import GUARDRAIL_STATUS_VALUES, GuardrailStatus, nRouterResponseMeta
+
+    assert GUARDRAIL_STATUS_VALUES == (
+        "none",
+        "monitor",
+        "redacted",
+        "pass",
+        "partial",
+        "blocked",
+        "unavailable",
+    )
+    for status in GuardrailStatus:
+        meta = nRouterResponseMeta.from_headers({"x-nr-guardrails": status.value})
+        assert meta.guardrails == status
+        assert meta.guardrails == status.value
+    assert nRouterResponseMeta.from_headers({}).guardrails is None

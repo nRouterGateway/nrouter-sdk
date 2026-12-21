@@ -54,3 +54,58 @@ func TestRedactKeysMasksBearerAndJWTIdempotently(t *testing.T) {
 		t.Fatalf("FormatError leaked secret: %s", FormatError(err))
 	}
 }
+
+func TestGuardrailStatusClosedSevenTokensAndErrors(t *testing.T) {
+	wantTokens := []string{
+		GuardrailStatusNone,
+		GuardrailStatusMonitor,
+		GuardrailStatusRedacted,
+		GuardrailStatusPass,
+		GuardrailStatusPartial,
+		GuardrailStatusBlocked,
+		GuardrailStatusUnavailable,
+	}
+	if len(GuardrailStatusValues) != 7 {
+		t.Fatalf("expected 7 GuardrailStatusValues, got %d", len(GuardrailStatusValues))
+	}
+	for i, token := range wantTokens {
+		if GuardrailStatusValues[i] != token {
+			t.Fatalf("GuardrailStatusValues[%d] = %q, want %q", i, GuardrailStatusValues[i], token)
+		}
+		meta := MetaFromLookup(func(name string) string {
+			if name == "x-nr-guardrails" {
+				return token
+			}
+			return ""
+		})
+		if meta.Guardrails != token {
+			t.Fatalf("Meta.Guardrails = %q, want %q", meta.Guardrails, token)
+		}
+	}
+	if empty := MetaFromLookup(func(string) string { return "" }); empty.Guardrails != "" {
+		t.Fatalf("absent x-nr-guardrails must be empty, got %q", empty.Guardrails)
+	}
+
+	if got := classify("guardrail_not_found", "guardrail \"missing\" is not owned by this organization", 400); got != KindRequest {
+		t.Fatalf("guardrail_not_found classified as %q, want %q", got, KindRequest)
+	}
+	if got := classify("guardrail_misconfigured", "guardrail rule is misconfigured", 422); got != KindRequest {
+		t.Fatalf("guardrail_misconfigured classified as %q, want %q", got, KindRequest)
+	}
+	if got := classify("guardrail_blocked", "blocked", 400); got != KindGuardrailBlocked {
+		t.Fatalf("guardrail_blocked classified as %q, want %q", got, KindGuardrailBlocked)
+	}
+	if got := classify("service_unavailable", "guardrail check unavailable", 503); got != KindService {
+		t.Fatalf("service_unavailable classified as %q, want %q", got, KindService)
+	}
+	unavailErr := &Error{
+		Kind:       KindService,
+		Code:       "service_unavailable",
+		Status:     503,
+		Guardrails: GuardrailStatusUnavailable,
+		Message:    "guardrail check unavailable",
+	}
+	if !unavailErr.IsRetryable() {
+		t.Fatalf("503 service_unavailable with x-nr-guardrails: unavailable must be retryable")
+	}
+}

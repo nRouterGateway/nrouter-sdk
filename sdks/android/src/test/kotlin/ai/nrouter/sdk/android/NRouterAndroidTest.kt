@@ -573,15 +573,62 @@ class NRouterAndroidTest {
         assertFalse(bypassMeta.isCacheHit)
         assertFalse(bypassMeta.isCacheMiss)
 
-        val extra = ai.nrouter.sdk.buildExtraBody(
-            ai.nrouter.sdk.NRouterFeatureOptions(
+        val extra = NRouterAndroid.buildExtraBody(
+            NRouterFeatureOptions(
                 cache = false,
                 optimize = "balanced",
+                guardrails = listOf("pii-redact"),
                 host = "openai",
             )
         )
         assertEquals(false, extra["nrouter_cache"])
         assertEquals("balanced", extra["nrouter_optimize"])
+        assertEquals(listOf("pii-redact"), extra["nrouter_guardrails"])
         assertEquals("openai", extra["nrouter_host"])
+    }
+
+    @Test
+    fun `Android re-exports GuardrailStatus and distinguishes guardrail unavailable service errors`() {
+        assertEquals(
+            listOf("none", "monitor", "redacted", "pass", "partial", "blocked", "unavailable"),
+            GuardrailStatus.VALUES,
+        )
+        for (token in GuardrailStatus.VALUES) {
+            val meta = ai.nrouter.sdk.NRouterResponseMeta.fromLookup { if (it == "x-nr-guardrails") token else null }
+            assertEquals(token, meta.guardrails)
+        }
+
+        val blocked = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody(
+                message = "blocked by guardrail",
+                code = "guardrail_blocked",
+                status = 400,
+                guardrails = GuardrailStatus.BLOCKED,
+            ),
+        )
+        assertTrue(blocked is NRouterError.GuardrailBlocked)
+        assertEquals("Request blocked by safety guardrails.", NRouterAndroid.formatUserMessage(blocked))
+
+        val guardrailUnavailable = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody(
+                message = "guardrail check temporarily unavailable",
+                code = "service_unavailable",
+                status = 503,
+                guardrails = GuardrailStatus.UNAVAILABLE,
+            ),
+        )
+        assertTrue(guardrailUnavailable is NRouterError.Service)
+        val unavailableMsg = NRouterAndroid.formatUserMessage(guardrailUnavailable)
+        assertTrue(unavailableMsg.contains("guardrails", ignoreCase = true), unavailableMsg)
+        assertTrue(unavailableMsg.contains("retry", ignoreCase = true), unavailableMsg)
+
+        val genericService = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody(
+                message = "upstream unavailable",
+                code = "service_unavailable",
+                status = 503,
+            ),
+        )
+        assertEquals("Service temporarily unavailable. Please retry shortly.", NRouterAndroid.formatUserMessage(genericService))
     }
 }
