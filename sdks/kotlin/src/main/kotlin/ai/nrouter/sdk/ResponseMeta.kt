@@ -1,5 +1,47 @@
 package ai.nrouter.sdk
 
+/** Closed-set wire tokens for the `x-nr-guardrails` response header. */
+public object GuardrailStatus {
+    public const val NONE: String = "none"
+    public const val MONITOR: String = "monitor"
+    public const val REDACTED: String = "redacted"
+    public const val PASS: String = "pass"
+    public const val PARTIAL: String = "partial"
+    public const val BLOCKED: String = "blocked"
+    public const val UNAVAILABLE: String = "unavailable"
+
+    @JvmField
+    public val VALUES: List<String> = listOf(
+        NONE,
+        MONITOR,
+        REDACTED,
+        PASS,
+        PARTIAL,
+        BLOCKED,
+        UNAVAILABLE,
+    )
+}
+
+/** Closed-set wire tokens for the `x-nr-compression` response header. */
+public object CompressionStatus {
+    public const val APPLIED: String = "applied"
+    public const val NOT_REQUESTED: String = "not_requested"
+    public const val OFF: String = "off"
+    public const val SKIPPED: String = "skipped"
+
+    @JvmField
+    public val VALUES: List<String> = listOf(
+        APPLIED,
+        NOT_REQUESTED,
+        OFF,
+        SKIPPED,
+    )
+
+    /** Exact case-sensitive parser; returns null for absent or unrecognized tokens. */
+    @JvmStatic
+    public fun parse(value: String?): String? = if (value != null && value in VALUES) value else null
+}
+
 /**
  * Per-request metadata carried on the `x-nr-*` response headers.
  *
@@ -216,6 +258,10 @@ public data class NRouterResponseMeta(
             )
         }
     }
+
+    /** Exact case-sensitive parsed value of `x-nr-compression`, or null if absent/unknown. */
+    public val compressionStatus: String?
+        get() = CompressionStatus.parse(compression)
 }
 
 /**

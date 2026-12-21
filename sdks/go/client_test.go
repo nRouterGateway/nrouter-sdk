@@ -1890,7 +1890,7 @@ func TestTagsAndCompressHeaders(t *testing.T) {
 	client, err := New(testKey,
 		WithBaseURL(srv.URL),
 		WithTags("env:test,team:core"),
-		WithCompress("target_ratio:0.5"),
+		WithCompress("on"),
 	)
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
@@ -1904,8 +1904,19 @@ func TestTagsAndCompressHeaders(t *testing.T) {
 	if receivedTags != "env:test,team:core" {
 		t.Errorf("expected x-nr-tags 'env:test,team:core', got %q", receivedTags)
 	}
-	if receivedCompress != "target_ratio:0.5" {
-		t.Errorf("expected x-nr-compress 'target_ratio:0.5', got %q", receivedCompress)
+	if receivedCompress != "on" {
+		t.Errorf("expected x-nr-compress 'on', got %q", receivedCompress)
+	}
+
+	clientOff, err := New(testKey, WithBaseURL(srv.URL), WithCompress("off"))
+	if err != nil {
+		t.Fatalf("failed to create off client: %v", err)
+	}
+	if _, err := clientOff.Models(context.Background()); err != nil {
+		t.Fatalf("Models request (compress=off) failed: %v", err)
+	}
+	if receivedCompress != "off" {
+		t.Errorf("expected x-nr-compress 'off', got %q", receivedCompress)
 	}
 }
 

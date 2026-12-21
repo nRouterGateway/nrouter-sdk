@@ -1726,10 +1726,13 @@ final class StubProtocol: URLProtocol {
         let client = try NRouter(
             apiKey: "sk-nrouter-test",
             tags: "env:prod,project:ios",
-            compress: "target_ratio:0.6"
+            compress: "on"
         )
         XCTAssertEqual(client.tags, "env:prod,project:ios")
-        XCTAssertEqual(client.compress, "target_ratio:0.6")
+        XCTAssertEqual(client.compress, "on")
+
+        let offClient = try NRouter(apiKey: "sk-nrouter-test", compress: "off")
+        XCTAssertEqual(offClient.compress, "off")
 
         XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", tags: "tag\r\nbad"))
         XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", compress: "compress\nbad"))
@@ -1815,6 +1818,82 @@ final class StubProtocol: URLProtocol {
         }
         XCTAssertEqual(resp.usage.totalTokens, 16)
         XCTAssertEqual(StubProtocol.captured?.url?.path, "/v1/decisions")
+    }
+
+    func testGuardrailStatusClosedSevenTokensAndErrorClassification() {
+        XCTAssertEqual(
+            GuardrailStatus.allCases.map(\.rawValue),
+            ["none", "monitor", "redacted", "pass", "partial", "blocked", "unavailable"]
+        )
+        for status in GuardrailStatus.allCases {
+            let meta = NRouterResponseMeta { $0 == "x-nr-guardrails" ? status.rawValue : nil }
+            XCTAssertEqual(meta.guardrails, status.rawValue)
+            XCTAssertEqual(meta.guardrailStatus, status)
+        }
+        let unknownMeta = NRouterResponseMeta { $0 == "x-nr-guardrails" ? "Blocked" : nil }
+        XCTAssertNil(unknownMeta.guardrailStatus)
+        XCTAssertNil(NRouterResponseMeta { _ in nil }.guardrailStatus)
+
+        let notFound = NRouterError.fromCode(
+            NRouterErrorBody(
+                message: "guardrail \"missing\" is not owned by this organization",
+                code: "guardrail_not_found",
+                status: 400
+            )
+        )
+        if case .request(let body) = notFound {
+            XCTAssertEqual(body.code, "guardrail_not_found")
+            XCTAssertFalse(notFound.isRetryable)
+        } else {
+            XCTFail("Expected .request for guardrail_not_found, got \(notFound)")
+        }
+
+        let misconfigured = NRouterError.fromCode(
+            NRouterErrorBody(
+                message: "guardrail rule is misconfigured",
+                code: "guardrail_misconfigured",
+                status: 422
+            )
+        )
+        if case .request(let body) = misconfigured {
+            XCTAssertEqual(body.code, "guardrail_misconfigured")
+            XCTAssertFalse(misconfigured.isRetryable)
+        } else {
+            XCTFail("Expected .request for guardrail_misconfigured, got \(misconfigured)")
+        }
+
+        let unavailable = NRouterError.fromCode(
+            NRouterErrorBody(
+                message: "guardrail check temporarily unavailable",
+                code: "service_unavailable",
+                status: 503,
+                guardrails: GuardrailStatus.unavailable.rawValue
+            )
+        )
+        if case .service(let body) = unavailable {
+            XCTAssertEqual(body.code, "service_unavailable")
+            XCTAssertEqual(body.guardrails, "unavailable")
+            XCTAssertTrue(unavailable.isRetryable)
+        } else {
+            XCTFail("Expected .service for guardrail capacity 503, got \(unavailable)")
+        }
+    }
+
+    func testCompressionStatusClosedFourTokens() {
+        XCTAssertEqual(
+            CompressionStatus.allCases.map(\.rawValue),
+            ["applied", "not_requested", "off", "skipped"]
+        )
+        for status in CompressionStatus.allCases {
+            let meta = NRouterResponseMeta { $0 == "x-nr-compression" ? status.rawValue : nil }
+            XCTAssertEqual(meta.compression, status.rawValue)
+            XCTAssertEqual(meta.compressionStatus, status)
+        }
+        let wrongCase = NRouterResponseMeta { $0 == "x-nr-compression" ? "Applied" : nil }
+        XCTAssertNil(wrongCase.compressionStatus)
+        let unknown = NRouterResponseMeta { $0 == "x-nr-compression" ? "unknown" : nil }
+        XCTAssertNil(unknown.compressionStatus)
+        XCTAssertNil(NRouterResponseMeta { _ in nil }.compressionStatus)
     }
 }
 

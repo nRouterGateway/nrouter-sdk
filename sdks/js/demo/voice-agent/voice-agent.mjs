@@ -70,10 +70,10 @@ const BASE_URL = env.NROUTER_BASE_URL || 'https://api.nrouter.ai/v1';
 // same id sent to /v1/chat/completions answers 404 model_unavailable_on_route.
 // `client.nr.chat()` below handles that; nothing here has to.
 // nrouter-doc-wire: messages
-const CHAT_MODEL = env.NROUTER_CHAT_MODEL || 'claude-haiku-5-5';
-const SPEECH_MODEL = env.NROUTER_SPEECH_MODEL || 'tts-1';
+const CHAT_MODEL = env.NROUTER_CHAT_MODEL || 'anthropic/claude-haiku-4-5';
+const SPEECH_MODEL = env.NROUTER_SPEECH_MODEL || 'openai/tts-1';
 const SPEECH_VOICE = env.NROUTER_SPEECH_VOICE || 'alloy';
-const TRANSCRIBE_MODEL = env.NROUTER_TRANSCRIBE_MODEL || 'gpt-4o-mini-transcribe';
+const TRANSCRIBE_MODEL = env.NROUTER_TRANSCRIBE_MODEL || 'openai/gpt-4o-mini-transcribe';
 // Audio container for the synthesised speech. Unset takes the provider default
 // (mp3). The SDK validates it against its own list BEFORE sending, which is the
 // fourth failure class this example accounts for — see `deliveryOf` below.

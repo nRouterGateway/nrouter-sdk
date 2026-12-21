@@ -289,7 +289,7 @@ nrouter_request_headers <- function(client, extra = list()) {
 #' @param trace_id Optional distributed trace ID forwarding to gateway.
 #' @param session_id Optional multi-turn session ID forwarding to gateway.
 #' @param tags Optional request tags forwarding to gateway.
-#' @param compress Optional prompt compression strategy ('llmlingua2').
+#' @param compress Optional prompt compression toggle forwarded via x-nr-compress ('on' or 'off').
 #' @param host Optional lowercase host key forwarded via x-nr-host.
 #' @return An object of class \code{nrouter_client}.
 #' @export

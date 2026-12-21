@@ -388,5 +388,77 @@ class NRouterTest {
         assertThrows(IllegalArgumentException.class, () -> NRouter.buildExtraBody(
                 NRouter.FeatureOptions.builder().promptVersionId("ver-only").build()));
     }
+
+    @Test
+    void guardrailStatusClosedSevenTokensAndErrorClassification() {
+        assertEquals(
+                List.of("none", "monitor", "redacted", "pass", "partial", "blocked", "unavailable"),
+                NRouterResponseMeta.GuardrailStatus.VALUES);
+        for (String token : NRouterResponseMeta.GuardrailStatus.VALUES) {
+            HttpHeaders headers = HttpHeaders.of(Map.of("x-nr-guardrails", List.of(token)), (a, b) -> true);
+            assertEquals(token, NRouterResponseMeta.fromHeaders(headers).guardrails());
+        }
+        HttpHeaders empty = HttpHeaders.of(Map.of(), (a, b) -> true);
+        assertNull(NRouterResponseMeta.fromHeaders(empty).guardrails());
+
+        NRouterResponseMeta emptyMeta = NRouterResponseMeta.fromHeaders(empty);
+        NRouterException notFound = NRouterException.gateway(
+                "guardrail \"unknown\" is not owned by this organization",
+                "guardrail_not_found",
+                400,
+                emptyMeta);
+        assertEquals(NRouterException.Kind.REQUEST, notFound.kind());
+        assertEquals("guardrail_not_found", notFound.code());
+        assertFalse(notFound.isRetryable());
+
+        NRouterException misconfigured = NRouterException.gateway(
+                "guardrail rule is misconfigured",
+                "guardrail_misconfigured",
+                422,
+                emptyMeta);
+        assertEquals(NRouterException.Kind.REQUEST, misconfigured.kind());
+        assertFalse(misconfigured.isRetryable());
+
+        HttpHeaders blockedHeaders = HttpHeaders.of(
+                Map.of("x-nr-guardrails", List.of(NRouterResponseMeta.GuardrailStatus.BLOCKED)), (a, b) -> true);
+        NRouterException blocked = NRouterException.gateway(
+                "request blocked by a guardrail",
+                "guardrail_blocked",
+                400,
+                NRouterResponseMeta.fromHeaders(blockedHeaders));
+        assertEquals(NRouterException.Kind.GUARDRAIL_BLOCKED, blocked.kind());
+        assertEquals("blocked", blocked.meta().guardrails());
+        assertFalse(blocked.isRetryable());
+
+        HttpHeaders unavailableHeaders = HttpHeaders.of(
+                Map.of("x-nr-guardrails", List.of(NRouterResponseMeta.GuardrailStatus.UNAVAILABLE)), (a, b) -> true);
+        NRouterException unavailable = NRouterException.gateway(
+                "guardrail check temporarily unavailable",
+                "service_unavailable",
+                503,
+                NRouterResponseMeta.fromHeaders(unavailableHeaders));
+        assertEquals(NRouterException.Kind.SERVICE, unavailable.kind());
+        assertEquals("service_unavailable", unavailable.code());
+        assertEquals("unavailable", unavailable.meta().guardrails());
+        assertTrue(unavailable.isRetryable());
+    }
+
+    @Test
+    void compressionStatusClosedFourTokens() {
+        assertEquals(
+                List.of("applied", "not_requested", "off", "skipped"),
+                NRouterResponseMeta.CompressionStatus.VALUES);
+        for (String token : NRouterResponseMeta.CompressionStatus.VALUES) {
+            HttpHeaders headers = HttpHeaders.of(Map.of("x-nr-compression", List.of(token)), (a, b) -> true);
+            NRouterResponseMeta meta = NRouterResponseMeta.fromHeaders(headers);
+            assertEquals(token, meta.compression());
+            assertEquals(token, NRouterResponseMeta.CompressionStatus.parse(meta.compression()));
+        }
+        assertNull(NRouterResponseMeta.CompressionStatus.parse("Applied"));
+        assertNull(NRouterResponseMeta.CompressionStatus.parse("unknown"));
+        assertNull(NRouterResponseMeta.CompressionStatus.parse(null));
+        HttpHeaders empty = HttpHeaders.of(Map.of(), (a, b) -> true);
+        assertNull(NRouterResponseMeta.fromHeaders(empty).compression());
+    }
 }
 

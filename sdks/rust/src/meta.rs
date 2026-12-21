@@ -88,6 +88,107 @@ pub struct ResponseMeta {
     pub deprecation_notice: Option<String>,
 }
 
+/// Closed-set wire tokens for the `x-nr-guardrails` response header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GuardrailStatus {
+    None,
+    Monitor,
+    Redacted,
+    Pass,
+    Partial,
+    Blocked,
+    Unavailable,
+}
+
+impl GuardrailStatus {
+    /// All closed-set `x-nr-guardrails` variants.
+    pub const ALL: [Self; 7] = [
+        Self::None,
+        Self::Monitor,
+        Self::Redacted,
+        Self::Pass,
+        Self::Partial,
+        Self::Blocked,
+        Self::Unavailable,
+    ];
+
+    /// Canonical lowercase wire token for `x-nr-guardrails`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Monitor => "monitor",
+            Self::Redacted => "redacted",
+            Self::Pass => "pass",
+            Self::Partial => "partial",
+            Self::Blocked => "blocked",
+            Self::Unavailable => "unavailable",
+        }
+    }
+
+    /// Exact case-sensitive wire parser; returns `None` for unknown tokens.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value {
+            "none" => Some(Self::None),
+            "monitor" => Some(Self::Monitor),
+            "redacted" => Some(Self::Redacted),
+            "pass" => Some(Self::Pass),
+            "partial" => Some(Self::Partial),
+            "blocked" => Some(Self::Blocked),
+            "unavailable" => Some(Self::Unavailable),
+            _ => None,
+        }
+    }
+}
+
+/// Closed-set wire tokens for the `x-nr-guardrails` response header.
+pub const GUARDRAIL_STATUS_VALUES: [&str; 7] = [
+    "none",
+    "monitor",
+    "redacted",
+    "pass",
+    "partial",
+    "blocked",
+    "unavailable",
+];
+
+/// Closed-set wire tokens for the `x-nr-compression` response header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CompressionStatus {
+    Applied,
+    NotRequested,
+    Off,
+    Skipped,
+}
+
+impl CompressionStatus {
+    /// All closed-set `x-nr-compression` variants.
+    pub const ALL: [Self; 4] = [Self::Applied, Self::NotRequested, Self::Off, Self::Skipped];
+
+    /// Canonical lowercase wire token for `x-nr-compression`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Applied => "applied",
+            Self::NotRequested => "not_requested",
+            Self::Off => "off",
+            Self::Skipped => "skipped",
+        }
+    }
+
+    /// Exact case-sensitive wire parser; returns `None` for unknown tokens.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value {
+            "applied" => Some(Self::Applied),
+            "not_requested" => Some(Self::NotRequested),
+            "off" => Some(Self::Off),
+            "skipped" => Some(Self::Skipped),
+            _ => None,
+        }
+    }
+}
+
+/// Closed-set wire tokens for the `x-nr-compression` response header.
+pub const COMPRESSION_STATUS_VALUES: [&str; 4] = ["applied", "not_requested", "off", "skipped"];
+
 /// Every header this SDK reads, exactly as the spec names them.
 pub const HEADER_NAMES: [&str; 28] = [
     "x-nr-request-id",
@@ -183,6 +284,20 @@ impl ResponseMeta {
     /// True when the gateway priced this request exactly.
     pub fn is_priced(&self) -> bool {
         self.cost_status.as_deref() == Some("exact") && self.cost.is_some()
+    }
+
+    /// Parse `guardrails` (`x-nr-guardrails`) into the closed-set [`GuardrailStatus`].
+    pub fn guardrail_status(&self) -> Option<GuardrailStatus> {
+        self.guardrails
+            .as_deref()
+            .and_then(GuardrailStatus::from_wire)
+    }
+
+    /// Parse `compression` (`x-nr-compression`) into the closed-set [`CompressionStatus`].
+    pub fn compression_status(&self) -> Option<CompressionStatus> {
+        self.compression
+            .as_deref()
+            .and_then(CompressionStatus::from_wire)
     }
 
     /// True when the response came from the nRouter response cache.

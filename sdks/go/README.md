@@ -98,13 +98,14 @@ field is a pointer, deliberately:
 | `LatencyMs` | `x-nr-latency-ms` | the header was absent or unparseable; the edge stamps it on every response, and it is time-to-HEADERS, never time to the last streamed byte |
 | `TraceID` | `x-nr-trace-id` | no valid trace existed for this request |
 | `Cost` | `x-nr-request-cost` | **unpriced or `byok`, not free** |
-| `CostStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, or `"byok"` |
+| `CostStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, `"byok"`, or `"pending"` (stream) |
 | `Model` | `x-nr-model` | the model that served it |
+| `Host` | `x-nr-host` | the provider host that served the request (or empty when omitted) |
 | `InputTokens` / `OutputTokens` / `TotalTokens` | `x-nr-*-tokens` | not measured |
 | `CacheReadTokens` / `CacheWriteTokens` | `x-nr-cache-*-tokens` | zero, so omitted |
 | `LimitSource` | `x-nr-limit-source` | the gateway did not say which limit |
 | `BudgetWarning` | `x-nr-budget-warning` | no soft budget was crossed (`<scope> soft_budget <spend>/<ceiling>` when one was) |
-| `Guardrails` | `x-nr-guardrails` | this response makes no guardrail claim — never "none", which is an explicit token |
+| `Guardrails` | `x-nr-guardrails` | Closed `GuardrailStatus` posture tokens (`none`, `monitor`, `redacted`, `pass`, `partial`, `blocked`, `unavailable`); empty string means this response makes no guardrail claim — never `none`, which is an explicit token |
 | `AuthReason` | `x-nr-auth-reason` | — |
 | `ResponseCache` / `ResponseCacheAge` | `x-nr-response-cache`, `x-nr-response-cache-age` | `hit`, `miss`, `bypass`, and age in seconds on hits (empty when the cache did not participate) |
 | `FundingSource` | `x-nr-funding-source` | funding source (`allowance`, `credits`, `promo`, `hack`, or `byok`) |
@@ -192,8 +193,8 @@ mutate the caller's map. `Stream` remains the generic escape hatch.
 ## Binary endpoints
 
 The JSON helpers refuse a non-JSON 2xx rather than handing back an empty body
-for a request you were billed for. Use `Bytes` for `/audio/speech` and
-`/videos/{id}/content`:
+for a request you were billed for. Use `AudioSpeech` (`/v1/audio/speech`) and
+`DownloadVideoContent` (`/v1/videos/{id}/content`), or the generic `Bytes` helper:
 
 ```go
 audio, err := client.AudioSpeech(ctx, map[string]any{
@@ -203,10 +204,11 @@ audio, err := client.AudioSpeech(ctx, map[string]any{
 
 ## Endpoints
 
-All 15 gateway operations have named buffered helpers: `ChatCompletions`, `Completions`,
-`Embeddings`, `ImagesGenerations`, `Messages`, `CountTokens`, `Responses`,
-`Models`, `Model`, `CreateVideo`, `RetrieveVideo`, `DownloadVideoContent`,
-`AudioSpeech`, `AudioTranscriptions`, and `AudioTranslations`. `Post`, `Get`,
+All 16 gateway operations have named buffered helpers: `ChatCompletions`, `Completions`,
+`Decisions` (`POST /v1/decisions`), `Embeddings`, `ImagesGenerations`, `Messages`,
+`CountTokens`, `Responses`, `Models`, `Model`, `CreateVideo` (`POST /v1/videos`),
+`RetrieveVideo`, `DownloadVideoContent`, `AudioSpeech` (`POST /v1/audio/speech`),
+`AudioTranscriptions`, and `AudioTranslations`. `Post`, `Get`,
 `Bytes`, `Multipart`, and `Stream` remain available as escape hatches.
 
 ## Test
@@ -221,9 +223,13 @@ python3 ../../conformance/check_conformance.py
 
 ## Per-request routing and guardrail overrides
 
-Four `FeatureOptions` fields reach the gateway's per-request overrides. All are
-text wires only (chat completions, completions, messages, responses);
-`Optimize` and `CostBand` apply to `nrouter/auto`, which is served on chat
+Four `FeatureOptions` fields reach the gateway's per-request overrides.
+`Guardrails` (`nrouter_guardrails`) applies across all 12 guardrail-bearing POST
+routes (`/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/v1/responses`,
+`/v1/messages/count_tokens`, `/v1/decisions`, `/v1/embeddings`, `/v1/images/generations`,
+`/v1/videos`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/audio/translations`);
+`Fallbacks` applies to the four text wires (chat completions, completions, messages,
+responses); `Optimize` and `CostBand` apply to `nrouter/auto`, which is served on chat
 completions, messages and responses only (legacy completions answers `404`).
 
 | Field | Wire field | Notes |
@@ -268,6 +274,13 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.
+- [Prompt compression](https://nrouter.ai/docs/guides/prompt-compression) —
+  pass `WithCompress("on")` or `WithCompress("off")` (sent via `x-nr-compress`;
+  unrecognized values fail closed to `"off"`) on the four text wires, or set
+  `"nrouter_compress": false` on an individual message or content block to
+  exclude that part. `res.Meta.Compression` (and `ParseCompressionStatus`) reads
+  `x-nr-compression` against the closed `CompressionStatus` tokens (`applied`,
+  `not_requested`, `off`, `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage

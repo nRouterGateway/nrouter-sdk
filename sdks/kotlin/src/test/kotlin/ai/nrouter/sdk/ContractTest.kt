@@ -1661,10 +1661,13 @@ class ContractTest {
         val client = NRouter(
             apiKey = "sk-nrouter-test",
             tags = "env:test,team:qa",
-            compress = "target_ratio:0.5",
+            compress = "on",
         )
         assertEquals("env:test,team:qa", client.tags)
-        assertEquals("target_ratio:0.5", client.compress)
+        assertEquals("on", client.compress)
+
+        val offClient = NRouter(apiKey = "sk-nrouter-test", compress = "off")
+        assertEquals("off", offClient.compress)
 
         assertFailsWith<IllegalArgumentException> {
             NRouter(apiKey = "sk-nrouter-test", tags = "tag\r\nbad")
@@ -2011,5 +2014,83 @@ class ContractTest {
         assertNull(budget402.retryAfter)
         assertEquals("budget", budget402.limitSource)
         assertFalse(budget402.isRetryable)
+    }
+
+    @Test
+    fun `GuardrailStatus exposes all seven tokens and guardrail error codes classify accurately`() {
+        assertEquals(
+            listOf("none", "monitor", "redacted", "pass", "partial", "blocked", "unavailable"),
+            GuardrailStatus.VALUES,
+        )
+        for (token in GuardrailStatus.VALUES) {
+            val meta = NRouterResponseMeta.fromLookup { if (it == "x-nr-guardrails") token else null }
+            assertEquals(token, meta.guardrails)
+        }
+        assertNull(NRouterResponseMeta.fromLookup { null }.guardrails)
+
+        val notFound = NRouterError.fromCode(
+            NRouterErrorBody(
+                message = "guardrail \"missing\" is not owned by this organization",
+                code = "guardrail_not_found",
+                status = 400,
+            ),
+        )
+        assertTrue(notFound is NRouterError.Request)
+        assertEquals("guardrail_not_found", notFound.body?.code)
+        assertFalse(notFound.isRetryable)
+
+        val misconfigured = NRouterError.fromCode(
+            NRouterErrorBody(
+                message = "guardrail rule is misconfigured",
+                code = "guardrail_misconfigured",
+                status = 422,
+            ),
+        )
+        assertTrue(misconfigured is NRouterError.Request)
+        assertFalse(misconfigured.isRetryable)
+
+        val blocked = NRouterError.fromCode(
+            NRouterErrorBody(
+                message = "request blocked by a guardrail",
+                code = "guardrail_blocked",
+                status = 400,
+                guardrails = GuardrailStatus.BLOCKED,
+            ),
+        )
+        assertTrue(blocked is NRouterError.GuardrailBlocked)
+        assertEquals("blocked", blocked.guardrails)
+        assertFalse(blocked.isRetryable)
+
+        val unavailable = NRouterError.fromCode(
+            NRouterErrorBody(
+                message = "guardrail check temporarily unavailable",
+                code = "service_unavailable",
+                status = 503,
+                guardrails = GuardrailStatus.UNAVAILABLE,
+            ),
+        )
+        assertTrue(unavailable is NRouterError.Service)
+        assertEquals("unavailable", unavailable.guardrails)
+        assertTrue(unavailable.isRetryable)
+    }
+
+    @Test
+    fun `CompressionStatus exposes all four tokens and parses case-sensitively`() {
+        assertEquals(
+            listOf("applied", "not_requested", "off", "skipped"),
+            CompressionStatus.VALUES,
+        )
+        for (token in CompressionStatus.VALUES) {
+            val meta = NRouterResponseMeta.fromLookup { if (it == "x-nr-compression") token else null }
+            assertEquals(token, meta.compression)
+            assertEquals(token, meta.compressionStatus)
+            assertEquals(token, CompressionStatus.parse(token))
+        }
+        assertNull(CompressionStatus.parse("Applied"))
+        assertNull(CompressionStatus.parse("unknown"))
+        assertNull(CompressionStatus.parse(null))
+        val empty = NRouterResponseMeta.fromLookup { null }
+        assertNull(empty.compression)
+        assertNull(empty.compressionStatus)
     }
 }

@@ -105,9 +105,20 @@ NRouterAndroid.manifestKey(context)       // null when absent — not an error
 > start with `sk-nrouter-` so this is unlikely, but it is why `manifestKey`
 > returns `null` rather than throwing.
 
+## Endpoints (delegated to Kotlin core)
+
+`NRouterAndroid.create(...)` returns an `ai.nrouter.sdk.NRouter` client with all
+16 gateway helpers delegated directly to [`sdks/kotlin`](../kotlin):
+`chatCompletions`, `completions`, `decisions` (`POST /v1/decisions`),
+`embeddings`, `imagesGenerations`, `messages`, `countTokens`, `responses`,
+`models`, `model`, `createVideo` (`POST /v1/videos`), `retrieveVideo`,
+`downloadVideoContent`, `audioSpeech` (`POST /v1/audio/speech`),
+`audioTranscriptions` (`POST /v1/audio/transcriptions`), and
+`audioTranslations` (`POST /v1/audio/translations`).
+
 ## Errors
 
-Every response also carries typed `NRouterResponseMeta` (delegated from the shared Kotlin module), including `fundingSource` (`x-nr-funding-source`: `allowance`, `credits`, `promo`, `hack`, or `byok`) and `potFallback` (`x-nr-pot-fallback`, present only when a promotional or hackathon model falls back to prepaid credits with organization consent).
+Every response also carries typed `NRouterResponseMeta` (delegated from the shared Kotlin module), including `host` (`x-nr-host`), `guardrails` (`x-nr-guardrails`), `fundingSource` (`x-nr-funding-source`: `allowance`, `credits`, `promo`, `hack`, or `byok`) and `potFallback` (`x-nr-pot-fallback`, present only when a promotional or hackathon model falls back to prepaid credits with organization consent).
 
 Every refusal is a typed subclass of `NRouterError`, chosen from the gateway's
 stable `code` — not the HTTP status alone, which cannot separate multiple `400`, `402`
@@ -185,9 +196,24 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
   injection protection, secret and keyword scanning, pre-call and post-call.
+  `result.meta.guardrails` reads `x-nr-guardrails` against the closed
+  `GuardrailStatus` tokens (`none`, `monitor`, `redacted`, `pass`, `partial`,
+  `blocked`, `unavailable`; `null` means no guardrail claim, never `none`).
+  Pass per-request add-only `nrouter_guardrails` (up to 8 org-owned ids or
+  names across all 12 guardrail-bearing POST routes) via
+  `NRouterAndroid.buildExtraBody(NRouterFeatureOptions(guardrails = listOf("pii-strict")))`,
+  and `NRouterAndroid.formatUserMessage(error)` distinguishes
+  `guardrails == GuardrailStatus.UNAVAILABLE` on `NRouterError.Service` so mobile
+  callers tell users to retry rather than rewrite their prompt.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.
+- [Prompt compression](https://nrouter.ai/docs/guides/prompt-compression) —
+  pass `x-nr-compress` (`"on"` or `"off"`; unrecognized values fail closed to
+  `"off"`) on the four text wires, or set `"nrouter_compress": false` on an
+  individual message or content block to exclude that part. `result.meta.compression`
+  (and `result.meta.compressionStatus`) reads `x-nr-compression` against the
+  closed `CompressionStatus` tokens (`applied`, `not_requested`, `off`, `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage

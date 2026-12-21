@@ -58,6 +58,7 @@ node demo/ui/server.js
 ### 2. Standalone Quickstarts & Frameworks
 - `quickstart.js`: Vanilla JavaScript quickstart.
 - `quickstart.ts`: TypeScript quickstart with type safety.
+- `decisions-and-embeddings.mjs`: Minimal `POST /v1/decisions` (`typesafe/jev`) and `POST /v1/embeddings` (`openai/text-embedding-3-small`) example.
 - `node.ts`: Plain OpenAI Node.js compatibility example.
 - `vercel_ai.ts`: Integration with Vercel AI SDK (`ai`, `@ai-sdk/openai`).
 

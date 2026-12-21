@@ -130,6 +130,8 @@ NRouterHttpResponse response = client.messages(Map.of(
 ));
 
 System.out.println(response.meta().requestId());
+System.out.println(response.meta().host());          // x-nr-host: serving provider host
+System.out.println(response.meta().guardrails());    // x-nr-guardrails: pre-call guardrail posture
 System.out.println(response.meta().fundingSource()); // x-nr-funding-source: allowance|credits|promo|hack|byok
 System.out.println(response.meta().potFallback());   // x-nr-pot-fallback (only on consented pot-to-paid fallback)
 if (response.meta().isPriced()) {
@@ -186,10 +188,11 @@ The native client covers every operation in the canonical gateway spec:
 | Capability | Named Java helpers |
 |---|---|
 | Text | `chatCompletions`, `completions`, `messages`, `responses`, `countTokens` |
+| Decisions | `decisions` (`POST /v1/decisions`) |
 | Discovery | `models`, `model` |
 | Image and embeddings | `imagesGenerations`, `embeddings` |
-| Audio | `audioSpeech`, `audioTranscriptions`, `audioTranslations` |
-| Video | `createVideo`, `retrieveVideo`, `downloadVideoContent` |
+| Audio | `audioSpeech` (`POST /v1/audio/speech`), `audioTranscriptions`, `audioTranslations` |
+| Video | `createVideo` (`POST /v1/videos`), `retrieveVideo`, `downloadVideoContent` |
 | Incremental SSE | `chatCompletionsStream`, `completionsStream`, `messagesStream`, `responsesStream` |
 
 Audio uploads use multipart bodies and reject CR/LF header injection in field
@@ -230,9 +233,24 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
   injection protection, secret and keyword scanning, pre-call and post-call.
+  `response.meta().guardrails()` reads `x-nr-guardrails` against the closed
+  `NRouterResponseMeta.GuardrailStatus` tokens (`none`, `monitor`, `redacted`,
+  `pass`, `partial`, `blocked`, `unavailable`; `null` means no guardrail claim,
+  never `none`). Per-request `guardrails` (`nrouter_guardrails`, up to 8
+  org-owned ids or names via `NRouter.FeatureOptions.builder().guardrails(...)`
+  and `NRouter.buildExtraBody(...)`) is add-only across all 12 guardrail-bearing
+  POST routes.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.
+- [Prompt compression](https://nrouter.ai/docs/guides/prompt-compression) —
+  pass `withCompress(true)` (`x-nr-compress: on`) or `withCompress(false)`
+  (`x-nr-compress: off`; unrecognized values fail closed to `off`) on the four
+  text wires, or set `"nrouter_compress": false` on an individual message or
+  content block to exclude that part. `response.meta().compression()` (and
+  `response.meta().compressionStatus()`) reads `x-nr-compression` against the
+  closed `NRouterResponseMeta.CompressionStatus` tokens (`applied`,
+  `not_requested`, `off`, `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage

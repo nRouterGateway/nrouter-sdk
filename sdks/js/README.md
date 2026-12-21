@@ -178,8 +178,8 @@ Other helpers:
 
 ## Audio and voice
 
-`speech()` returns audio BYTES with the metadata attached, and `transcribe()` /
-`translate()` return a result discriminated on the media type you asked for, so
+`speech()` (`POST /v1/audio/speech`) returns audio BYTES with the metadata attached, and `transcribe()` (`POST /v1/audio/transcriptions`) /
+`translate()` (`POST /v1/audio/translations`) return a result discriminated on the media type you asked for, so
 an `srt` request comes back as a cue track rather than flattened into `{ text }`:
 
 ```typescript
@@ -242,7 +242,7 @@ and the semantics are in [docs/images.md](./docs/images.md).
 
 ## Video
 
-Video is asynchronous: the create returns a job, and you collect the result over
+Video (`POST /v1/videos`, `GET /v1/videos/{id}`, `GET /v1/videos/{id}/content`) is asynchronous: the create returns a job, and you collect the result over
 two more calls. **Only the create bills.**
 
 ```typescript
@@ -399,10 +399,23 @@ this package. The useful guarantee is not that they are always on — it is that
 included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
-  injection protection, secret and keyword scanning, pre-call and post-call.
+  injection protection, secret and keyword scanning, pre-call and post-call
+  (reported via `x-nr-guardrails` / `result.meta.guardrails` using the closed
+  `GUARDRAIL_STATUS` tokens: `none`, `monitor`, `redacted`, `pass`, `partial`,
+  `blocked`, `unavailable`; `null` means no guardrail claim, never `none`).
+  Per-request `guardrails` (`nrouter_guardrails`, up to 8 org-owned ids or
+  names) is add-only across all 12 guardrail-bearing POST routes.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.
+- [Prompt compression](https://nrouter.ai/docs/guides/prompt-compression) —
+  pass `compress: 'on' | 'off'` (or boolean `true`/`false`, sent via
+  `x-nr-compress`; unrecognized values fail closed to `'off'`) on the four text
+  wires, or set `"nrouter_compress": false` on an individual message or content
+  block to exclude that part. `res.meta.compression` (and
+  `parseCompressionStatus(res.meta.compression)`) reads `x-nr-compression`
+  against the closed `COMPRESSION_STATUS` tokens (`applied`, `not_requested`,
+  `off`, `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost, funding,

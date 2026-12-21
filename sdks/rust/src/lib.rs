@@ -75,7 +75,9 @@ pub use errors::{
 pub use media::{validate_audio_format, VALID_AUDIO_FORMATS};
 pub use memory::{sliding_window, ArrayStore, ChatMessage, Memory, MemoryStore};
 pub use meta::{
-    extract_trace_headers, with_trace_context, BudgetWarningInfo, ResponseMeta, HEADER_NAMES,
+    extract_trace_headers, with_trace_context, BudgetWarningInfo, CompressionStatus,
+    GuardrailStatus, ResponseMeta, COMPRESSION_STATUS_VALUES, GUARDRAIL_STATUS_VALUES,
+    HEADER_NAMES,
 };
 pub use models::MODELS;
 pub use prompts::{render_prompt, RenderPromptOptions};

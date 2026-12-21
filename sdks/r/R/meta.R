@@ -72,8 +72,8 @@ nrouter_meta <- function(headers = list()) {
       cache_read_tokens  = get_num("x-nr-cache-read-tokens"),
       cache_write_tokens = get_num("x-nr-cache-write-tokens"),
       limit_source       = get_chr("x-nr-limit-source"),
-      # Posture only: `none`|`monitor`|`pass`|`partial`|`blocked`, matched
-      # exactly and case-sensitively. NULL is "no guardrail claim made",
+      # Posture only: `none`|`monitor`|`redacted`|`pass`|`partial`|`blocked`|`unavailable`,
+      # matched exactly and case-sensitively. NULL is "no guardrail claim made",
       # never "no guardrail applied" — that is the explicit "none".
       guardrails         = get_chr("x-nr-guardrails"),
       budget_warning     = get_chr("x-nr-budget-warning"),
@@ -98,6 +98,44 @@ nrouter_meta <- function(headers = list()) {
       retry_after        = nrouter_parse_retry_after(get_chr("retry-after"))
     )
   )
+}
+
+#' Closed-set wire tokens for the \code{x-nr-guardrails} response header
+#'
+#' @export
+NROUTER_GUARDRAIL_STATUS <- c(
+  none = "none",
+  monitor = "monitor",
+  redacted = "redacted",
+  pass = "pass",
+  partial = "partial",
+  blocked = "blocked",
+  unavailable = "unavailable"
+)
+
+#' Closed-set wire tokens for the \code{x-nr-compression} response header
+#'
+#' @export
+NROUTER_COMPRESSION_STATUS <- c(
+  applied = "applied",
+  not_requested = "not_requested",
+  off = "off",
+  skipped = "skipped"
+)
+
+#' Parse \code{x-nr-compression} against the closed set (case-sensitive)
+#'
+#' @param value Character scalar or NULL.
+#' @return The matched token string, or NULL if absent or unrecognized.
+#' @export
+nrouter_parse_compression_status <- function(value) {
+  if (is.null(value) || !is.character(value) || length(value) != 1L || is.na(value)) {
+    return(NULL)
+  }
+  if (value %in% unname(NROUTER_COMPRESSION_STATUS)) {
+    return(value)
+  }
+  NULL
 }
 
 #' Every response header this SDK reads

@@ -107,7 +107,8 @@ if (nrouter_is_priced(result$meta)) {
 ```
 
 `nrouter_meta` carries every `x-nr-*` header the gateway emits, named in
-snake_case — `x-nr-request-cost` becomes `cost`,
+snake_case — `x-nr-request-cost` becomes `cost`, `x-nr-host` becomes `host`,
+`x-nr-guardrails` becomes `guardrails`,
 `x-nr-cache-read-tokens` becomes `cache_read_tokens`, `x-nr-funding-source`
 becomes `funding_source` (`allowance`, `credits`, `promo`, `hack`, or `byok`),
 and `x-nr-pot-fallback` becomes `pot_fallback` (present only when a promotional
@@ -172,12 +173,13 @@ nrouter_client(
 
 ## Endpoints
 
-All 15 gateway operations have named helpers: `nrouter_chat_completions()`,
-`nrouter_completions()`, `nrouter_embeddings()`,
-`nrouter_images_generations()`, `nrouter_messages()`, `nrouter_count_tokens()`,
-`nrouter_responses()`, `nrouter_models()`, `nrouter_model()`,
-`nrouter_create_video()`, `nrouter_retrieve_video()`,
-`nrouter_download_video_content()`, `nrouter_audio_speech()`,
+All 16 gateway operations have named helpers: `nrouter_chat_completions()`,
+`nrouter_completions()`, `nrouter_decisions()` (`POST /v1/decisions`),
+`nrouter_embeddings()`, `nrouter_images_generations()`, `nrouter_messages()`,
+`nrouter_count_tokens()`, `nrouter_responses()`, `nrouter_models()`,
+`nrouter_model()`, `nrouter_create_video()` (`POST /v1/videos`),
+`nrouter_retrieve_video()`, `nrouter_download_video_content()`,
+`nrouter_audio_speech()` (`POST /v1/audio/speech`),
 `nrouter_audio_transcriptions()`, and `nrouter_audio_translations()`.
 `nrouter_request()`, `nrouter_bytes()`, and `nrouter_multipart()` remain
 available as escape hatches.
@@ -212,9 +214,23 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
   injection protection, secret and keyword scanning, pre-call and post-call.
+  `res$meta$guardrails` reads `x-nr-guardrails` against the closed
+  `NROUTER_GUARDRAIL_STATUS` tokens (`none`, `monitor`, `redacted`, `pass`,
+  `partial`, `blocked`, `unavailable`; `NULL` means no guardrail claim, never
+  `none`). Pass per-request add-only `nrouter_guardrails` (up to 8 org-owned
+  ids or names across all 12 guardrail-bearing POST routes) via
+  `nrouter_build_extra_body(guardrails = c("pii-strict"))`.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.
+- [Prompt compression](https://nrouter.ai/docs/guides/prompt-compression) —
+  pass `compress = "on"` or `compress = "off"` (sent via `x-nr-compress`;
+  unrecognized values fail closed to `"off"`) on the four text wires, or set
+  `"nrouter_compress": false` on an individual message or content block to
+  exclude that part. `res$meta$compression` (and
+  `nrouter_parse_compression_status(res$meta$compression)`) reads
+  `x-nr-compression` against the closed `NROUTER_COMPRESSION_STATUS` tokens
+  (`applied`, `not_requested`, `off`, `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage

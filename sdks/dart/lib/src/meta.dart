@@ -1,5 +1,47 @@
 import 'errors.dart';
 
+/// Closed-set wire tokens for the `x-nr-guardrails` response header.
+abstract final class GuardrailStatus {
+  static const String none = 'none';
+  static const String monitor = 'monitor';
+  static const String redacted = 'redacted';
+  static const String pass = 'pass';
+  static const String partial = 'partial';
+  static const String blocked = 'blocked';
+  static const String unavailable = 'unavailable';
+
+  static const List<String> values = [
+    none,
+    monitor,
+    redacted,
+    pass,
+    partial,
+    blocked,
+    unavailable,
+  ];
+}
+
+/// Closed-set wire tokens for the `x-nr-compression` response header.
+abstract final class CompressionStatus {
+  static const String applied = 'applied';
+  static const String notRequested = 'not_requested';
+  static const String off = 'off';
+  static const String skipped = 'skipped';
+
+  static const List<String> values = [
+    applied,
+    notRequested,
+    off,
+    skipped,
+  ];
+
+  /// Exact case-sensitive wire parser; returns null for absent or unknown tokens.
+  static String? parse(String? value) {
+    if (value == null) return null;
+    return values.contains(value) ? value : null;
+  }
+}
+
 /// Per-request metadata carried on the `x-nr-*` response headers.
 ///
 /// Every field is nullable on purpose. The gateway omits a header rather than
@@ -222,6 +264,9 @@ class NRouterResponseMeta {
   bool get isCacheMiss => responseCache == 'miss';
   bool get isCacheBypass => responseCache == 'bypass';
   int get cacheAgeSeconds => responseCacheAge ?? 0;
+
+  /// Exact case-sensitive parsed value of `x-nr-compression`, or null if absent/unknown.
+  String? get compressionStatus => CompressionStatus.parse(compression);
 
   BudgetWarningInfo? parseBudgetWarning() {
     final raw = budgetWarning?.trim();

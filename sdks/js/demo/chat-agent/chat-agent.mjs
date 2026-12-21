@@ -17,11 +17,11 @@
  *   BUFFERED   `x-nr-request-cost` carries the settled figure, `x-nr-cost-status`
  *              says `exact`. Sum it.
  *   STREAMED   the headers are written before the first body byte, so nothing
- *              has been generated and nothing can be priced. `costStatus` is
- *              `unpriced` with NO amount, permanently, on every stream. The
- *              real figure lands on the spend row afterwards and joins on
- *              `meta.requestId`. This is honest, not a gap — see the note at
- *              `recordStream()` below.
+ *              has been generated and nothing can be priced yet. Credit-funded
+ *              streams emit `x-nr-cost-status: pending` with NO cost header;
+ *              the final SSE usage frame may carry `usage.cost` and
+ *              `usage.cost_status`, and the authoritative settled figure lands
+ *              on the spend row afterwards and joins on `meta.requestId`.
  *   FREE       `/v1/messages/count_tokens` reports no cost header, and there
  *              that absence means ZERO rather than unknown. It is the one
  *              place in this file where a missing header is not a warning.
@@ -106,9 +106,9 @@ const BASE_URL = env.NROUTER_BASE_URL || 'https://api.nrouter.ai/v1';
 // OpenAI-shaped wire. Two model variables rather than one, so a single run
 // exercises BOTH paths instead of whichever one the default happened to pick.
 // nrouter-doc-wire: messages
-const MESSAGES_MODEL = env.NROUTER_MESSAGES_MODEL || 'claude-haiku-5-5';
-const CHAT_MODEL = env.NROUTER_CHAT_MODEL || 'gpt-5.4-mini';
-const RESPONSES_MODEL = env.NROUTER_RESPONSES_MODEL || 'gpt-5.4-mini';
+const MESSAGES_MODEL = env.NROUTER_MESSAGES_MODEL || 'anthropic/claude-haiku-4-5';
+const CHAT_MODEL = env.NROUTER_CHAT_MODEL || 'openai/gpt-5.4-mini';
+const RESPONSES_MODEL = env.NROUTER_RESPONSES_MODEL || 'openai/gpt-5.4-mini';
 
 const MAX_TOKENS = positiveInt(env.NROUTER_MAX_TOKENS, 120, 'NROUTER_MAX_TOKENS');
 
@@ -367,6 +367,11 @@ async function metered(step, turn, label, wire, call, options = {}) {
       // not say which would make a missing usage chunk look like a gateway
       // that stopped reporting tokens.
       usageFrom: extra.usageFrom ?? (inputTokens === null ? null : 'headers'),
+      // Final SSE usage frame cost fields (`usage.cost` / `usage.cost_status`),
+      // when emitted by the gateway at stream close; kept distinct from `cost`
+      // (opening response header) and `settledUsd` (spend-row join).
+      streamFrameCost: extra.streamFrameCost ?? null,
+      streamFrameCostStatus: extra.streamFrameCostStatus ?? null,
       // OUR arithmetic, from rates the operator supplied — never the gateway's
       // settled figure, and never summed into `pricedTotalUsd`. Its own field
       // so that no later reader can mistake it for `cost`.
@@ -410,10 +415,16 @@ async function metered(step, turn, label, wire, call, options = {}) {
 
     if (streamed) {
       console.log(
-        '      ↳ streamed: costStatus is `unpriced` with no amount BY DESIGN — the headers were ' +
-          'written before a token existed. The settled figure is on the spend row; join it on ' +
-          `requestId ${meta.requestId ?? '(none)'}.`,
+        `      ↳ streamed: header costStatus is \`${meta.costStatus ?? 'pending'}\` with no opening cost header BY DESIGN — ` +
+          'headers are written before a token exists (credit-funded streams emit `pending`). The settled figure is on the ' +
+          `spend row; join it on requestId ${meta.requestId ?? '(none)'}.`,
       );
+      if (extra.streamFrameCost !== null && extra.streamFrameCost !== undefined) {
+        console.log(
+          `      ↳ final usage frame cost: ${money(extra.streamFrameCost)} ` +
+            `(status=${extra.streamFrameCostStatus ?? 'exact'}).`,
+        );
+      }
       if (extra.recomputedUsd !== null && extra.recomputedUsd !== undefined) {
         console.log(
           `      ↳ recomputed ≈ ${money(extra.recomputedUsd)} from ${tokenPair(inputTokens, outputTokens)} ` +
@@ -502,6 +513,8 @@ async function metered(step, turn, label, wire, call, options = {}) {
       outputTokens: meta?.outputTokens ?? null,
       totalTokens: meta?.totalTokens ?? null,
       usageFrom: null,
+      streamFrameCost: null,
+      streamFrameCostStatus: null,
       responseCache: meta?.responseCache ?? null,
       responseCacheAge: meta?.responseCacheAge ?? null,
       guardrails: meta?.guardrails ?? null,
@@ -853,6 +866,8 @@ async function drainStream(result) {
   let inputTokens = null;
   let outputTokens = null;
   let totalTokens = null;
+  let streamFrameCost = null;
+  let streamFrameCostStatus = null;
   let sawUsage = false;
 
   const maxWins = (current, next) =>
@@ -866,9 +881,14 @@ async function drainStream(result) {
     inputTokens = maxWins(inputTokens, numberOrNull(usage.prompt_tokens ?? usage.input_tokens));
     outputTokens = maxWins(outputTokens, numberOrNull(usage.completion_tokens ?? usage.output_tokens));
     totalTokens = maxWins(totalTokens, numberOrNull(usage.total_tokens));
+    const frameCost = numberOrNull(usage.cost);
+    if (frameCost !== null) streamFrameCost = frameCost;
+    if (typeof usage.cost_status === 'string' && usage.cost_status.trim() !== '') {
+      streamFrameCostStatus = usage.cost_status.trim();
+    }
   }
 
-  if (!sawUsage) return { text, usageFrom: null };
+  if (!sawUsage) return { text, usageFrom: null, streamFrameCost: null, streamFrameCostStatus: null };
   if (totalTokens === null && inputTokens !== null && outputTokens !== null) {
     totalTokens = inputTokens + outputTokens;
   }
@@ -878,6 +898,8 @@ async function drainStream(result) {
     outputTokens,
     totalTokens,
     usageFrom: 'stream-usage-frame',
+    streamFrameCost,
+    streamFrameCostStatus,
     recomputedUsd: recomputeStreamCost(inputTokens, outputTokens),
   };
 }

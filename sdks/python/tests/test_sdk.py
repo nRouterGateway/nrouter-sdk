@@ -191,3 +191,44 @@ async def test_async_rejects_traversal_and_injection_before_network(bad_id: str)
         with pytest.raises(nRouterConfigurationError):
             await client.models.retrieve(bad_id)
     assert seen == []
+
+
+def test_guardrail_status_closed_seven_tokens():
+    from nroutersdk import GUARDRAIL_STATUS_VALUES, GuardrailStatus, nRouterResponseMeta
+
+    assert GUARDRAIL_STATUS_VALUES == (
+        "none",
+        "monitor",
+        "redacted",
+        "pass",
+        "partial",
+        "blocked",
+        "unavailable",
+    )
+    for status in GuardrailStatus:
+        meta = nRouterResponseMeta.from_headers({"x-nr-guardrails": status.value})
+        assert meta.guardrails == status
+        assert meta.guardrails == status.value
+    assert nRouterResponseMeta.from_headers({}).guardrails is None
+
+
+def test_compression_status_closed_four_tokens():
+    from nroutersdk import COMPRESSION_STATUS_VALUES, CompressionStatus, nRouterResponseMeta
+
+    assert COMPRESSION_STATUS_VALUES == (
+        "applied",
+        "not_requested",
+        "off",
+        "skipped",
+    )
+    for status in CompressionStatus:
+        meta = nRouterResponseMeta.from_headers({"x-nr-compression": status.value})
+        assert meta.compression == status
+        assert meta.compression == status.value
+        assert meta.compression_status is status
+    assert CompressionStatus.from_wire("Applied") is None
+    assert CompressionStatus.from_wire("unknown") is None
+    assert CompressionStatus.from_wire(None) is None
+    empty = nRouterResponseMeta.from_headers({})
+    assert empty.compression is None
+    assert empty.compression_status is None

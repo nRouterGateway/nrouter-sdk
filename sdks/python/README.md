@@ -389,27 +389,35 @@ All endpoints route through `https://api.nrouter.ai/v1`:
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/v1/chat/completions` | `client.chat.completions.create()` | OpenAI-compatible chat |
-| `/v1/messages` | `client.messages.create()` | Anthropic-compatible Messages |
-| `/v1/messages/count_tokens` | `client.messages.count_tokens()` | Pre-call token counting |
-| `/v1/completions` | `client.completions.create()` | Legacy text completions |
-| `/v1/embeddings` | `client.embeddings.create()` | Text embeddings |
-| `/v1/images/generations` | `client.images.generate()` | Image generation |
-| `/v1/audio/speech` | `client.audio.speech.create()` | Text-to-Speech (TTS) |
-| `/v1/audio/transcriptions` | `client.audio.transcriptions.create()` | Speech-to-Text (STT) |
-| `/v1/audio/translations` | `client.audio.translations.create()` | Audio translations |
-| `/v1/responses` | `client.responses.create()` | OpenAI Responses API |
-| `/v1/models` | `client.models.list()` | Organization model catalog |
-| `/v1/videos` | `client.videos.create()` | Video generation jobs |
+| `POST /v1/chat/completions` | `client.chat.completions.create()` | OpenAI-compatible chat |
+| `POST /v1/messages` | `client.messages.create()` | Anthropic-compatible Messages |
+| `POST /v1/messages/count_tokens` | `client.messages.count_tokens()` | Pre-call token counting (free) |
+| `POST /v1/completions` | `client.completions.create()` | Legacy text completions |
+| `POST /v1/decisions` | `client.decisions.create()` | Structured decisions (`noul`, `choice`, `rubric`) |
+| `POST /v1/embeddings` | `client.embeddings.create()` | Text embeddings |
+| `POST /v1/images/generations` | `client.images.generate()` | Image generation |
+| `POST /v1/audio/speech` | `client.audio.speech.create()` | Text-to-Speech (TTS) |
+| `POST /v1/audio/transcriptions` | `client.audio.transcriptions.create()` | Speech-to-Text (STT) |
+| `POST /v1/audio/translations` | `client.audio.translations.create()` | Audio translations |
+| `POST /v1/responses` | `client.responses.create()` | OpenAI Responses API |
+| `GET /v1/models` | `client.models.list()` | Organization model catalog |
+| `GET /v1/models/{model_id}` | `client.models.retrieve()` | Retrieve one model |
+| `POST /v1/videos` | `client.videos.create()` | Start a video generation job (billed) |
+| `GET /v1/videos/{id}` | `client.videos.retrieve()` | Poll video job status (free) |
+| `GET /v1/videos/{id}/content` | `client.videos.download_content()` | Download video bytes (free) |
 
 ---
 
 ## Per-request routing and guardrail overrides
 
 Four options on `client.nrouter.chat()` reach the gateway's per-request overrides.
-All are text wires only (chat completions, completions, messages, responses);
-`optimize` and `cost_band` apply to `nrouter/auto`, which is served on chat
-completions, messages and responses only (legacy completions answers `404`).
+`guardrails` (`nrouter_guardrails`) applies across all 12 guardrail-bearing POST
+routes (`/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/v1/responses`,
+`/v1/messages/count_tokens`, `/v1/decisions`, `/v1/embeddings`, `/v1/images/generations`,
+`/v1/videos`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/audio/translations`);
+`fallbacks` applies to the four text wires (chat completions, completions, messages,
+responses); `optimize` and `cost_band` apply to `nrouter/auto`, which is served on
+chat completions, messages and responses only (legacy completions answers `404`).
 
 | Option | Wire field | Notes |
 |---|---|---|
@@ -497,9 +505,22 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 
 - [Guardrails](https://nrouter.ai/docs/guides/guardrails) — PII redaction,
   injection protection, secret and keyword scanning, pre-call and post-call.
+  `client.last_response.guardrails` reads `x-nr-guardrails` against the closed
+  `GuardrailStatus` posture tokens (`none`, `monitor`, `redacted`, `pass`,
+  `partial`, `blocked`, `unavailable`; `None` means no guardrail claim, never
+  `none`). Per-request `guardrails` (`nrouter_guardrails`, up to 8 org-owned
+  ids or names) is add-only across all 12 guardrail-bearing POST routes.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.
+- [Prompt compression](https://nrouter.ai/docs/guides/prompt-compression) —
+  pass `compress="on"` or `compress="off"` (or `True`/`False`, sent via
+  `x-nr-compress`; unrecognized values fail closed to `"off"`) on the four text
+  wires, or set `"nrouter_compress": false` on an individual message or content
+  block to exclude that part. `client.last_response.compression` (and
+  `client.last_response.compression_status`) reads `x-nr-compression` against
+  the closed `CompressionStatus` tokens (`applied`, `not_requested`, `off`,
+  `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage

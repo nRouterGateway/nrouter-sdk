@@ -682,11 +682,14 @@ fn test_cache_age_seconds_and_guardrail_metadata() {
         .unwrap()
         .with_tags("env:prod,service:chat")
         .unwrap()
-        .with_compress("aggressive")
+        .with_compress("on")
         .unwrap();
 
     assert_eq!(client.tags(), Some("env:prod,service:chat"));
-    assert_eq!(client.compress(), Some("aggressive"));
+    assert_eq!(client.compress(), Some("on"));
+
+    let client_off = client.with_compress("off").unwrap();
+    assert_eq!(client_off.compress(), Some("off"));
 
     assert!(
         nrouter::http::Client::new("sk-nrouter-test00000000000000000123")
@@ -781,22 +784,48 @@ fn guardrail_not_found_with_a_guardrail_message_is_still_a_request_error() {
 fn every_guardrail_posture_token_reaches_the_metadata_verbatim() {
     // spec response_headers.x-nr-guardrails.values; case-sensitive, and an
     // absent header is "no claim" (None), never the explicit token `none`.
-    for token in [
-        "none",
-        "monitor",
-        "redacted",
-        "pass",
-        "partial",
-        "blocked",
-        "unavailable",
-    ] {
+    for token in nrouter::GUARDRAIL_STATUS_VALUES {
         let meta = ResponseMeta::from_lookup(|n| match n {
             "x-nr-guardrails" => Some(token.into()),
             _ => None,
         });
         assert_eq!(meta.guardrails.as_deref(), Some(token));
+        let parsed = meta
+            .guardrail_status()
+            .expect("closed-set token must parse");
+        assert_eq!(parsed.as_str(), token);
     }
+    assert_eq!(nrouter::GuardrailStatus::ALL.len(), 7);
+    assert_eq!(nrouter::GuardrailStatus::from_wire("Blocked"), None);
+    assert_eq!(ResponseMeta::from_lookup(|_| None).guardrail_status(), None);
     assert_eq!(ResponseMeta::from_lookup(|_| None).guardrails, None);
+}
+
+#[test]
+fn every_compression_status_token_reaches_the_metadata_verbatim() {
+    assert_eq!(
+        nrouter::COMPRESSION_STATUS_VALUES,
+        ["applied", "not_requested", "off", "skipped"]
+    );
+    for token in nrouter::COMPRESSION_STATUS_VALUES {
+        let meta = ResponseMeta::from_lookup(|n| match n {
+            "x-nr-compression" => Some(token.into()),
+            _ => None,
+        });
+        assert_eq!(meta.compression.as_deref(), Some(token));
+        let parsed = meta
+            .compression_status()
+            .expect("closed-set compression token must parse");
+        assert_eq!(parsed.as_str(), token);
+    }
+    assert_eq!(nrouter::CompressionStatus::ALL.len(), 4);
+    assert_eq!(nrouter::CompressionStatus::from_wire("Applied"), None);
+    assert_eq!(nrouter::CompressionStatus::from_wire("unknown"), None);
+    assert_eq!(
+        ResponseMeta::from_lookup(|_| None).compression_status(),
+        None
+    );
+    assert_eq!(ResponseMeta::from_lookup(|_| None).compression, None);
 }
 
 #[test]

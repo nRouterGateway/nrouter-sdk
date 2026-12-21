@@ -173,6 +173,60 @@ export const HEADER_NAMES = [
 export type HeaderName = (typeof HEADER_NAMES)[number];
 
 /**
+ * Closed-set wire tokens for the `x-nr-guardrails` response header.
+ * Match exactly and case-sensitively.
+ */
+export const GUARDRAIL_STATUS_VALUES = [
+  'none',
+  'monitor',
+  'redacted',
+  'pass',
+  'partial',
+  'blocked',
+  'unavailable',
+] as const;
+
+export type GuardrailStatus = (typeof GUARDRAIL_STATUS_VALUES)[number];
+
+export const GUARDRAIL_STATUS = Object.freeze({
+  NONE: 'none',
+  MONITOR: 'monitor',
+  REDACTED: 'redacted',
+  PASS: 'pass',
+  PARTIAL: 'partial',
+  BLOCKED: 'blocked',
+  UNAVAILABLE: 'unavailable',
+} as const);
+
+/**
+ * Closed-set wire tokens for the `x-nr-compression` response header.
+ * Match exactly and case-sensitively.
+ */
+export const COMPRESSION_STATUS_VALUES = [
+  'applied',
+  'not_requested',
+  'off',
+  'skipped',
+] as const;
+
+export type CompressionStatus = (typeof COMPRESSION_STATUS_VALUES)[number];
+
+export const COMPRESSION_STATUS = Object.freeze({
+  APPLIED: 'applied',
+  NOT_REQUESTED: 'not_requested',
+  OFF: 'off',
+  SKIPPED: 'skipped',
+} as const);
+
+/** Exact case-sensitive parser for `x-nr-compression`; returns null when absent or unknown. */
+export function parseCompressionStatus(value?: string | null): CompressionStatus | null {
+  if (typeof value !== 'string') return null;
+  return (COMPRESSION_STATUS_VALUES as readonly string[]).includes(value)
+    ? (value as CompressionStatus)
+    : null;
+}
+
+/**
  * The nRouter-specific request fields, exactly as `extra_body_fields` in
  * spec/nrouter-sdk-spec.json names them. This list is closed: the gateway
  * ignores anything else, so an invented field is a silently dead option.
@@ -321,8 +375,8 @@ export interface NRouterFeatureOptions {
    */
   tags?: Record<string, string> | string[] | string;
   /**
-   * Prompt compression instruction sent via `x-nr-compress`.
-   * Can be a boolean or compression strategy string (e.g. "auto", "summarize").
+   * Prompt compression toggle sent via `x-nr-compress`.
+   * Pass a boolean (`true` / `false`) or `'on'` / `'off'` (any unrecognized value fails closed to `'off'`).
    */
   compress?: boolean | string;
   /**

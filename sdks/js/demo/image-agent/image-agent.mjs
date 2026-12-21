@@ -70,7 +70,7 @@ if (!API_KEY) {
 }
 
 const BASE_URL = env.NROUTER_BASE_URL || 'https://api.nrouter.ai/v1';
-const IMAGE_MODEL = env.NROUTER_IMAGE_MODEL || 'gpt-image-2';
+const IMAGE_MODEL = env.NROUTER_IMAGE_MODEL || 'openai/gpt-image-1.5';
 const IMAGE_SIZE = env.NROUTER_IMAGE_SIZE || '1024x1024';
 const IMAGE_QUALITY = env.NROUTER_IMAGE_QUALITY || 'low';
 // PARSED here, BOUNDED by the SDK. `image()` refuses an `n` outside 1..10
@@ -102,7 +102,7 @@ const OUT_DIR = path.resolve(HERE, env.NROUTER_IMAGE_OUT || './out');
  * nothing at the till and everything in the output.
  */
 const RESPONSE_FORMAT =
-  env.NROUTER_IMAGE_RESPONSE_FORMAT || (/^gpt-image/i.test(IMAGE_MODEL) ? undefined : 'b64_json');
+  env.NROUTER_IMAGE_RESPONSE_FORMAT || (/^(?:openai\/)?gpt-image/i.test(IMAGE_MODEL) ? undefined : 'b64_json');
 
 /** Deterministic prompts, so a demo is repeatable and diffable. */
 const PROMPTS = [

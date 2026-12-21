@@ -665,6 +665,110 @@ class SpecContractTests(unittest.TestCase):
                 f"the public spend-row section names `{word}`",
             )
 
+    def test_public_readmes_leak_no_internal_sidecar_names(self) -> None:
+        """Rule #29: the SDK repo is public. Root README, LANGUAGES.md,
+        every per-SDK README, and ALL SDK source & test files across all 10
+        languages must never disclose internal sidecar names, ports, or
+        private ML runtime packages."""
+        skip_parts = {
+            "node_modules",
+            "target",
+            ".build",
+            "build",
+            ".dart_tool",
+            ".gradle",
+            "dist",
+            ".mypy_cache",
+            "__pycache__",
+            ".pytest_cache",
+            ".kotlin",
+            ".venv",
+            "venv",
+            ".git",
+        }
+        text_suffixes = {
+            ".md",
+            ".py",
+            ".ts",
+            ".tsx",
+            ".js",
+            ".mjs",
+            ".cjs",
+            ".go",
+            ".rs",
+            ".java",
+            ".kt",
+            ".kts",
+            ".swift",
+            ".dart",
+            ".r",
+            ".R",
+            ".json",
+            ".yaml",
+            ".yml",
+            ".toml",
+            ".xml",
+            ".sh",
+            ".txt",
+        }
+        targets: list[Path] = [
+            SDK_ROOT / "README.md",
+            SDK_ROOT / "LANGUAGES.md",
+            SDK_ROOT / "spec" / "nrouter-sdk-spec.json",
+        ]
+        sdks_dir = SDK_ROOT / "sdks"
+        for path in sorted(sdks_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            rel_parts = set(path.relative_to(sdks_dir).parts)
+            if rel_parts & skip_parts:
+                continue
+            if path.suffix not in text_suffixes:
+                continue
+            targets.append(path)
+
+        forbidden_patterns = (
+            ("nrouter-cortex", r"(?i)nrouter-cortex"),
+            ("nrouter_cortex", r"(?i)nrouter_cortex"),
+            ("cortex", r"(?i)\bcortex\b"),
+            (":7443", r":7443"),
+            ("llmlingua", r"(?i)llmlingua"),
+            ("MarkItDown", r"(?i)markitdown"),
+        )
+        for target_path in targets:
+            if not target_path.exists():
+                continue
+            rel = target_path.relative_to(SDK_ROOT)
+            content = target_path.read_text(encoding="utf-8", errors="ignore")
+            for label, pattern in forbidden_patterns:
+                self.assertNotRegex(
+                    content,
+                    pattern,
+                    f"public SDK file `{rel}` leaks internal sidecar reference `{label}` (Rule #29)",
+                )
+
+    def test_compression_spec_contract_is_complete(self) -> None:
+        """Pin x-nr-compress fail-closed contract, x-nr-compression closed 4 tokens,
+        the 4 text endpoints carrying compression, and per-part nrouter_compress."""
+        spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
+        comp_req = spec["request_headers"]["x-nr-compress"]
+        self.assertRegex(comp_req["description"], r"(?i)fail[- ]closed")
+        comp_resp = spec["response_headers"]["x-nr-compression"]
+        self.assertEqual(comp_resp["values"], ["applied", "not_requested", "off", "skipped"])
+        self.assertIs(comp_resp["case_sensitive"], True)
+        for token in comp_resp["values"]:
+            self.assertTrue(comp_resp["value_semantics"][token].strip())
+        comp_routes = sorted(
+            ep["path"]
+            for ep in spec["supported_endpoints"]
+            if "compression" in ep.get("features", [])
+        )
+        self.assertEqual(
+            comp_routes,
+            ["/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/responses"],
+        )
+        self.assertIn("nrouter_compress", spec["message_part_fields"])
+
     def test_spend_row_auto_routing_reflects_calibrated_selector_without_retired_modes(
         self,
     ) -> None:
