@@ -665,6 +665,34 @@ class SpecContractTests(unittest.TestCase):
                 f"the public spend-row section names `{word}`",
             )
 
+    def test_public_readmes_leak_no_internal_sidecar_names(self) -> None:
+        """Rule #29: the SDK repo is public. Root README, LANGUAGES.md, and
+        every per-SDK README must never disclose internal sidecar names,
+        ports, or private ML runtime packages."""
+        markdown_targets: list[Path] = [
+            SDK_ROOT / "README.md",
+            SDK_ROOT / "LANGUAGES.md",
+            *sorted((SDK_ROOT / "sdks").glob("*/README.md")),
+        ]
+        forbidden_patterns = (
+            ("nrouter-cortex", r"(?i)nrouter-cortex"),
+            ("cortex", r"(?i)\bcortex\b"),
+            (":7443", r":7443"),
+            ("LLMLingua", r"(?i)\bllmlingua\b"),
+            ("MarkItDown", r"(?i)\bmarkitdown\b"),
+        )
+        for md_path in markdown_targets:
+            if not md_path.exists():
+                continue
+            rel = md_path.relative_to(SDK_ROOT)
+            content = md_path.read_text(encoding="utf-8")
+            for label, pattern in forbidden_patterns:
+                self.assertNotRegex(
+                    content,
+                    pattern,
+                    f"public SDK doc `{rel}` leaks internal sidecar reference `{label}` (Rule #29)",
+                )
+
     def test_spend_row_auto_routing_reflects_calibrated_selector_without_retired_modes(
         self,
     ) -> None:

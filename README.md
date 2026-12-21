@@ -20,7 +20,7 @@ The official multi-language SDK library for [nRouter](https://nrouter.ai) — th
 flowchart LR
     App["Your App / AI Agent"] -->|"1 Virtual Key (sk-nrouter-*)"| SDK["nRouter SDK / OpenAI Client"]
     SDK -->|"HTTPS / Streaming SSE\napi.nrouter.ai/v1/*"| GW["nRouter Gateway (Rust)"]
-    GW <-->|"mTLS 1.3 Inspection\n(Zero DB, Zero Egress)"| Cortex["nrouter-cortex"]
+    GW <-->|"mTLS 1.3 Inspection\n(Zero DB, Zero Egress)"| Guard["Isolated Content Inspection"]
     GW -->|"nrouter/auto or a named model"| Clouds["Upstream Clouds"]
 
     subgraph Clouds ["Supported Model Providers"]
