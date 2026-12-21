@@ -241,7 +241,7 @@ class NRouter {
   /// Optional request tags forwarding to gateway.
   final String? tags;
 
-  /// Optional prompt compression strategy ('llmlingua2').
+  /// Optional prompt compression toggle forwarded via `x-nr-compress` ('on' or 'off').
   final String? compress;
 
   /// Optional host pin forwarded via `x-nr-host`.

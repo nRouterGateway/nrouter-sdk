@@ -442,5 +442,23 @@ class NRouterTest {
         assertEquals("unavailable", unavailable.meta().guardrails());
         assertTrue(unavailable.isRetryable());
     }
+
+    @Test
+    void compressionStatusClosedFourTokens() {
+        assertEquals(
+                List.of("applied", "not_requested", "off", "skipped"),
+                NRouterResponseMeta.CompressionStatus.VALUES);
+        for (String token : NRouterResponseMeta.CompressionStatus.VALUES) {
+            HttpHeaders headers = HttpHeaders.of(Map.of("x-nr-compression", List.of(token)), (a, b) -> true);
+            NRouterResponseMeta meta = NRouterResponseMeta.fromHeaders(headers);
+            assertEquals(token, meta.compression());
+            assertEquals(token, NRouterResponseMeta.CompressionStatus.parse(meta.compression()));
+        }
+        assertNull(NRouterResponseMeta.CompressionStatus.parse("Applied"));
+        assertNull(NRouterResponseMeta.CompressionStatus.parse("unknown"));
+        assertNull(NRouterResponseMeta.CompressionStatus.parse(null));
+        HttpHeaders empty = HttpHeaders.of(Map.of(), (a, b) -> true);
+        assertNull(NRouterResponseMeta.fromHeaders(empty).compression());
+    }
 }
 

@@ -880,8 +880,8 @@ public final class NRouterHttpClient {
         if (tags != null && !tags.isEmpty()) {
             builder.header("x-nr-tags", tags);
         }
-        if (compress != null && compress) {
-            builder.header("x-nr-compress", "true");
+        if (compress != null) {
+            builder.header("x-nr-compress", compress ? "on" : "off");
         }
         if (host != null && !host.isEmpty()) {
             builder.header("x-nr-host", host);

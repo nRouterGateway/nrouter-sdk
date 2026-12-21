@@ -631,4 +631,19 @@ class NRouterAndroidTest {
         )
         assertEquals("Service temporarily unavailable. Please retry shortly.", NRouterAndroid.formatUserMessage(genericService))
     }
+
+    @Test
+    fun `Android re-exports CompressionStatus closed four tokens`() {
+        assertEquals(
+            listOf("applied", "not_requested", "off", "skipped"),
+            CompressionStatus.VALUES,
+        )
+        for (token in CompressionStatus.VALUES) {
+            val meta = ai.nrouter.sdk.NRouterResponseMeta.fromLookup { if (it == "x-nr-compression") token else null }
+            assertEquals(token, meta.compression)
+            assertEquals(token, meta.compressionStatus)
+        }
+        assertNull(CompressionStatus.parse("Applied"))
+        assertNull(CompressionStatus.parse("unknown"))
+    }
 }

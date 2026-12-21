@@ -1726,10 +1726,13 @@ final class StubProtocol: URLProtocol {
         let client = try NRouter(
             apiKey: "sk-nrouter-test",
             tags: "env:prod,project:ios",
-            compress: "target_ratio:0.6"
+            compress: "on"
         )
         XCTAssertEqual(client.tags, "env:prod,project:ios")
-        XCTAssertEqual(client.compress, "target_ratio:0.6")
+        XCTAssertEqual(client.compress, "on")
+
+        let offClient = try NRouter(apiKey: "sk-nrouter-test", compress: "off")
+        XCTAssertEqual(offClient.compress, "off")
 
         XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", tags: "tag\r\nbad"))
         XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", compress: "compress\nbad"))
@@ -1874,6 +1877,23 @@ final class StubProtocol: URLProtocol {
         } else {
             XCTFail("Expected .service for guardrail capacity 503, got \(unavailable)")
         }
+    }
+
+    func testCompressionStatusClosedFourTokens() {
+        XCTAssertEqual(
+            CompressionStatus.allCases.map(\.rawValue),
+            ["applied", "not_requested", "off", "skipped"]
+        )
+        for status in CompressionStatus.allCases {
+            let meta = NRouterResponseMeta { $0 == "x-nr-compression" ? status.rawValue : nil }
+            XCTAssertEqual(meta.compression, status.rawValue)
+            XCTAssertEqual(meta.compressionStatus, status)
+        }
+        let wrongCase = NRouterResponseMeta { $0 == "x-nr-compression" ? "Applied" : nil }
+        XCTAssertNil(wrongCase.compressionStatus)
+        let unknown = NRouterResponseMeta { $0 == "x-nr-compression" ? "unknown" : nil }
+        XCTAssertNil(unknown.compressionStatus)
+        XCTAssertNil(NRouterResponseMeta { _ in nil }.compressionStatus)
     }
 }
 

@@ -513,6 +513,14 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
   Which ones run is resolved per request: the organization's guardrail switch
   first, then the narrowest applicable assignment wins across
   key > team > org > default, and a winner disabled at that scope does not run.
+- [Prompt compression](https://nrouter.ai/docs/guides/prompt-compression) —
+  pass `compress="on"` or `compress="off"` (or `True`/`False`, sent via
+  `x-nr-compress`; unrecognized values fail closed to `"off"`) on the four text
+  wires, or set `"nrouter_compress": false` on an individual message or content
+  block to exclude that part. `client.last_response.compression` (and
+  `client.last_response.compression_status`) reads `x-nr-compression` against
+  the closed `CompressionStatus` tokens (`applied`, `not_requested`, `off`,
+  `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage

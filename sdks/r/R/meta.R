@@ -113,6 +113,31 @@ NROUTER_GUARDRAIL_STATUS <- c(
   unavailable = "unavailable"
 )
 
+#' Closed-set wire tokens for the \code{x-nr-compression} response header
+#'
+#' @export
+NROUTER_COMPRESSION_STATUS <- c(
+  applied = "applied",
+  not_requested = "not_requested",
+  off = "off",
+  skipped = "skipped"
+)
+
+#' Parse \code{x-nr-compression} against the closed set (case-sensitive)
+#'
+#' @param value Character scalar or NULL.
+#' @return The matched token string, or NULL if absent or unrecognized.
+#' @export
+nrouter_parse_compression_status <- function(value) {
+  if (is.null(value) || !is.character(value) || length(value) != 1L || is.na(value)) {
+    return(NULL)
+  }
+  if (value %in% unname(NROUTER_COMPRESSION_STATUS)) {
+    return(value)
+  }
+  NULL
+}
+
 #' Every response header this SDK reads
 #'
 #' Exactly the names in \code{spec/nrouter-sdk-spec.json}.

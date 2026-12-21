@@ -12,6 +12,9 @@ public typealias NRouterFeatureOptions = ai.nrouter.sdk.NRouterFeatureOptions
 /** Convenience re-export of the closed-set `x-nr-guardrails` posture tokens. */
 public typealias GuardrailStatus = ai.nrouter.sdk.GuardrailStatus
 
+/** Convenience re-export of the closed-set `x-nr-compression` outcome tokens. */
+public typealias CompressionStatus = ai.nrouter.sdk.CompressionStatus
+
 /**
  * Android entry point for the nRouter SDK.
  *

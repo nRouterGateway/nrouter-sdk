@@ -109,3 +109,43 @@ func TestGuardrailStatusClosedSevenTokensAndErrors(t *testing.T) {
 		t.Fatalf("503 service_unavailable with x-nr-guardrails: unavailable must be retryable")
 	}
 }
+
+func TestCompressionStatusClosedFourTokens(t *testing.T) {
+	wantTokens := []string{"applied", "not_requested", "off", "skipped"}
+	if len(CompressionStatusValues) != len(wantTokens) {
+		t.Fatalf("expected 4 CompressionStatusValues, got %d", len(CompressionStatusValues))
+	}
+	if CompressionStatusApplied != "applied" ||
+		CompressionStatusNotRequested != "not_requested" ||
+		CompressionStatusOff != "off" ||
+		CompressionStatusSkipped != "skipped" {
+		t.Fatalf("CompressionStatus constants drifted from spec tokens")
+	}
+	for i, token := range wantTokens {
+		if CompressionStatusValues[i] != token {
+			t.Fatalf("CompressionStatusValues[%d] = %q, want %q", i, CompressionStatusValues[i], token)
+		}
+		meta := MetaFromLookup(func(name string) string {
+			if name == "x-nr-compression" {
+				return token
+			}
+			return ""
+		})
+		if meta.Compression != token {
+			t.Fatalf("Meta.Compression = %q, want %q", meta.Compression, token)
+		}
+		parsed, ok := ParseCompressionStatus(meta.Compression)
+		if !ok || parsed != token {
+			t.Fatalf("ParseCompressionStatus(%q) = (%q, %v), want (%q, true)", token, parsed, ok, token)
+		}
+	}
+	if _, ok := ParseCompressionStatus("Applied"); ok {
+		t.Fatalf("ParseCompressionStatus must be case-sensitive")
+	}
+	if _, ok := ParseCompressionStatus("unknown"); ok {
+		t.Fatalf("ParseCompressionStatus must reject unknown tokens")
+	}
+	if empty := MetaFromLookup(func(string) string { return "" }); empty.Compression != "" {
+		t.Fatalf("absent x-nr-compression must be empty, got %q", empty.Compression)
+	}
+}

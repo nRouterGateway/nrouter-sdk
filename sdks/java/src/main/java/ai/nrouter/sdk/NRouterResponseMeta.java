@@ -21,6 +21,27 @@ public final class NRouterResponseMeta {
         private GuardrailStatus() {}
     }
 
+    /** Closed-set wire tokens for the {@code x-nr-compression} response header. */
+    public static final class CompressionStatus {
+        public static final String APPLIED = "applied";
+        public static final String NOT_REQUESTED = "not_requested";
+        public static final String OFF = "off";
+        public static final String SKIPPED = "skipped";
+
+        public static final List<String> VALUES = List.of(
+                APPLIED, NOT_REQUESTED, OFF, SKIPPED);
+
+        /** Exact case-sensitive parser; returns {@code null} for absent or unrecognized tokens. */
+        public static String parse(String value) {
+            if (value == null) {
+                return null;
+            }
+            return VALUES.contains(value) ? value : null;
+        }
+
+        private CompressionStatus() {}
+    }
+
     /** Every customer-visible response header this SDK parses. */
     public static final List<String> HEADER_NAMES = List.of(
             "x-nr-request-id",
@@ -236,6 +257,11 @@ public final class NRouterResponseMeta {
         public String scope() { return scope; }
         public double spend() { return spend; }
         public double ceiling() { return ceiling; }
+    }
+
+    /** Exact case-sensitive parsed value of {@code x-nr-compression}, or null if absent/unknown. */
+    public String compressionStatus() {
+        return CompressionStatus.parse(compression);
     }
 
     public BudgetWarningInfo parseBudgetWarning() {

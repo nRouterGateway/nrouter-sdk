@@ -171,6 +171,34 @@ var GuardrailStatusValues = []string{
 	GuardrailStatusUnavailable,
 }
 
+// CompressionStatus is a closed-set wire token from the x-nr-compression response header.
+type CompressionStatus = string
+
+const (
+	CompressionStatusApplied      CompressionStatus = "applied"
+	CompressionStatusNotRequested CompressionStatus = "not_requested"
+	CompressionStatusOff          CompressionStatus = "off"
+	CompressionStatusSkipped      CompressionStatus = "skipped"
+)
+
+// CompressionStatusValues lists the closed set of x-nr-compression outcome tokens.
+var CompressionStatusValues = []string{
+	CompressionStatusApplied,
+	CompressionStatusNotRequested,
+	CompressionStatusOff,
+	CompressionStatusSkipped,
+}
+
+// ParseCompressionStatus validates value against the closed set of x-nr-compression tokens (case-sensitive).
+func ParseCompressionStatus(value string) (CompressionStatus, bool) {
+	switch value {
+	case CompressionStatusApplied, CompressionStatusNotRequested, CompressionStatusOff, CompressionStatusSkipped:
+		return value, true
+	default:
+		return "", false
+	}
+}
+
 // HeaderNames lists every response header this SDK reads, exactly as the
 // gateway spells them. Kept as data so callers can forward the same set
 // through their own logging or tracing layer without retyping it.

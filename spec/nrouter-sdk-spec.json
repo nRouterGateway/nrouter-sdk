@@ -181,9 +181,16 @@
     },
     "x-nr-compression": {
       "type": "string",
-      "description": "Prompt compression outcome for this request",
+      "description": "Prompt compression outcome for this request on the four text wires (/v1/chat/completions, /v1/completions, /v1/messages, /v1/responses). Absent on non-text routes and on refusals before compression ran. Match the token exactly and case-sensitively.",
       "always": false,
-      "values": ["applied", "not_requested", "off", "skipped"]
+      "values": ["applied", "not_requested", "off", "skipped"],
+      "case_sensitive": true,
+      "value_semantics": {
+        "applied": "Prompt compression shortened eligible prior-turn history on this request. Responses with applied compression are never stored in the response cache.",
+        "not_requested": "Prompt compression was not active for this request because organization policy is opt-in and no per-request opt-in header was sent.",
+        "off": "Prompt compression was turned off for this request by organization policy, virtual-key override, platform switch, an explicit x-nr-compress opt-out (off/false/0), or an unrecognized x-nr-compress value (fail-closed).",
+        "skipped": "Prompt compression was enabled for this request but left the prompt unchanged (for example the model is not qualified, eligible prior history was outside the size band, parts opted out with nrouter_compress: false, compression did not meet the minimum gain threshold, or the request fell back to an unqualified model)."
+      }
     },
     "x-nr-routing": {
       "type": "string",
@@ -258,7 +265,7 @@
     },
     "x-nr-compress": {
       "type": "string",
-      "description": "Prompt compression request toggle. Set 'on', 'true', '1' to enable prompt compression; 'off', 'false', '0' to disable.",
+      "description": "Prompt compression request toggle on the four text wires (/v1/chat/completions, /v1/completions, /v1/messages, /v1/responses). Set 'on', 'true', or '1' to opt in; 'off', 'false', or '0' to opt out. Absent follows the organization and virtual-key policy. Fail-closed: any unrecognized value, non-UTF-8 value, or conflicting duplicate header containing an opt-out disables compression for the request (HTTP 200 with x-nr-compression: off) rather than failing the request. To exclude an individual message or content block while compressing the rest of the history, set \"nrouter_compress\": false on that message or content part object.",
       "values": [
         "on",
         "off",
@@ -587,7 +594,8 @@
         "prompts",
         "ab_testing",
         "credits",
-        "cache"
+        "cache",
+        "compression"
       ],
       "description": "usage follows the OpenAI convention whatever host served the call: completion_tokens includes reasoning tokens, completion_tokens_details.reasoning_tokens names that part, and total_tokens = prompt_tokens + completion_tokens. The billed output equals completion_tokens; reasoning is never counted twice."
     },
@@ -598,7 +606,8 @@
       "features": [
         "guardrails",
         "credits",
-        "cache"
+        "cache",
+        "compression"
       ]
     },
     {
@@ -822,7 +831,8 @@
         "prompts",
         "ab_testing",
         "credits",
-        "cache"
+        "cache",
+        "compression"
       ]
     },
     {
@@ -842,7 +852,8 @@
         "prompts",
         "ab_testing",
         "credits",
-        "cache"
+        "cache",
+        "compression"
       ]
     },
     {
@@ -950,6 +961,14 @@
         "typesafe"
       ],
       "description": "Pin the host that serves this request, by its lowercase host key (also accepted via the x-nr-host request header). The set of hosts is open and grows as hosts are added, so SDKs accept any lowercase host key and the gateway decides: an unknown host key or a non-string value is refused before any provider egress with 400 invalid_request, and a known host that does not serve the requested model is refused with 404 model_not_found, also before any provider call ($0). Each model page on nrouter.ai/models lists the hosts that serve it and each host's price. Price is per host: a pinned call is charged the pinned host's list price, and a call without a pin is charged the list price of whichever host answered (x-nr-host). A pinned host that is down fails the call; it never falls back to another host. A per-request pin takes precedence over the organization's BYOK host_priority and over a prefer-mode key default host. On a key whose default host is in only mode, a pin naming any other host is refused with 403 host_not_allowed_for_key before any provider call ($0); see key_default_host. Not accepted with nrouter/auto."
+    }
+  },
+  "message_part_fields": {
+    "$comment": "Per-message or per-content-block markers (NOT top-level extra_body_fields). Stripped by the gateway before forwarding to the upstream provider.",
+    "nrouter_compress": {
+      "type": "boolean",
+      "value": false,
+      "description": "Set \"nrouter_compress\": false on an individual message or content block inside messages[], input[], or system[] on the four text wires (/v1/chat/completions, /v1/completions, /v1/messages, /v1/responses) to exclude that part from prompt compression while keeping compression active on other eligible parts. Stripped before forwarding upstream."
     }
   },
   "key_default_host": {

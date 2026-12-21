@@ -1360,12 +1360,17 @@ class NRouterHttpClientTest {
             assertEquals("trace-123", sent.headers().firstValue("x-nr-trace-id").orElse(null));
             assertEquals("sess-456", sent.headers().firstValue("x-nr-session-id").orElse(null));
             assertEquals("{\"team\":\"billing\"}", sent.headers().firstValue("x-nr-tags").orElse(null));
-            assertEquals("true", sent.headers().firstValue("x-nr-compress").orElse(null));
+            assertEquals("on", sent.headers().firstValue("x-nr-compress").orElse(null));
 
-            // Test withTags and withCompress copy builders
+            // Test withTags and withCompress copy builders — explicit false MUST emit x-nr-compress: off
             NRouterHttpClient modified = client.withTags("{\"team\":\"ml\"}").withCompress(false);
             assertEquals("{\"team\":\"ml\"}", modified.tags());
             assertFalse(modified.compress());
+            modified.chatCompletions(Map.of("model", "test-model"));
+            assertEquals(2, recording.sent.size());
+            HttpRequest sentOff = recording.sent.get(1);
+            assertEquals("{\"team\":\"ml\"}", sentOff.headers().firstValue("x-nr-tags").orElse(null));
+            assertEquals("off", sentOff.headers().firstValue("x-nr-compress").orElse(null));
 
             // Test CRLF rejection in tags
             assertThrows(IllegalArgumentException.class, () -> client.withTags("bad\r\ntags"));

@@ -263,17 +263,17 @@ provider key. This table is derived from `spec/nrouter-sdk-spec.json` › `suppo
 
 | Endpoint | SDK Method | nRouter Features |
 |----------|-----------|---------------|
-| `POST /v1/chat/completions` | `chat.completions.create()` | Guardrails + Prompts + A/B Testing + Credits + Response cache |
-| `POST /v1/completions` | `completions.create()` | Guardrails + Credits + Response cache |
+| `POST /v1/chat/completions` | `chat.completions.create()` | Guardrails + Prompts + A/B Testing + Credits + Response cache + Prompt compression |
+| `POST /v1/completions` | `completions.create()` | Guardrails + Credits + Response cache + Prompt compression |
 | `POST /v1/decisions` | `decisions.create()` | Guardrails + Credits (structured `noul`/`choice`/`rubric` decisions) |
 | `POST /v1/embeddings` | `embeddings.create()` | Guardrails + Credits |
 | `POST /v1/images/generations` | `images.generate()` | Guardrails + Credits |
 | `POST /v1/audio/speech` | `audio.speech.create()` | Guardrails + Credits (text to speech) |
 | `POST /v1/audio/transcriptions` | `audio.transcriptions.create()` | Guardrails + Credits (speech to text) |
 | `POST /v1/audio/translations` | `audio.translations.create()` | Guardrails + Credits |
-| `POST /v1/messages` | `messages.create()` | Anthropic Messages wire; Guardrails + Prompts + A/B Testing + Credits + Response cache |
+| `POST /v1/messages` | `messages.create()` | Anthropic Messages wire; Guardrails + Prompts + A/B Testing + Credits + Response cache + Prompt compression |
 | `POST /v1/messages/count_tokens` | `messages.count_tokens()` | Guardrails + Count before spending (free) |
-| `POST /v1/responses` | `responses.create()` | OpenAI Responses wire; Guardrails + Prompts + A/B Testing + Credits + Response cache |
+| `POST /v1/responses` | `responses.create()` | OpenAI Responses wire; Guardrails + Prompts + A/B Testing + Credits + Response cache + Prompt compression |
 | `POST /v1/videos` | `videos.create()` | Guardrails + Start a video job (billed) |
 | `GET /v1/videos/{id}` | `videos.retrieve()` | Poll job status (free) |
 | `GET /v1/videos/{id}/content` | `videos.download_content()` | Download the video (free) |
@@ -298,7 +298,8 @@ Also from the spec (`request_headers`, `extra_body_fields`). `nrouter_host` appl
 | `nrouter_web_search` | body, boolean | Enable or disable built-in web search grounding for supported text requests (respects organization web-search policy and pot eligibility) |
 | `x-nr-host` | request header | Same host pin as `nrouter_host`, available on every wire (the two must agree when both are sent). The response header of the same name reports the host that served the call |
 | `x-nr-tags` | request header | Custom spend tags, `key=value,key2=value2` |
-| `x-nr-compress` | request header | `on` / `off`: request prompt compression; the outcome comes back in `x-nr-compression` |
+| `x-nr-compress` | request header | `on` / `off` (also `true`/`1` and `false`/`0`) on the four text wires; absent follows org and virtual-key policy, and any unrecognized value fails closed to `off` (HTTP 200 with `x-nr-compression: off`). The outcome comes back in `x-nr-compression` |
+| `nrouter_compress` | message / content-part object (`false`) | Per-part opt-out inside `messages[]`, `input[]`, or `system[]`: set `"nrouter_compress": false` on a message or content block to exclude it from prompt compression while keeping compression active on other eligible parts (stripped before forwarding upstream) |
 | `x-nr-mcp-server` | request header | Target MCP server identifier when routing MCP requests through `/mcp` |
 | `x-nr-trace` / `x-nr-trace-stages` | request header | Per-request trace detail cap (`off`, `stages`, `verbose`); may lower, never raise, the organization's trace level |
 | `x-nr-trace-id` / `x-nr-session-id` | request header | Correlate your own traces and multi-turn sessions |
@@ -386,7 +387,7 @@ not itself the register of which ones exist.
 | `x-nr-allowance-reset` | integer | Seconds until the tightest usage-allowance window resets; emitted on 2xx `allowance`-funded responses, allowance-window 429s (`plan_window_h8`, `plan_window_day`, `plan_window_week`; equal to `Retry-After`), and the monthly 402 `plan_allowance_exhausted` |
 | `x-nr-routing` | string | Which chain entry answered: `direct` for the first, `fallback:<n>` for the entry n fallbacks deep; absent on cache hits and refusals |
 | `x-nr-attempts` | integer | Provider calls made for this request, retries and failovers alike; absent on cache hits and refusals |
-| `x-nr-compression` | string | Prompt compression outcome: `applied`, `not_requested`, `off` or `skipped` |
+| `x-nr-compression` | string | Prompt compression outcome (exact case-sensitive token): `applied`, `not_requested`, `off` or `skipped` |
 | `x-nr-intent` | string | Top intent category, when intent routing was requested |
 | `x-nr-model-deprecated` | boolean | Present when the served model is deprecated and will be retired |
 | `x-nr-deprecation-notice` | string | Notice and successor guidance for a deprecated model |

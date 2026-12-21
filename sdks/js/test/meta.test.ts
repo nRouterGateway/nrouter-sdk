@@ -16,7 +16,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const meta = require('../dist/meta');
-const { HEADER_NAMES, GUARDRAIL_STATUS, GUARDRAIL_STATUS_VALUES } = require('../dist/types');
+const {
+  HEADER_NAMES,
+  GUARDRAIL_STATUS,
+  GUARDRAIL_STATUS_VALUES,
+  COMPRESSION_STATUS,
+  COMPRESSION_STATUS_VALUES,
+  parseCompressionStatus,
+} = require('../dist/types');
 
 // DERIVED, never a literal. The count used to sit here as `15` and was a third
 // snapshot of a set that already has two: the spec and HEADER_NAMES. It rotted
@@ -412,6 +419,25 @@ test('every x-nr-guardrails posture token in the spec reaches meta.guardrails ve
   assert.equal(metaFromHeaders({ 'x-nr-request-id': 'r' }).guardrails, null);
   // Case-sensitive by contract: the SDK must not fold an unknown token onto a known one.
   assert.equal(metaFromHeaders({ 'x-nr-guardrails': 'Blocked' }).guardrails, 'Blocked');
+});
+
+test('every x-nr-compression status token in the spec reaches meta.compression verbatim; parseCompressionStatus is case-sensitive', () => {
+  const header = (SPEC.response_headers as Record<string, { values?: string[] }>)['x-nr-compression'];
+  assert.deepEqual(
+    [...(header.values ?? [])].sort(),
+    ['applied', 'not_requested', 'off', 'skipped'],
+    'the spec publishes exactly four compression status tokens',
+  );
+  for (const token of header.values ?? []) {
+    assert.equal(metaFromHeaders({ 'x-nr-compression': token }).compression, token, token);
+    assert.equal(parseCompressionStatus(token), token, token);
+  }
+  assert.deepEqual([...COMPRESSION_STATUS_VALUES], header.values);
+  assert.deepEqual(Object.values(COMPRESSION_STATUS).sort(), [...(header.values ?? [])].sort());
+  assert.equal(metaFromHeaders({ 'x-nr-request-id': 'r' }).compression, null);
+  assert.equal(parseCompressionStatus('Applied'), null);
+  assert.equal(parseCompressionStatus('unknown'), null);
+  assert.equal(parseCompressionStatus(null), null);
 });
 
 

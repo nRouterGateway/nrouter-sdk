@@ -151,6 +151,44 @@ pub const GUARDRAIL_STATUS_VALUES: [&str; 7] = [
     "unavailable",
 ];
 
+/// Closed-set wire tokens for the `x-nr-compression` response header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CompressionStatus {
+    Applied,
+    NotRequested,
+    Off,
+    Skipped,
+}
+
+impl CompressionStatus {
+    /// All closed-set `x-nr-compression` variants.
+    pub const ALL: [Self; 4] = [Self::Applied, Self::NotRequested, Self::Off, Self::Skipped];
+
+    /// Canonical lowercase wire token for `x-nr-compression`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Applied => "applied",
+            Self::NotRequested => "not_requested",
+            Self::Off => "off",
+            Self::Skipped => "skipped",
+        }
+    }
+
+    /// Exact case-sensitive wire parser; returns `None` for unknown tokens.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value {
+            "applied" => Some(Self::Applied),
+            "not_requested" => Some(Self::NotRequested),
+            "off" => Some(Self::Off),
+            "skipped" => Some(Self::Skipped),
+            _ => None,
+        }
+    }
+}
+
+/// Closed-set wire tokens for the `x-nr-compression` response header.
+pub const COMPRESSION_STATUS_VALUES: [&str; 4] = ["applied", "not_requested", "off", "skipped"];
+
 /// Every header this SDK reads, exactly as the spec names them.
 pub const HEADER_NAMES: [&str; 28] = [
     "x-nr-request-id",
@@ -253,6 +291,13 @@ impl ResponseMeta {
         self.guardrails
             .as_deref()
             .and_then(GuardrailStatus::from_wire)
+    }
+
+    /// Parse `compression` (`x-nr-compression`) into the closed-set [`CompressionStatus`].
+    pub fn compression_status(&self) -> Option<CompressionStatus> {
+        self.compression
+            .as_deref()
+            .and_then(CompressionStatus::from_wire)
     }
 
     /// True when the response came from the nRouter response cache.

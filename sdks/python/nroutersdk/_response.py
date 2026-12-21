@@ -22,6 +22,28 @@ class GuardrailStatus(str, Enum):
 GUARDRAIL_STATUS_VALUES: tuple[str, ...] = tuple(status.value for status in GuardrailStatus)
 
 
+class CompressionStatus(str, Enum):
+    """Closed-set wire tokens for the ``x-nr-compression`` response header."""
+
+    APPLIED = "applied"
+    NOT_REQUESTED = "not_requested"
+    OFF = "off"
+    SKIPPED = "skipped"
+
+    @classmethod
+    def from_wire(cls, value: str | None) -> CompressionStatus | None:
+        """Exact case-sensitive wire parser; returns ``None`` for absent or unknown tokens."""
+        if not isinstance(value, str):
+            return None
+        try:
+            return cls(value)
+        except ValueError:
+            return None
+
+
+COMPRESSION_STATUS_VALUES: tuple[str, ...] = tuple(status.value for status in CompressionStatus)
+
+
 @dataclass(frozen=True)
 class nRouterResponseMeta:
     """Metadata from the last nRouter API response.
@@ -246,6 +268,11 @@ class nRouterResponseMeta:
             model_deprecated=optional_bool("x-nr-model-deprecated"),
             deprecation_notice=norm.get("x-nr-deprecation-notice"),
         )
+
+    @property
+    def compression_status(self) -> CompressionStatus | None:
+        """Exact case-sensitive parsed value of ``x-nr-compression``, or None."""
+        return CompressionStatus.from_wire(self.compression)
 
     @property
     def is_priced(self) -> bool:

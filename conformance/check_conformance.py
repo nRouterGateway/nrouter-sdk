@@ -1677,6 +1677,18 @@ _GUARDRAIL_STATUS_TOKENS: tuple[str, ...] = (
     "blocked",
     "unavailable",
 )
+_COMPRESSION_STATUS_TOKENS: tuple[str, ...] = (
+    "applied",
+    "not_requested",
+    "off",
+    "skipped",
+)
+_COMPRESSION_TEXT_ROUTES: tuple[str, ...] = (
+    "/v1/chat/completions",
+    "/v1/completions",
+    "/v1/messages",
+    "/v1/responses",
+)
 _GUARDRAIL_REQUIRED_TEST_CODES: tuple[str, ...] = (
     "guardrail_blocked",
     "guardrail_not_found",
@@ -1805,6 +1817,119 @@ def check_guardrail_contract(root: Path = ROOT, spec: dict | None = None) -> lis
             failures.append(
                 f"{sdk}: unit tests do not cover x-nr-guardrails posture token 'unavailable'"
             )
+
+    return failures
+
+
+def check_compression_contract(root: Path = ROOT, spec: dict | None = None) -> list[str]:
+    """Pin prompt compression route parity, closed 4-token status constants, READMEs, and unit tests."""
+    spec = spec or load_spec()
+    failures: list[str] = []
+
+    expected_tokens = list(_COMPRESSION_STATUS_TOKENS)
+    comp_resp = spec.get("response_headers", {}).get("x-nr-compression", {})
+    if comp_resp.get("values") != expected_tokens:
+        failures.append(
+            f"spec: x-nr-compression.values must be {expected_tokens}, got {comp_resp.get('values')!r}"
+        )
+    if comp_resp.get("case_sensitive") is not True:
+        failures.append("spec: x-nr-compression.case_sensitive must be true")
+    semantics = comp_resp.get("value_semantics")
+    if not isinstance(semantics, dict):
+        failures.append("spec: x-nr-compression.value_semantics must be a mapping")
+    else:
+        for token in expected_tokens:
+            if not str(semantics.get(token, "")).strip():
+                failures.append(
+                    f"spec: x-nr-compression.value_semantics is missing non-empty entry for {token!r}"
+                )
+
+    comp_req = spec.get("request_headers", {}).get("x-nr-compress", {})
+    req_desc = str(comp_req.get("description", "")).lower()
+    if "fail-closed" not in req_desc and "fail closed" not in req_desc:
+        failures.append(
+            "spec: request_headers['x-nr-compress'].description must document fail-closed behavior"
+        )
+
+    part_fields = spec.get("message_part_fields", {})
+    if not isinstance(part_fields, dict) or "nrouter_compress" not in part_fields:
+        failures.append(
+            "spec: message_part_fields must document per-part 'nrouter_compress'"
+        )
+
+    compression_routes = sorted(
+        ep["path"]
+        for ep in spec.get("supported_endpoints", [])
+        if "compression" in ep.get("features", [])
+    )
+    if compression_routes != sorted(_COMPRESSION_TEXT_ROUTES):
+        failures.append(
+            f"spec: supported_endpoints with 'compression' feature must be "
+            f"{sorted(_COMPRESSION_TEXT_ROUTES)}, got {compression_routes!r}"
+        )
+
+    # Closed CompressionStatus constants/enum in every SDK source.
+    for sdk, rel_paths in SDK_SOURCES.items():
+        parts = []
+        for rel in rel_paths:
+            path = root / rel
+            if path.exists():
+                parts.append(path.read_text(encoding="utf-8", errors="replace"))
+        if not parts:
+            continue
+        blob = strip_comments("\n".join(parts))
+        if sdk in WRAPPER_ONLY:
+            if "ai.nrouter.sdk.CompressionStatus" not in blob:
+                failures.append(
+                    f"{sdk}: wrapper must re-export or reference ai.nrouter.sdk.CompressionStatus"
+                )
+            continue
+        if not any(
+            sym in blob
+            for sym in ("CompressionStatus", "COMPRESSION_STATUS", "NROUTER_COMPRESSION_STATUS")
+        ):
+            failures.append(
+                f"{sdk}: missing closed CompressionStatus constant/enum definition"
+            )
+        for token in expected_tokens:
+            if re.search(rf'["\']{re.escape(token)}["\']', blob) is None:
+                failures.append(
+                    f"{sdk}: CompressionStatus source is missing status token {token!r}"
+                )
+
+    # README parity: root README.md + all 10 per-SDK READMEs.
+    readme_targets: list[tuple[str, Path]] = [("root", root / "README.md")]
+    for sdk in sorted(SDK_SOURCES):
+        readme_targets.append((sdk, root / "sdks" / sdk / "README.md"))
+    for label, path in readme_targets:
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for required_needle in ("x-nr-compress", "x-nr-compression", "nrouter_compress"):
+            if required_needle not in text:
+                failures.append(
+                    f"{label}: {path.relative_to(root)} must document `{required_needle}`"
+                )
+        for token in expected_tokens:
+            if f"`{token}`" not in text and f'"{token}"' not in text and f"'{token}'" not in text:
+                failures.append(
+                    f"{label}: {path.relative_to(root)} must document x-nr-compression status token `{token}`"
+                )
+
+    # Unit-test parity across all 10 SDKs for all 4 closed tokens.
+    for sdk in sorted(SDK_SOURCES):
+        test_files = _sdk_test_files(root, sdk)
+        if not test_files:
+            failures.append(f"{sdk}: no unit test files found for compression contract coverage")
+            continue
+        test_blob = "\n".join(
+            p.read_text(encoding="utf-8", errors="replace") for p in test_files
+        )
+        for token in expected_tokens:
+            if re.search(rf'["\']{re.escape(token)}["\']', test_blob) is None:
+                failures.append(
+                    f"{sdk}: unit tests do not cover x-nr-compression status token {token!r}"
+                )
 
     return failures
 
@@ -1972,6 +2097,7 @@ def check(root: Path = ROOT, spec: dict | None = None) -> list[str]:
 
     failures.extend(check_byok_spec_contract(spec))
     failures.extend(check_guardrail_contract(root, spec))
+    failures.extend(check_compression_contract(root, spec))
     failures.extend(check_key_redaction(root))
     failures.extend(check_optimize_default_contract(spec))
     route_failures, _, _ = route_coverage(root, spec)
@@ -2832,6 +2958,218 @@ def self_test() -> int:
         if not any("unit tests do not cover guardrail error code 'guardrail_not_found'" in f and f.startswith("go:") for f in check(root=fake_root)):
             problems.append("removing guardrail_not_found from Go unit tests did not fail the check")
         victim.write_text(text)
+
+        # --- check_guardrail_contract: every remaining arm must bite (Q17) ----
+        # Each case below replaces ALL occurrences of its needle (a partial
+        # replace would leave a second copy satisfying the gate) and asserts
+        # the exact failure line, scoped to the SDK it planted into.
+        def _replace_all_case(
+            rel: str, old: str, new: str, expected: str, prefix: str, gate, label: str
+        ) -> None:
+            case_victim = fake_root / rel
+            case_text = case_victim.read_text(encoding="utf-8")
+            if old not in case_text:
+                problems.append(f"STALE MUTATION ({label}): {old!r} absent from {rel}")
+            case_victim.write_text(case_text.replace(old, new), encoding="utf-8")
+            if not any(expected in f and f.startswith(prefix) for f in gate()):
+                problems.append(f"{label} did not fail the check")
+            case_victim.write_text(case_text, encoding="utf-8")
+
+        def _guardrail_gate() -> list[str]:
+            return check_guardrail_contract(fake_root, spec)
+
+        android_rel = "sdks/android/src/main/kotlin/ai/nrouter/sdk/android/NRouterAndroid.kt"
+        _replace_all_case(
+            android_rel,
+            "ai.nrouter.sdk.GuardrailStatus",
+            "ai.nrouter.sdk.RemovedStatus",
+            "wrapper must re-export or reference ai.nrouter.sdk.GuardrailStatus",
+            "android:",
+            _guardrail_gate,
+            "dropping the Android GuardrailStatus re-export",
+        )
+        _replace_all_case(
+            android_rel,
+            "ai.nrouter.sdk.buildExtraBody",
+            "ai.nrouter.sdk.removedBuilder",
+            "wrapper must expose buildExtraBody delegating to ai.nrouter.sdk.buildExtraBody",
+            "android:",
+            _guardrail_gate,
+            "dropping the Android buildExtraBody delegation",
+        )
+        _replace_all_case(
+            "sdks/go/meta.go",
+            "GuardrailStatus",
+            "PostureState",
+            "missing closed GuardrailStatus constant/enum definition",
+            "go:",
+            _guardrail_gate,
+            "renaming the Go GuardrailStatus type away",
+        )
+        _replace_all_case(
+            "README.md",
+            "`partial`",
+            "`removed`",
+            "README.md must document x-nr-guardrails posture token `partial`",
+            "root:",
+            _guardrail_gate,
+            "dropping posture token `partial` from the root README",
+        )
+        # `service_unavailable` contains `unavailable`, so erasing the bare
+        # token also erases that code — both lines must then be reported.
+        go_test_files = _sdk_test_files(fake_root, "go")
+        go_test_texts = {p: p.read_text(encoding="utf-8") for p in go_test_files}
+        for p, t in go_test_texts.items():
+            p.write_text(t.replace("unavailable", "removedtoken"), encoding="utf-8")
+        gate_out = [f for f in _guardrail_gate() if f.startswith("go:")]
+        if not any("do not cover x-nr-guardrails posture token 'unavailable'" in f for f in gate_out):
+            problems.append("removing 'unavailable' from Go unit tests did not fail the check")
+        if not any("guardrail error code 'service_unavailable'" in f for f in gate_out):
+            problems.append("removing service_unavailable from Go unit tests did not fail the check")
+        # No test files at all must ERROR, never pass vacuously.
+        for p in go_test_files:
+            p.unlink()
+        if not any(
+            f == "go: no unit test files found for guardrail contract coverage"
+            for f in _guardrail_gate()
+        ):
+            problems.append("deleting every Go unit test file did not fail the check")
+        for p, t in go_test_texts.items():
+            p.write_text(t, encoding="utf-8")
+        if _guardrail_gate():
+            problems.append("restoring the guardrail fixtures did not return the gate to green")
+
+        # --- check_compression_contract: every arm must bite (Q19) -----------
+        def _compression_gate() -> list[str]:
+            return check_compression_contract(fake_root, spec)
+
+        _replace_all_case(
+            android_rel,
+            "ai.nrouter.sdk.CompressionStatus",
+            "ai.nrouter.sdk.RemovedCompStatus",
+            "wrapper must re-export or reference ai.nrouter.sdk.CompressionStatus",
+            "android:",
+            _compression_gate,
+            "dropping the Android CompressionStatus re-export",
+        )
+        _replace_all_case(
+            "sdks/go/meta.go",
+            "CompressionStatus",
+            "CompressState",
+            "missing closed CompressionStatus constant/enum definition",
+            "go:",
+            _compression_gate,
+            "renaming the Go CompressionStatus type away",
+        )
+        _replace_all_case(
+            "README.md",
+            "nrouter_compress",
+            "removed_compress",
+            "README.md must document `nrouter_compress`",
+            "root:",
+            _compression_gate,
+            "dropping nrouter_compress from the root README",
+        )
+        for p, t in go_test_texts.items():
+            p.write_text(t.replace("not_requested", "removedtoken"), encoding="utf-8")
+        if not any(
+            "do not cover x-nr-compression status token 'not_requested'" in f and f.startswith("go:")
+            for f in _compression_gate()
+        ):
+            problems.append("removing 'not_requested' from Go unit tests did not fail the compression check")
+        for p, t in go_test_texts.items():
+            p.write_text(t, encoding="utf-8")
+        if _compression_gate():
+            problems.append("restoring the compression fixtures did not return the gate to green")
+
+        # --- check_readme_parity: the endpoint-table arms (Q16) ---------------
+        def _readme_gate() -> list[str]:
+            return check_readme_parity(fake_root, spec)
+
+        _replace_all_case(
+            "README.md",
+            "## Supported Endpoints",
+            "## Endpoint Notes",
+            "README.md is missing the '## Supported Endpoints' section",
+            "root:",
+            _readme_gate,
+            "renaming the root README Supported Endpoints heading",
+        )
+        # The root README is outside the per-SDK count floor, so its absence is
+        # reported by the endpoint arm itself (a missing per-SDK README such as
+        # Python's is refused earlier by the one-README-per-SDK floor).
+        root_readme = fake_root / "README.md"
+        root_readme_text = root_readme.read_text(encoding="utf-8")
+        root_readme.unlink()
+        if not any(
+            f == "root: README.md is missing — cannot verify endpoint table parity"
+            for f in _readme_gate()
+        ):
+            problems.append("deleting the root README did not fail endpoint table parity")
+        root_readme.write_text(root_readme_text, encoding="utf-8")
+
+        # --- check_option_builders: the five builders added in Queue #15 -----
+        def _builder_gate() -> list[str]:
+            return check_option_builders(fake_root, spec)
+
+        # The enum literal also appears inside each builder's validation
+        # message ('optimize must be "quality", "balanced", ...'), which the
+        # gate's quoted-literal regex accepts too, so the bare token is erased.
+        for sdk, rel in (
+            ("java", "sdks/java/src/main/java/ai/nrouter/sdk/NRouter.java"),
+            ("kotlin", "sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/Options.kt"),
+            ("swift", "sdks/swift/Sources/NRouter/Options.swift"),
+            ("dart", "sdks/dart/lib/src/options.dart"),
+            ("r", "sdks/r/R/options.R"),
+        ):
+            _replace_all_case(
+                rel,
+                "nrouter_host",
+                "removed_host",
+                "option builder does not map extra_body field 'nrouter_host'",
+                f"{sdk}:",
+                _builder_gate,
+                f"dropping nrouter_host from the {sdk} option builder",
+            )
+            _replace_all_case(
+                rel,
+                "balanced",
+                "removedvalue",
+                "option builder for 'nrouter_optimize' does not contain enum literal 'balanced'",
+                f"{sdk}:",
+                _builder_gate,
+                f"dropping the 'balanced' enum literal from the {sdk} option builder",
+            )
+        # R: a quoted invented wire field is flagged, while an exported
+        # `nrouter_*` FUNCTION name (R's package-prefix convention) is not.
+        r_builder = fake_root / "sdks/r/R/options.R"
+        r_text = r_builder.read_text(encoding="utf-8")
+        r_builder.write_text(
+            r_text + '\nINVENTED_FIELD <- "nrouter_invented_field"\n', encoding="utf-8"
+        )
+        if not any(
+            f.startswith("r: option builder names 'nrouter_invented_field'")
+            for f in _builder_gate()
+        ):
+            problems.append("an invented quoted R wire field did not fail the check")
+        r_builder.write_text(
+            r_text + "\nnrouter_unquoted_helper <- function() NULL\n", encoding="utf-8"
+        )
+        if any("nrouter_unquoted_helper" in f for f in _builder_gate()):
+            problems.append("an R nrouter_* function name was misread as an invented wire field")
+        r_builder.write_text(r_text, encoding="utf-8")
+        # Non-R builders keep the unquoted scan: the same identifier is flagged.
+        kt_builder = fake_root / "sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/Options.kt"
+        kt_text = kt_builder.read_text(encoding="utf-8")
+        kt_builder.write_text(
+            kt_text + "\nprivate val nrouter_unquoted_helper = 0\n", encoding="utf-8"
+        )
+        if not any(
+            f.startswith("kotlin: option builder names 'nrouter_unquoted_helper'")
+            for f in _builder_gate()
+        ):
+            problems.append("an unquoted nrouter_* identifier in a Kotlin builder did not fail the check")
+        kt_builder.write_text(kt_text, encoding="utf-8")
 
         # Remove a whole SDK file: must ERROR, never silently skip.
         (fake_root / "sdks/rust/src/errors.rs").unlink()

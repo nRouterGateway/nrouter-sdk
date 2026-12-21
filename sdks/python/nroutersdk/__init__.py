@@ -41,8 +41,10 @@ from nroutersdk._options import (
     format_host,
 )
 from nroutersdk._response import (
+    COMPRESSION_STATUS_VALUES,
     GUARDRAIL_STATUS_VALUES,
     BudgetWarningInfo,
+    CompressionStatus,
     GuardrailStatus,
     nRouterResponseMeta,
 )
@@ -140,6 +142,8 @@ __all__ = [
     "DecisionResponse",
     "DecisionTextPart",
     "DecisionUsage",
+    "COMPRESSION_STATUS_VALUES",
+    "CompressionStatus",
     "DEFAULT_MODEL",
     "GUARDRAIL_STATUS_VALUES",
     "GuardrailStatus",

@@ -1426,7 +1426,7 @@ void main() {
 
       final client = MockClient((req) async {
         expect(req.headers['x-nr-tags'], 'env:prod,app:core');
-        expect(req.headers['x-nr-compress'], 'llmlingua2');
+        expect(req.headers['x-nr-compress'], 'on');
         expect(req.headers['x-nr-client-language'], 'dart');
         return http.Response(
           jsonEncode({'choices': []}),
@@ -1439,10 +1439,26 @@ void main() {
         apiKey: 'sk-nrouter-test',
         httpClient: client,
         tags: 'env:prod,app:core',
-        compress: 'llmlingua2',
+        compress: 'on',
       );
       final res = await nr.post('/test', {'foo': 'bar'});
       expect(res.meta.requestId, 'req-1');
+
+      final offClient = MockClient((req) async {
+        expect(req.headers['x-nr-compress'], 'off');
+        return http.Response(
+          jsonEncode({'choices': []}),
+          200,
+          headers: {'content-type': 'application/json', 'x-nr-request-id': 'req-2'},
+        );
+      });
+      final nrOff = NRouter(
+        apiKey: 'sk-nrouter-test',
+        httpClient: offClient,
+        compress: 'off',
+      );
+      final resOff = await nrOff.post('/test', {'foo': 'bar'});
+      expect(resOff.meta.requestId, 'req-2');
     });
 
     test('guardrail blocked error preserves guardrails and meta', () {
@@ -1961,6 +1977,24 @@ void main() {
       expect(unavailable, isA<NRouterServiceError>());
       expect(unavailable.guardrails, GuardrailStatus.unavailable);
       expect(unavailable.isRetryable, isTrue);
+    });
+
+    test('CompressionStatus closed 4 tokens and case-sensitive parsing', () {
+      expect(
+        CompressionStatus.values,
+        ['applied', 'not_requested', 'off', 'skipped'],
+      );
+      for (final token in CompressionStatus.values) {
+        final meta = NRouterResponseMeta.fromHeaders({'x-nr-compression': token});
+        expect(meta.compression, token);
+        expect(meta.compressionStatus, token);
+      }
+      expect(CompressionStatus.parse('Applied'), isNull);
+      expect(CompressionStatus.parse('unknown'), isNull);
+      expect(CompressionStatus.parse(null), isNull);
+      final emptyMeta = NRouterResponseMeta.fromHeaders({});
+      expect(emptyMeta.compression, isNull);
+      expect(emptyMeta.compressionStatus, isNull);
     });
   });
 }

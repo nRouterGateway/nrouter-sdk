@@ -1661,10 +1661,13 @@ class ContractTest {
         val client = NRouter(
             apiKey = "sk-nrouter-test",
             tags = "env:test,team:qa",
-            compress = "target_ratio:0.5",
+            compress = "on",
         )
         assertEquals("env:test,team:qa", client.tags)
-        assertEquals("target_ratio:0.5", client.compress)
+        assertEquals("on", client.compress)
+
+        val offClient = NRouter(apiKey = "sk-nrouter-test", compress = "off")
+        assertEquals("off", offClient.compress)
 
         assertFailsWith<IllegalArgumentException> {
             NRouter(apiKey = "sk-nrouter-test", tags = "tag\r\nbad")
@@ -2069,5 +2072,25 @@ class ContractTest {
         assertTrue(unavailable is NRouterError.Service)
         assertEquals("unavailable", unavailable.guardrails)
         assertTrue(unavailable.isRetryable)
+    }
+
+    @Test
+    fun `CompressionStatus exposes all four tokens and parses case-sensitively`() {
+        assertEquals(
+            listOf("applied", "not_requested", "off", "skipped"),
+            CompressionStatus.VALUES,
+        )
+        for (token in CompressionStatus.VALUES) {
+            val meta = NRouterResponseMeta.fromLookup { if (it == "x-nr-compression") token else null }
+            assertEquals(token, meta.compression)
+            assertEquals(token, meta.compressionStatus)
+            assertEquals(token, CompressionStatus.parse(token))
+        }
+        assertNull(CompressionStatus.parse("Applied"))
+        assertNull(CompressionStatus.parse("unknown"))
+        assertNull(CompressionStatus.parse(null))
+        val empty = NRouterResponseMeta.fromLookup { null }
+        assertNull(empty.compression)
+        assertNull(empty.compressionStatus)
     }
 }

@@ -11,6 +11,14 @@ public enum GuardrailStatus: String, CaseIterable, Equatable, Sendable {
     case unavailable = "unavailable"
 }
 
+/// Closed-set wire tokens for the `x-nr-compression` response header.
+public enum CompressionStatus: String, CaseIterable, Equatable, Sendable {
+    case applied = "applied"
+    case notRequested = "not_requested"
+    case off = "off"
+    case skipped = "skipped"
+}
+
 /// Per-request metadata carried on the `x-nr-*` response headers.
 ///
 /// Every property is optional on purpose. The gateway omits a header rather
@@ -200,6 +208,11 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     /// Exact case-sensitive parsed value of `x-nr-guardrails`, or `nil` when absent or unknown.
     public var guardrailStatus: GuardrailStatus? {
         guardrails.flatMap(GuardrailStatus.init(rawValue:))
+    }
+
+    /// Exact case-sensitive parsed value of `x-nr-compression`, or `nil` when absent or unknown.
+    public var compressionStatus: CompressionStatus? {
+        compression.flatMap(CompressionStatus.init(rawValue:))
     }
 
     public struct BudgetWarningInfo: Equatable, Sendable {
