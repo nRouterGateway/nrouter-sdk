@@ -453,7 +453,10 @@ class NRouterTest {
             NRouterResponseMeta meta = NRouterResponseMeta.fromHeaders(headers);
             assertEquals(token, meta.compression());
             assertEquals(token, NRouterResponseMeta.CompressionStatus.parse(meta.compression()));
+            assertEquals(token, meta.compressionStatus());
         }
+        HttpHeaders wrongCase = HttpHeaders.of(Map.of("x-nr-compression", List.of("Applied")), (a, b) -> true);
+        assertNull(NRouterResponseMeta.fromHeaders(wrongCase).compressionStatus());
         assertNull(NRouterResponseMeta.CompressionStatus.parse("Applied"));
         assertNull(NRouterResponseMeta.CompressionStatus.parse("unknown"));
         assertNull(NRouterResponseMeta.CompressionStatus.parse(null));

@@ -1372,6 +1372,13 @@ class NRouterHttpClientTest {
             assertEquals("{\"team\":\"ml\"}", sentOff.headers().firstValue("x-nr-tags").orElse(null));
             assertEquals("off", sentOff.headers().firstValue("x-nr-compress").orElse(null));
 
+            // Unset (null) compress MUST omit x-nr-compress so org/key policy applies.
+            NRouterHttpClient unset = client.withCompress(null);
+            assertNull(unset.compress());
+            unset.chatCompletions(Map.of("model", "test-model"));
+            assertEquals(3, recording.sent.size());
+            assertFalse(recording.sent.get(2).headers().firstValue("x-nr-compress").isPresent());
+
             // Test CRLF rejection in tags
             assertThrows(IllegalArgumentException.class, () -> client.withTags("bad\r\ntags"));
         } finally {
