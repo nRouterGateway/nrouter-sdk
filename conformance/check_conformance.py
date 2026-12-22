@@ -3079,6 +3079,102 @@ def self_test() -> int:
             problems.append("removing 'not_requested' from Go unit tests did not fail the compression check")
         for p, t in go_test_texts.items():
             p.write_text(t, encoding="utf-8")
+
+        # Remaining source/README/test-file arms (commit-tests 2026-12-21).
+        _replace_all_case(
+            "sdks/python/nroutersdk/_response.py",
+            '"not_requested"',
+            '"removedtoken"',
+            "CompressionStatus source is missing status token 'not_requested'",
+            "python:",
+            _compression_gate,
+            "dropping 'not_requested' from the Python CompressionStatus source",
+        )
+        _replace_all_case(
+            "sdks/swift/README.md",
+            "`not_requested`",
+            "`removedtoken`",
+            "sdks/swift/README.md must document x-nr-compression status token `not_requested`",
+            "swift:",
+            _compression_gate,
+            "dropping status token `not_requested` from the Swift README",
+        )
+        for p in go_test_files:
+            p.unlink()
+        if not any(
+            f == "go: no unit test files found for compression contract coverage"
+            for f in _compression_gate()
+        ):
+            problems.append("deleting every Go unit test file did not fail the compression check")
+        for p, t in go_test_texts.items():
+            p.write_text(t, encoding="utf-8")
+
+        # Spec arms: each mutation runs on an independent deep copy of the
+        # live spec and must produce its exact failure line.
+        def _spec_case(mutate, expected: str, label: str) -> None:
+            mutated = json.loads(json.dumps(spec))
+            mutate(mutated)
+            if expected not in check_compression_contract(fake_root, mutated):
+                problems.append(f"{label} did not fail the compression check")
+
+        def _comp_resp(s: dict) -> dict:
+            return s["response_headers"]["x-nr-compression"]
+
+        _spec_case(
+            lambda s: _comp_resp(s).__setitem__("values", ["applied", "off", "skipped"]),
+            "spec: x-nr-compression.values must be "
+            "['applied', 'not_requested', 'off', 'skipped'], "
+            "got ['applied', 'off', 'skipped']",
+            "dropping not_requested from spec x-nr-compression.values",
+        )
+        _spec_case(
+            lambda s: _comp_resp(s).__setitem__("case_sensitive", False),
+            "spec: x-nr-compression.case_sensitive must be true",
+            "setting spec x-nr-compression.case_sensitive false",
+        )
+        _spec_case(
+            lambda s: _comp_resp(s).__setitem__("value_semantics", ["applied"]),
+            "spec: x-nr-compression.value_semantics must be a mapping",
+            "turning spec value_semantics into a list",
+        )
+        _spec_case(
+            lambda s: _comp_resp(s)["value_semantics"].__setitem__("skipped", "   "),
+            "spec: x-nr-compression.value_semantics is missing non-empty entry for 'skipped'",
+            "blanking spec value_semantics['skipped']",
+        )
+        _spec_case(
+            lambda s: s["request_headers"]["x-nr-compress"].__setitem__(
+                "description", "Prompt compression request toggle."
+            ),
+            "spec: request_headers['x-nr-compress'].description must document fail-closed behavior",
+            "removing fail-closed wording from spec x-nr-compress",
+        )
+        _spec_case(
+            lambda s: s.pop("message_part_fields"),
+            "spec: message_part_fields must document per-part 'nrouter_compress'",
+            "removing spec message_part_fields",
+        )
+
+        def _drop_responses_compression(s: dict) -> None:
+            for ep in s["supported_endpoints"]:
+                if ep.get("path") == "/v1/responses":
+                    ep["features"] = [x for x in ep.get("features", []) if x != "compression"]
+
+        _spec_case(
+            _drop_responses_compression,
+            "spec: supported_endpoints with 'compression' feature must be "
+            "['/v1/chat/completions', '/v1/completions', '/v1/messages', '/v1/responses'], "
+            "got ['/v1/chat/completions', '/v1/completions', '/v1/messages']",
+            "dropping 'compression' from /v1/responses features",
+        )
+        # check() must wire the compression gate in.
+        wired = json.loads(json.dumps(spec))
+        _comp_resp(wired)["case_sensitive"] = False
+        if "spec: x-nr-compression.case_sensitive must be true" not in check(
+            root=fake_root, spec=wired
+        ):
+            problems.append("check() does not run check_compression_contract")
+
         if _compression_gate():
             problems.append("restoring the compression fixtures did not return the gate to green")
 
