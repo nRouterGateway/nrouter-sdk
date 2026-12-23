@@ -1879,7 +1879,9 @@ class ShellExampleContractTests(unittest.TestCase):
         private_store = re.compile(
             r"(?:~|\$HOME|\$\{HOME\}|/Users/[^/\s\"']+|/home/[^/\s\"']+)/\.[\w-]*(?:key|cred|secret)", re.I
         )
-        for bad in ("~/.my_admin_keys/x", '"$HOME/.credentials"', "${HOME}/.secrets/a", "/Users/someone/.api-keys"):
+        # Joined here so this public file holds no absolute home path, not even a made-up one.
+        absolute = "/".join(("", "Users", "someone", ".api-keys"))
+        for bad in ("~/.my_admin_keys/x", '"$HOME/.credentials"', "${HOME}/.secrets/a", absolute):
             self.assertRegex(bad, private_store)
         for good in ("$HOME/.cargo/bin", "~/.npmrc", "secrets.API_KEY"):
             self.assertNotRegex(good, private_store)
