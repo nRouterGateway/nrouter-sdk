@@ -1874,18 +1874,25 @@ class ShellExampleContractTests(unittest.TestCase):
             files_to_check.extend(workflows_dir.rglob("*.yml"))
             files_to_check.extend(workflows_dir.rglob("*.yaml"))
             
-        leaked = []
-        for file_path in files_to_check:
-            try:
-                content = file_path.read_text()
-                if ".nrouter_admin_keys" in content:
-                    leaked.append(f"{file_path.relative_to(SDK_ROOT)} contains .nrouter_admin_keys")
-            except Exception:
-                pass
-                
+        # A hidden folder in someone's home directory is a machine-local store: public scripts read
+        # credentials from the environment instead.
+        private_store = re.compile(
+            r"(?:~|\$HOME|\$\{HOME\}|/Users/[^/\s\"']+|/home/[^/\s\"']+)/\.[\w-]*(?:key|cred|secret)", re.I
+        )
+        for bad in ("~/.my_admin_keys/x", '"$HOME/.credentials"', "${HOME}/.secrets/a", "/Users/someone/.api-keys"):
+            self.assertRegex(bad, private_store)
+        for good in ("$HOME/.cargo/bin", "~/.npmrc", "secrets.API_KEY"):
+            self.assertNotRegex(good, private_store)
+
+        self.assertTrue(files_to_check, "no script or workflow was found to check")
+        leaked = [
+            str(file_path.relative_to(SDK_ROOT))
+            for file_path in files_to_check
+            if private_store.search(file_path.read_text(encoding="utf-8", errors="replace"))
+        ]
         self.assertFalse(
             leaked,
-            "Internal credential store paths found in public repository files:\n" + "\n".join(leaked)
+            "Private credential store paths found in public repository files:\n" + "\n".join(leaked)
         )
 
 
