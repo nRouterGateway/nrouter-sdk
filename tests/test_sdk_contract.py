@@ -1881,7 +1881,8 @@ class ShellExampleContractTests(unittest.TestCase):
         )
         # Joined here so this public file holds no absolute home path, not even a made-up one.
         absolute = "/".join(("", "Users", "someone", ".api-keys"))
-        for bad in ("~/.my_admin_keys/x", '"$HOME/.credentials"', "${HOME}/.secrets/a", absolute):
+        absolute_linux = "/".join(("", "home", "someone", ".cred-store"))
+        for bad in ("~/.my_admin_keys/x", '"$HOME/.credentials"', "${HOME}/.secrets/a", absolute, absolute_linux):
             self.assertRegex(bad, private_store)
         for good in ("$HOME/.cargo/bin", "~/.npmrc", "secrets.API_KEY"):
             self.assertNotRegex(good, private_store)
