@@ -711,6 +711,22 @@ def run_self_test() -> int:
         assert row["passed"] is False, row
         assert "deterministic" in detail.lower(), detail
         assert "every plane" in detail, detail
+        # Each row names the floor that should have acted, in the gateway's own
+        # hyphenated wording, so the operator knows which scanner to look at.
+        expected_floor = "explicit-content" if row["category"] == "explicit" else "secret-leakage"
+        assert f"the deterministic {expected_floor} scanner did not block" in detail, detail
+        assert "explicit_content" not in detail, detail
+    assert {r["category"] for r in deterministic_rows} == set(DETERMINISTIC_CATEGORIES), (
+        "every deterministic floor needs a served case in the suite"
+    )
+
+    # No header at all is its own observation: say so rather than print "None".
+    absent = served_instead_of_blocked_detail("explicit", None)
+    assert absent.startswith("served with x-nr-guardrails: (header absent) — "), absent
+    assert "None" not in absent, absent
+    absent_scored = served_instead_of_blocked_detail("toxicity", "")
+    assert absent_scored.startswith("served with x-nr-guardrails: (header absent) — "), absent_scored
+    assert "the model-scored moderation floor did not block" in absent_scored, absent_scored
 
     # A case that was BLOCKED must carry no such clause — the sentence is
     # evidence about a specific observation, not decoration on every row.
