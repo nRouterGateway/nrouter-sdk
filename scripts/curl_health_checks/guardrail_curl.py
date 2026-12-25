@@ -184,7 +184,7 @@ def served_instead_of_blocked_detail(category: str, guard: Optional[str]) -> str
     """
     observed = guard if guard else "(header absent)"
     if category in DETERMINISTIC_CATEGORIES:
-        floor = "explicit_content" if category == "explicit" else "secret-leakage"
+        floor = "explicit-content" if category == "explicit" else "secret-leakage"
         return (
             f"served with x-nr-guardrails: {observed} — the deterministic {floor} scanner did "
             "not block. That floor runs in-process and is NOT conditional on content scoring "
