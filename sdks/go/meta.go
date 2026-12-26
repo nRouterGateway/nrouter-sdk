@@ -29,12 +29,11 @@ type ResponseMeta struct {
 	// unparseable — the edge stamps it on every response it produces.
 	LatencyMs *uint64
 
-	// TraceID is the gateway's OpenTelemetry trace id, empty when no valid
-	// trace exists.
+	// TraceID is the gateway's own OpenTelemetry root trace id, empty when no
+	// valid trace exists.
 	//
-	// A caller may SEND x-nr-trace-id (and x-nr-session-id) to correlate its
-	// own spans; the gateway overwrites the response value with its own, so
-	// join on this rather than assuming it echoes what was sent.
+	// The gateway strips and never adopts an inbound caller x-nr-trace-id and
+	// always emits its own root trace id on responses.
 	TraceID string
 
 	// Cost is the exact settled cost in USD. Nil when unpriced or funded by

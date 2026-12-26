@@ -244,9 +244,11 @@ The gateway emits canonical `x-nr-*` headers with every response. `client.last_r
 ```python
 meta = client.last_response
 
-print("Request ID:        ", meta.request_id)
+print("Request ID:        ", meta.request_id)         # x-nr-request-id (always present)
+print("Latency (ms):      ", meta.latency_ms)         # x-nr-latency-ms (edge arrival to response headers)
+print("Trace ID:          ", meta.trace_id)           # x-nr-trace-id (gateway's own root trace ID)
 print("Exact Cost (USD):  ", meta.cost)
-print("Cost Status:       ", meta.cost_status)        # "exact", "unpriced", or "byok"
+print("Cost Status:       ", meta.cost_status)        # x-nr-cost-status: "exact", "unpriced", "byok", or "pending"
 print("Served Model:      ", meta.model)
 print("Input Tokens:      ", meta.input_tokens)
 print("Output Tokens:     ", meta.output_tokens)
@@ -261,6 +263,8 @@ print("Funding Source:    ", meta.funding_source)     # x-nr-funding-source: "al
 print("Pot Fallback:      ", meta.pot_fallback)       # x-nr-pot-fallback (only on consented pot-to-paid fallback)
 print("Budget Warning:    ", meta.budget_warning)     # "org soft_budget 80.00/100.00" when a soft budget was crossed
 ```
+
+> **Observability request options:** Configure `nRouter(...)` / `AsyncnRouter(...)` with `session_id` (`x-nr-session-id`: any string up to 256 bytes, powers the dashboard Sessions tab up to 90 days, never refused, forwarded upstream, echoed, or used as identity), `tags` (`x-nr-tags`, or pass `nrouter_tags` via `extra_body` / `build_extra_body(tags=...)` for up to 16 string pairs), and `trace` / `trace_stages` (`x-nr-trace` / `x-nr-trace-stages`: `"off"`, `"stages"`, or `"verbose"`, exported via `TRACE_HEADER`, `TRACE_STAGES_HEADER`, and `TraceLevel`, which may lower, never raise, the organization's trace level). The gateway strips and never adopts an inbound caller `x-nr-trace-id` and always emits its own root trace ID in `meta.trace_id`.
 
 > **Note on Cost Accuracy:** Unpriced models return `cost=None` and `cost_status="unpriced"`; calls funded by your saved provider key return `cost=None` and `cost_status="byok"` (billed directly by your provider). Never treat `unpriced` `None` as `$0.00` — free routes (like `/v1/messages/count_tokens`) emit no cost header, while billable inferences always track usage.
 

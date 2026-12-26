@@ -80,7 +80,7 @@ keeps working and stays supported. The vendor client owns its own transport and
 discards the raw response, so the `x-nr-*` metadata is out of reach without
 `.WithRawResponse()` plumbing at every call site. This SDK exists for the
 metadata: cost, tokens, cache outcome and limit source come back beside every
-response, and the gateway's forty error codes arrive as typed values.
+response, and the gateway's 56 error codes arrive as typed values.
 
 ## Response metadata
 
@@ -96,7 +96,7 @@ field is a pointer, deliberately:
 |---|---|---|
 | `RequestID` | `x-nr-request-id` | — (always present) |
 | `LatencyMs` | `x-nr-latency-ms` | the header was absent or unparseable; the edge stamps it on every response, and it is time-to-HEADERS, never time to the last streamed byte |
-| `TraceID` | `x-nr-trace-id` | no valid trace existed for this request |
+| `TraceID` | `x-nr-trace-id` | no valid trace existed for this request (gateway emits its own root trace ID and never adopts an inbound caller `x-nr-trace-id`) |
 | `Cost` | `x-nr-request-cost` | **unpriced or `byok`, not free** |
 | `CostStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, `"byok"`, or `"pending"` (stream) |
 | `Model` | `x-nr-model` | the model that served it |
@@ -284,9 +284,16 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage
-  on billable calls. Free routes are genuinely free and carry no
-  `x-nr-request-cost`: `/v1/messages/count_tokens`, and video polling and
-  content retrieval.
+  on billable calls (`x-nr-request-id`, `x-nr-latency-ms`, `x-nr-trace-id`,
+  `x-nr-cost-status`). Configure `WithSessionID(...)` (`x-nr-session-id`: any
+  string up to 256 bytes; powers Sessions tab up to 90 days; never refused,
+  forwarded upstream, echoed, or used as identity), `WithTags(...)` (`x-nr-tags`)
+  or `FeatureOptions{Tags: ...}` (`nrouter_tags`, up to 16 string pairs), and
+  `WithTrace(nrouter.TraceLevelStages)` / `WithTraceStages(nrouter.TraceLevelOff)`
+  (`x-nr-trace` / `x-nr-trace-stages`: `"off"`, `"stages"`, or `"verbose"`; may
+  lower, never raise, the org trace level). Free routes are genuinely free and
+  carry no `x-nr-request-cost`: `/v1/messages/count_tokens`, and video polling
+  and content retrieval.
 
 [Routing and fallbacks](https://nrouter.ai/docs/guides/router-settings)
 carry two conditions worth knowing before you rely on failover you have not

@@ -232,3 +232,38 @@ def test_compression_status_closed_four_tokens():
     empty = nRouterResponseMeta.from_headers({})
     assert empty.compression is None
     assert empty.compression_status is None
+
+
+def test_trace_and_trace_stages_headers_sync_and_async():
+    from nroutersdk import (
+        TRACE_HEADER,
+        TRACE_LEVEL_VALUES,
+        TRACE_STAGES_HEADER,
+        AsyncnRouter,
+        nRouter,
+    )
+
+    assert TRACE_HEADER == "x-nr-trace"
+    assert TRACE_STAGES_HEADER == "x-nr-trace-stages"
+    assert TRACE_LEVEL_VALUES == ("off", "stages", "verbose")
+
+    sync_client = nRouter(
+        api_key="sk-nrouter-test-1234567890",
+        trace="stages",
+        trace_stages="off",
+    )
+    assert sync_client._nrouter_extra_headers["x-nr-trace"] == "stages"
+    assert sync_client._nrouter_extra_headers["x-nr-trace-stages"] == "off"
+
+    async_client = AsyncnRouter(
+        api_key="sk-nrouter-test-1234567890",
+        trace="verbose",
+        trace_stages="stages",
+    )
+    assert async_client._nrouter_extra_headers["x-nr-trace"] == "verbose"
+    assert async_client._nrouter_extra_headers["x-nr-trace-stages"] == "stages"
+
+    with pytest.raises(ValueError, match="CRLF"):
+        nRouter(api_key="sk-nrouter-test-1234567890", trace="stages\r\nX-Inject: 1")
+    with pytest.raises(ValueError, match="trace_stages"):
+        nRouter(api_key="sk-nrouter-test-1234567890", trace_stages="invalid")

@@ -22,7 +22,7 @@
     },
     "x-nr-trace-id": {
       "type": "string",
-      "description": "The OpenTelemetry trace ID for this request, absent when no valid trace exists. A client may also SEND x-nr-trace-id (and x-nr-session-id) to correlate its own spans; the value returned here is the gateway's, which always overwrites whatever arrived.",
+      "description": "The gateway's own OpenTelemetry root trace ID for this request, absent when no valid trace exists. The gateway strips and never adopts an inbound caller x-nr-trace-id, and always emits its own root trace ID on responses.",
       "always": false
     },
     "x-nr-request-cost": {
@@ -328,11 +328,11 @@
     },
     "x-nr-trace-id": {
       "type": "string",
-      "description": "Client OpenTelemetry trace ID for correlating spans across client and gateway."
+      "description": "Client-side trace identifier retained by official SDKs (traceId / extractTraceHeaders / withTraceContext) for caller sub-agent propagation only. The gateway strips and never adopts an inbound caller x-nr-trace-id, and always emits its own root trace ID in the x-nr-trace-id response header."
     },
     "x-nr-session-id": {
       "type": "string",
-      "description": "Client session identifier for correlating multi-turn conversation steps."
+      "description": "Client session identifier for grouping multi-turn conversation or agent-run steps. Accepts any string up to 256 bytes, is recorded on every request log row across every endpoint, and powers the dashboard Sessions tab (up to 90 days) and Logs session filter. Never refused, never forwarded to upstream providers, never echoed on responses, and never used as tenant or user identity."
     },
     "x-nr-client-language": {
       "type": "string",
@@ -617,7 +617,7 @@
     "not_found": {
       "http": 404,
       "class": "nRouterError",
-      "description": "Unmounted gateway path, unknown video job id, or unknown MCP server. Distinct from model_not_found (nRouterNotFoundError stays scoped to model_not_found). Refused before any provider egress; nothing was reserved and nothing was spent."
+      "description": "Unmounted gateway path, unknown video job id, unknown MCP server, or a customer-attributable upstream provider 404 refusal (such as referencing an unknown provider resource). Distinct from model_not_found (nRouterNotFoundError stays scoped to model_not_found). Gateway-origin refusals happen before any provider egress; nothing was reserved and nothing was spent."
     },
     "org_web_search_disabled": {
       "http": 403,

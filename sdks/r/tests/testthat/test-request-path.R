@@ -296,3 +296,43 @@ test_that("nrouter_create_decision sends POST /v1/decisions and parses answers",
   expect_equal(resp$body$answers$intent$choice, "refund")
   expect_equal(resp$meta$request_id, "req_dec_r_1")
 })
+
+test_that("trace and trace_stages serialize x-nr-trace and x-nr-trace-stages headers", {
+  skip_if_not_installed("webfakes")
+  skip_if_not(webfakes_available(), "webfakes background process not available")
+  expect_equal(NROUTER_TRACE_HEADER, "x-nr-trace")
+  expect_equal(NROUTER_TRACE_STAGES_HEADER, "x-nr-trace-stages")
+  expect_equal(unlist(NROUTER_TRACE_LEVEL, use.names = FALSE), c("off", "stages", "verbose"))
+
+  app <- webfakes::new_app()
+  app$get("/v1/models", function(req, res) {
+    res$set_header("content-type", "application/json")
+    res$send_json(list(
+      trace = req$get_header("x-nr-trace"),
+      trace_stages = req$get_header("x-nr-trace-stages")
+    ), auto_unbox = TRUE)
+  })
+  process <- webfakes::new_app_process(app)
+  on.exit(process$stop(), add = TRUE)
+
+  client <- nrouter_client(
+    api_key = "sk-nrouter-test",
+    base_url = paste0(process$url(), "/v1"),
+    trace = NROUTER_TRACE_LEVEL$STAGES,
+    trace_stages = NROUTER_TRACE_LEVEL$OFF
+  )
+  expect_equal(client$trace, "stages")
+  expect_equal(client$trace_stages, "off")
+  result <- nrouter_models(client)
+  expect_equal(unname(unlist(result$body$trace)), "stages")
+  expect_equal(unname(unlist(result$body$trace_stages)), "off")
+
+  expect_error(
+    nrouter_client(api_key = "sk-nrouter-test", trace = "stages\r\nX-Inject: 1"),
+    class = "nrouter_configuration_error"
+  )
+  expect_error(
+    nrouter_client(api_key = "sk-nrouter-test", trace_stages = "invalid"),
+    class = "nrouter_configuration_error"
+  )
+})

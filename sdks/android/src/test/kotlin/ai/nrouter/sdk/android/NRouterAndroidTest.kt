@@ -672,4 +672,48 @@ class NRouterAndroidTest {
         )
         assertEquals(mapOf("env" to "prod"), extra["nrouter_tags"])
     }
+
+    @Test
+    fun `Android create forwards x-nr-trace and x-nr-trace-stages to Kotlin client`() {
+        runBlocking {
+            assertEquals("x-nr-trace", NRouterAndroid.TRACE_HEADER)
+            assertEquals("x-nr-trace-stages", NRouterAndroid.TRACE_STAGES_HEADER)
+            assertEquals(listOf("off", "stages", "verbose"), TraceLevel.VALUES)
+
+            val server = MockWebServer()
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"data":[]}""")
+            )
+            server.start()
+            try {
+                val client = NRouterAndroid.create(
+                    context,
+                    apiKey = "sk-nrouter-test",
+                    baseURL = server.url("/v1").toString(),
+                    trace = TraceLevel.STAGES,
+                    traceStages = TraceLevel.OFF,
+                )
+                assertEquals("stages", client.trace)
+                assertEquals("off", client.traceStages)
+                client.models()
+                val recorded = server.takeRequest()
+                assertEquals("stages", recorded.getHeader("x-nr-trace"))
+                assertEquals("off", recorded.getHeader("x-nr-trace-stages"))
+
+                assertFailsWith<IllegalArgumentException> {
+                    NRouterAndroid.create(
+                        context,
+                        apiKey = "sk-nrouter-test",
+                        baseURL = server.url("/v1").toString(),
+                        trace = "invalid",
+                    )
+                }
+            } finally {
+                server.shutdown()
+            }
+        }
+    }
 }

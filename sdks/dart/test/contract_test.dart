@@ -2104,5 +2104,43 @@ void main() {
       expect(redactKeys('token sk-abcdef123_!'), 'token sk-***!');
       expect(redactKeys('token sk-abcdef123-'), 'token sk-***');
     });
+
+    test('trace and traceStages serialize x-nr-trace and x-nr-trace-stages headers', () async {
+      expect(NRouter.traceHeader, 'x-nr-trace');
+      expect(NRouter.traceStagesHeader, 'x-nr-trace-stages');
+      expect(TraceLevel.values, ['off', 'stages', 'verbose']);
+
+      String? seenTrace;
+      String? seenStages;
+      final mock = MockClient((req) async {
+        seenTrace = req.headers['x-nr-trace'];
+        seenStages = req.headers['x-nr-trace-stages'];
+        return http.Response(
+          '{"data":[]}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = NRouter(
+        apiKey: 'sk-nrouter-test',
+        httpClient: mock,
+        trace: TraceLevel.stages,
+        traceStages: TraceLevel.off,
+      );
+      expect(client.trace, 'stages');
+      expect(client.traceStages, 'off');
+      await client.models();
+      expect(seenTrace, 'stages');
+      expect(seenStages, 'off');
+
+      expect(
+        () => NRouter(apiKey: 'sk-nrouter-test', trace: 'stages\r\nX-Inject: 1'),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => NRouter(apiKey: 'sk-nrouter-test', traceStages: 'invalid'),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+    });
   });
 }

@@ -104,9 +104,9 @@ x-nr-total-tokens: 60
 |--------|------------------|
 | `x-nr-request-id` | Unique ID for debugging / support tickets (always present) |
 | `x-nr-latency-ms` | Milliseconds from edge arrival until the response headers are ready; time-to-headers, never time to the final streamed event (always present) |
-| `x-nr-trace-id` | OpenTelemetry trace ID for this request; absent when no valid trace exists |
-| `x-nr-request-cost` | Exact cost in USD; absent when the model is unpriced |
-| `x-nr-cost-status` | `exact` or `unpriced` |
+| `x-nr-trace-id` | Gateway's own OpenTelemetry root trace ID for this request (inbound caller `x-nr-trace-id` is never adopted); absent when no valid trace exists |
+| `x-nr-request-cost` | Exact cost in USD; absent when the model is unpriced or funded by BYOK |
+| `x-nr-cost-status` | `exact`, `unpriced`, `byok`, or `pending` (for credit-funded streams whose final usage chunk carries `usage.cost`) |
 | `x-nr-model` | Model that served the request |
 | `x-nr-input-tokens` | Input token count |
 | `x-nr-output-tokens` | Output token count |
@@ -116,6 +116,18 @@ x-nr-total-tokens: 60
 | `x-nr-limit-source` | Rate-limit source (`key`, `plan`, `team`, `user`, or `budget`) on 429 |
 | `x-nr-budget-warning` | A soft budget you configured was crossed; the request still served (`<scope> soft_budget <spend>/<ceiling>`) |
 | `x-nr-guardrails` | Guardrail posture (`none`, `monitor`, `pass`, `redacted`, `partial`, `blocked`, or `unavailable`); absent on routes that make no guardrail claim |
+
+### Observability Request Controls
+
+Callers can attach request-level observability headers and body fields on any wire (see `spec/nrouter-sdk-spec.json` for the authoritative contract):
+
+| Option | Where | What It Does |
+|--------|-------|--------------|
+| `x-nr-session-id` | Request header | Groups multi-turn conversation or agent-run steps in the dashboard Sessions tab (up to 90 days) and Logs filter; any string up to 256 bytes, never refused, never forwarded upstream, never echoed, and never used as identity |
+| `x-nr-tags` | Request header | Custom spend tags (`key=value,key2=value2`), merged with `nrouter_tags` and string `metadata` entries (explicit tags win); stripped before provider egress |
+| `nrouter_tags` | Request body | JSON object of up to 16 string key/value spend tags (key `<= 64B`, value `<= 256B`), merged with `x-nr-tags` and stripped before provider egress |
+| `x-nr-trace` | Request header | Per-request trace detail cap (`off`, `stages`, or `verbose`; `0`/`false` alias `off`, `1`/`true` alias `stages`); may lower, never raise, the organization's trace level |
+| `x-nr-trace-stages` | Request header | Per-request stage-level trace emission cap (`off`, `stages`, or `verbose`; `0`/`false` alias `off`, `1`/`true` alias `stages`); may lower, never raise, the organization's trace level |
 
 ### Platform Fee
 

@@ -34,7 +34,61 @@ pub const MAX_GUARDRAILS: usize = 8;
 pub const MAX_TAGS: usize = 16;
 pub const MAX_TAG_KEY_BYTES: usize = 64;
 pub const MAX_TAG_VALUE_BYTES: usize = 256;
+/// Wire header name for per-request trace detail cap (`off` | `stages` | `verbose`).
+pub const TRACE_HEADER: &str = "x-nr-trace";
+/// Wire header name for per-request stage-level trace emission cap (`off` | `stages` | `verbose`).
+pub const TRACE_STAGES_HEADER: &str = "x-nr-trace-stages";
+/// Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`.
+pub const TRACE_LEVEL_VALUES: [&str; 3] = ["off", "stages", "verbose"];
 pub const OPTIMIZE_VALUES: [&str; 3] = ["quality", "balanced", "cost"];
+
+/// Canonical per-request trace detail cap for `x-nr-trace` and `x-nr-trace-stages`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TraceLevel {
+    Off,
+    Stages,
+    Verbose,
+}
+
+impl TraceLevel {
+    pub const ALL: [Self; 3] = [Self::Off, Self::Stages, Self::Verbose];
+
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Stages => "stages",
+            Self::Verbose => "verbose",
+        }
+    }
+}
+
+impl std::fmt::Display for TraceLevel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl From<TraceLevel> for String {
+    fn from(level: TraceLevel) -> Self {
+        level.as_str().to_string()
+    }
+}
+
+/// Validate a per-request trace detail cap value for `x-nr-trace` or `x-nr-trace-stages`.
+pub fn validate_trace_value(value: &str, option_name: &str) -> Result<String, NRouterError> {
+    if value.contains('\r') || value.contains('\n') {
+        return Err(NRouterError::Configuration(format!(
+            "{option_name} must not contain CRLF characters"
+        )));
+    }
+    let trimmed = value.trim();
+    match trimmed {
+        "off" | "stages" | "verbose" | "0" | "1" | "true" | "false" => Ok(trimmed.to_string()),
+        _ => Err(NRouterError::Configuration(format!(
+            "{option_name} must be one of \"off\", \"stages\", or \"verbose\" (aliases: \"0\", \"1\", \"true\", \"false\"); got {trimmed:?}"
+        ))),
+    }
+}
 pub const COST_BAND_VALUES: &[&str] = &["low", "mid", "high"];
 /// Example canonical upstream host keys accepted by `nrouter_host` and `x-nr-host`.
 /// The host set is open — `validate_host` checks shape (`^[a-z0-9][a-z0-9_-]*$`)

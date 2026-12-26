@@ -1270,4 +1270,37 @@ test('host option forwards x-nr-host header and nrouter_host body field with per
   assert.equal(seenBody?.nrouter_host, 'azure');
 });
 
+test('trace and traceStages options serialize x-nr-trace and x-nr-trace-stages with per-call override and validation', async () => {
+  let seenHeaders: Headers | undefined;
+  const client = new nRouter({
+    apiKey: TEST_KEY,
+    trace: 'stages',
+    traceStages: 'off',
+    fetch: async (_url: unknown, init: any) => {
+      seenHeaders = new Headers(init.headers);
+      return new Response(JSON.stringify({ choices: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  await client.nr.chat({ model: 'openai/gpt-4o', prompt: 'hi' });
+  assert.equal(seenHeaders?.get('x-nr-trace'), 'stages');
+  assert.equal(seenHeaders?.get('x-nr-trace-stages'), 'off');
+
+  await client.nr.chat({ model: 'openai/gpt-4o', prompt: 'hi', trace: 'verbose', traceStages: 'stages' });
+  assert.equal(seenHeaders?.get('x-nr-trace'), 'verbose');
+  assert.equal(seenHeaders?.get('x-nr-trace-stages'), 'stages');
+
+  assert.throws(
+    () => new nRouter({ apiKey: TEST_KEY, trace: 'stages\r\nX-Bad: 1' as never }),
+    (err: unknown) => err instanceof nRouterError && (err as { kind?: string }).kind === 'configuration',
+  );
+  assert.throws(
+    () => new nRouter({ apiKey: TEST_KEY, traceStages: 'invalid' as never }),
+    (err: unknown) => err instanceof nRouterError && (err as { kind?: string }).kind === 'configuration',
+  );
+});
+
 

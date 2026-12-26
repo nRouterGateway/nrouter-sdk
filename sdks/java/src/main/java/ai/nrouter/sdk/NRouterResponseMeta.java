@@ -207,11 +207,9 @@ public final class NRouterResponseMeta {
      */
     public Long latencyMs() { return latencyMs; }
     /**
-     * The gateway's OpenTelemetry trace id, {@code null} when no valid trace
-     * exists. A caller may SEND {@code x-nr-trace-id} (and
-     * {@code x-nr-session-id}) to correlate its own spans; the gateway
-     * overwrites the response value with its own, so join on this one rather
-     * than assuming it echoes what was sent.
+     * The gateway's own OpenTelemetry root trace id, {@code null} when no valid
+     * trace exists. The gateway strips and never adopts an inbound caller
+     * {@code x-nr-trace-id} and always emits its own root trace id on responses.
      */
     public String traceId() { return traceId; }
     public Double cost() { return cost; }

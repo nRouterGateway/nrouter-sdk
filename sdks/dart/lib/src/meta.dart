@@ -42,6 +42,21 @@ abstract final class CompressionStatus {
   }
 }
 
+/// Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`.
+abstract final class TraceLevel {
+  static const String off = 'off';
+  static const String stages = 'stages';
+  static const String verbose = 'verbose';
+
+  static const List<String> values = [off, stages, verbose];
+
+  /// Exact case-sensitive wire parser; returns null for absent or unknown canonical tokens.
+  static String? parse(String? value) {
+    if (value == null) return null;
+    return values.contains(value) ? value : null;
+  }
+}
+
 /// Per-request metadata carried on the `x-nr-*` response headers.
 ///
 /// Every field is nullable on purpose. The gateway omits a header rather than
@@ -91,11 +106,10 @@ class NRouterResponseMeta {
   /// total-generation figure.
   final int? latencyMs;
 
-  /// The gateway's OpenTelemetry trace id, `null` when no valid trace exists.
+  /// The gateway's own OpenTelemetry root trace id, `null` when no valid trace exists.
   ///
-  /// A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-  /// its own spans; the gateway overwrites the response value with its own, so
-  /// join on this rather than assuming it echoes what was sent.
+  /// The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+  /// always emits its own root trace id on responses.
   final String? traceId;
 
   /// Exact USD cost. `null` when unpriced — rendering that as `0` would report

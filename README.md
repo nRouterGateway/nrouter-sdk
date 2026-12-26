@@ -302,8 +302,9 @@ Also from the spec (`request_headers`, `extra_body_fields`). `nrouter_host` appl
 | `x-nr-compress` | request header | `on` / `off` (also `true`/`1` and `false`/`0`) on the four text wires; absent follows org and virtual-key policy, and any unrecognized value fails closed to `off` (HTTP 200 with `x-nr-compression: off`). The outcome comes back in `x-nr-compression` |
 | `nrouter_compress` | message / content-part object (`false`) | Per-part opt-out inside `messages[]`, `input[]`, or `system[]`: set `"nrouter_compress": false` on a message or content block to exclude it from prompt compression while keeping compression active on other eligible parts (stripped before forwarding upstream) |
 | `x-nr-mcp-server` | request header | Target MCP server identifier when routing MCP requests through `/mcp` |
-| `x-nr-trace` / `x-nr-trace-stages` | request header | Per-request trace detail cap (`off`, `stages`, `verbose`); may lower, never raise, the organization's trace level |
-| `x-nr-trace-id` / `x-nr-session-id` | request header | Correlate your own traces and multi-turn sessions |
+| `x-nr-trace` / `x-nr-trace-stages` | request header | Per-request trace detail cap (`off`, `stages`, `verbose`; `'0'`/`'false'` alias `off`, `'1'`/`'true'` alias `stages`); may lower, never raise, the organization's trace level |
+| `x-nr-session-id` | request header | Groups multi-turn conversation or agent-run steps in the dashboard Sessions tab (up to 90 days) and Logs session filter; accepts any string up to 256 bytes, never refused, never forwarded upstream, never echoed on responses, and never used as identity |
+| `x-nr-trace-id` | request header | Retained by official SDKs for client-side sub-agent propagation only; the gateway strips and never adopts an inbound caller `x-nr-trace-id` and always emits its own root trace ID on responses |
 | `x-nr-client-language` | request header | Set automatically by each official SDK |
 
 ### Two ways to ask for a model
@@ -366,7 +367,7 @@ not itself the register of which ones exist.
 |--------|------|-------------|
 | `x-nr-request-id` | string | Unique request ID (always present) |
 | `x-nr-latency-ms` | integer | Milliseconds from edge arrival until the response headers are ready; time-to-headers, not time to the final streamed event (always present) |
-| `x-nr-trace-id` | string | OpenTelemetry trace ID for this request; absent when no valid trace exists |
+| `x-nr-trace-id` | string | Gateway's own OpenTelemetry root trace ID for this request (inbound caller `x-nr-trace-id` is never adopted); absent when no valid trace exists |
 | `x-nr-request-cost` | float | Exact cost in USD at the list price of the host that served the call (`x-nr-host`); absent when the model is unpriced or when funded by an organization's saved provider key (`x-nr-cost-status: byok`) |
 | `x-nr-cost-status` | string | `exact`, `unpriced`, or `byok` when cost metadata is available; `pending` on a credit-funded stream, whose final usage chunk carries `usage.cost` on chat, completions and responses |
 | `x-nr-model` | string | Concrete catalogue model that served the request (the named model, the fallback that answered, or the model `nrouter/auto` selected) |
@@ -453,7 +454,7 @@ The gateway classifies refusals into typed error codes:
 | `key_blocked` | 401 | `nRouterAuthenticationError` | Virtual key is blocked or revoked (`x-nr-auth-reason: key_blocked`); nothing was spent |
 | `key_model_not_allowed` | 403 | `nRouterError` | Virtual key model allowlist excludes the requested model on this inference wire (`x-nr-auth-reason: key_model_not_allowed`); nothing was spent |
 | `max_output_tokens_too_small` | 400 | `nRouterRequestError` | Requested output ceiling (`max_tokens` / `max_output_tokens`) is `<= 0` or below the model minimum; nothing was spent |
-| `not_found` | 404 | `nRouterError` | Unmounted gateway route, unknown video job id, or unknown MCP server (`nRouterNotFoundError` stays scoped to `model_not_found`); nothing was spent |
+| `not_found` | 404 | `nRouterError` | Unmounted gateway route, unknown video job id, unknown MCP server, or customer-attributable upstream provider 404 refusal (`nRouterNotFoundError` stays scoped to `model_not_found`); gateway-origin refusals spend nothing |
 | `org_web_search_disabled` | 403 | `nRouterError` | Organization policy disables `nrouter_web_search` (`x-nr-auth-reason: org_web_search_disabled`); nothing was spent |
 | `payload_too_large` | 413 | `nRouterRequestError` | Multipart or audio upload exceeds the route payload ceiling; nothing was spent |
 | `platform_maintenance` | 503 | `nRouterServiceError` | Gateway is in platform maintenance (`x-nr-auth-reason: platform_maintenance`); transient, retry after a delay; nothing was spent |

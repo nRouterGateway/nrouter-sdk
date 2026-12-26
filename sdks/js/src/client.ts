@@ -23,11 +23,20 @@ import {
   type TransportRequest,
   type TransportResponse,
 } from './multimodal';
-import { buildFeatureBody, formatTags, formatCompress, formatHost } from './options';
+import { buildFeatureBody, formatTags, formatCompress, formatHost, formatTrace } from './options';
 import { jsonRequest } from './json';
 import { Stream as VendorStream } from 'openai/core/streaming';
 import { errorFromFrameBody, streamChat, type StreamRunner, type StreamResult } from './stream';
-import type { NRouterCallOptions, NRouterFeatureOptions, NRouterHost, NRouterResponse, ResponseMeta } from './types';
+import {
+  TRACE_HEADER,
+  TRACE_STAGES_HEADER,
+  type NRouterCallOptions,
+  type NRouterFeatureOptions,
+  type NRouterHost,
+  type NRouterResponse,
+  type ResponseMeta,
+  type TraceLevel,
+} from './types';
 
 // The one route this hybrid client delegates without an nRouter-native helper.
 // This type is erased at runtime but compiled against the lock-resolved OpenAI
@@ -401,9 +410,15 @@ type NRouterOptions = Omit<
   apiKey?: string;
   /** Maximum silence between response body chunks, in milliseconds. */
   bodyIdleTimeoutMs?: number;
-  /** Distributed trace ID forwarded to the gateway via `x-nr-trace-id`. */
+  /**
+   * Client-side trace ID forwarded via `x-nr-trace-id` for caller sub-agent propagation only.
+   * The gateway strips and never adopts inbound `x-nr-trace-id`, always emitting its own root trace ID.
+   */
   traceId?: string;
-  /** Multi-turn session ID forwarded to the gateway via `x-nr-session-id`. */
+  /**
+   * Multi-turn session ID forwarded via `x-nr-session-id` (any string up to 256 bytes;
+   * powers Sessions tab, never refused, never forwarded upstream, never echoed, never identity).
+   */
   sessionId?: string;
   /** Request tags forwarded to the gateway via `x-nr-tags`. */
   tags?: Record<string, string> | string[] | string;
@@ -415,6 +430,16 @@ type NRouterOptions = Omit<
    * that is down fails the call.
    */
   host?: NRouterHost;
+  /**
+   * Per-request trace detail cap forwarded via `x-nr-trace` (`'off'`, `'stages'`, or `'verbose'`).
+   * May lower, never raise, the organization's trace level.
+   */
+  trace?: TraceLevel;
+  /**
+   * Per-request stage-level trace emission cap forwarded via `x-nr-trace-stages`
+   * (`'off'`, `'stages'`, or `'verbose'`). May lower, never raise, the organization's trace level.
+   */
+  traceStages?: TraceLevel;
   /**
    * `headers` is omitted deliberately. The constructor discards it — the
    * vendor spreads `fetchOptions` onto the request after the headers this SDK
@@ -790,6 +815,9 @@ export class nRouter extends OpenAI {
     const tagsStr = options.tags ? formatTags(options.tags) : undefined;
     const compressStr = options.compress !== undefined ? formatCompress(options.compress) : undefined;
     const hostStr = options.host !== undefined ? formatHost(options.host) : undefined;
+    const traceStr = options.trace !== undefined ? formatTrace(options.trace, 'trace') : undefined;
+    const traceStagesStr =
+      options.traceStages !== undefined ? formatTrace(options.traceStages, 'traceStages') : undefined;
 
     // MEASURED against openai 7.8.0, with OPENAI_CUSTOM_HEADERS and
     // OPENAI_ORG_ID set in the environment: `nr.chat()` sent
@@ -887,6 +915,12 @@ export class nRouter extends OpenAI {
       }
       if (hostStr && !headers.has('x-nr-host')) {
         headers.set('x-nr-host', hostStr);
+      }
+      if (traceStr && !headers.has(TRACE_HEADER)) {
+        headers.set(TRACE_HEADER, traceStr);
+      }
+      if (traceStagesStr && !headers.has(TRACE_STAGES_HEADER)) {
+        headers.set(TRACE_STAGES_HEADER, traceStagesStr);
       }
       if (!headers.has('x-nr-client-language')) {
         headers.set('x-nr-client-language', 'js');

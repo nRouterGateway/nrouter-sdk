@@ -17,11 +17,10 @@ pub struct ResponseMeta {
     /// headers are ready before the first token, so this is never a
     /// total-generation figure.
     pub latency_ms: Option<u64>,
-    /// The gateway's OpenTelemetry trace id, absent when no valid trace exists.
+    /// The gateway's own OpenTelemetry root trace id, absent when no valid trace exists.
     ///
-    /// A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-    /// its own spans; the gateway overwrites the response value with its own,
-    /// so join on this rather than assuming it echoes what was sent.
+    /// The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+    /// always emits its own root trace id on responses.
     pub trace_id: Option<String>,
     /// Exact USD cost. `None` when unpriced — treating that as `0.0` would
     /// report a free request, which no enabled model is.

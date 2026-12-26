@@ -2154,4 +2154,40 @@ class ContractTest {
         assertEquals("token sk-***!", redactKeys("token sk-abcdef123_!"))
         assertEquals("token sk-***", redactKeys("token sk-abcdef123-"))
     }
+
+    @Test
+    fun `trace and traceStages options serialize x-nr-trace and x-nr-trace-stages headers`() = runBlocking {
+        assertEquals("x-nr-trace", NRouter.TRACE_HEADER)
+        assertEquals("x-nr-trace-stages", NRouter.TRACE_STAGES_HEADER)
+        assertEquals(listOf("off", "stages", "verbose"), TraceLevel.VALUES)
+
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[]}""")
+        )
+        server.start()
+        try {
+            val client = NRouter(
+                apiKey = "sk-nrouter-test",
+                baseURL = server.url("/v1").toString(),
+                trace = TraceLevel.STAGES,
+                traceStages = TraceLevel.OFF,
+            )
+            assertEquals("stages", client.trace)
+            assertEquals("off", client.traceStages)
+            client.models()
+
+            val recorded = server.takeRequest()
+            assertEquals("stages", recorded.getHeader("x-nr-trace"))
+            assertEquals("off", recorded.getHeader("x-nr-trace-stages"))
+
+            assertFailsWith<IllegalArgumentException> { client.withTrace("stages\r\nX-Inject: 1") }
+            assertFailsWith<IllegalArgumentException> { client.withTraceStages("invalid") }
+        } finally {
+            server.shutdown()
+        }
+    }
 }

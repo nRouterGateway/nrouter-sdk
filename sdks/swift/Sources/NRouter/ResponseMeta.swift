@@ -19,6 +19,13 @@ public enum CompressionStatus: String, CaseIterable, Equatable, Sendable {
     case skipped = "skipped"
 }
 
+/// Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`.
+public enum TraceLevel: String, CaseIterable, Equatable, Sendable {
+    case off = "off"
+    case stages = "stages"
+    case verbose = "verbose"
+}
+
 /// Per-request metadata carried on the `x-nr-*` response headers.
 ///
 /// Every property is optional on purpose. The gateway omits a header rather
@@ -35,11 +42,10 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     /// headers are ready before the first token, so this is never a
     /// total-generation figure.
     public var latencyMs: Int?
-    /// The gateway's OpenTelemetry trace id, `nil` when no valid trace exists.
+    /// The gateway's own OpenTelemetry root trace id, `nil` when no valid trace exists.
     ///
-    /// A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-    /// its own spans; the gateway overwrites the response value with its own,
-    /// so join on this rather than assuming it echoes what was sent.
+    /// The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+    /// always emits its own root trace id on responses.
     public var traceID: String?
     /// Exact USD cost. `nil` when unpriced — rendering that as `0` would report
     /// a free request, which no enabled model is.

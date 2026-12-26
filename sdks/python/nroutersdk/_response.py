@@ -57,11 +57,10 @@ class nRouterResponseMeta:
             response headers ready. TIME TO HEADERS — on a streamed response
             the headers precede the first token, so this is never a
             total-generation figure.
-        trace_id: The gateway's OpenTelemetry trace id, ``None`` when no valid
-            trace exists. A caller may SEND ``x-nr-trace-id`` (and
-            ``x-nr-session-id``) to correlate its own spans; the gateway
-            overwrites the response value with its own, so join on this one
-            rather than assuming it echoes what was sent.
+        trace_id: The gateway's own OpenTelemetry root trace id, ``None`` when
+            no valid trace exists. The gateway strips and never adopts an
+            inbound caller ``x-nr-trace-id`` and always emits its own root
+            trace id on responses.
         cost: Exact USD request cost, absent when the model is unpriced or
             funded by ``byok``.
         cost_status: Cost result (``exact``, ``unpriced``, ``byok``, or

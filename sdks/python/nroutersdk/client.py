@@ -56,7 +56,16 @@ from nroutersdk._errors import (
     parse_retry_after,
     redact_keys,
 )
-from nroutersdk._options import HostName, build_extra_body, format_host, vet_extra
+from nroutersdk._options import (
+    TRACE_HEADER,
+    TRACE_STAGES_HEADER,
+    HostName,
+    TraceLevel,
+    build_extra_body,
+    format_host,
+    format_trace,
+    vet_extra,
+)
 from nroutersdk._response import nRouterResponseMeta
 from nroutersdk._unsupported import UNSUPPORTED
 from nroutersdk.decisions import (
@@ -269,6 +278,8 @@ def _prepare_default_headers(
     tags: Mapping[str, str] | Sequence[str] | str | None = None,
     compress: bool | str | None = None,
     host: HostName | None = None,
+    trace: TraceLevel | bool | str | None = None,
+    trace_stages: TraceLevel | bool | str | None = None,
 ) -> dict[str, str]:
     if trace_id is not None and any(c in trace_id for c in "\r\n"):
         raise ValueError("trace_id must not contain CRLF characters")
@@ -297,6 +308,10 @@ def _prepare_default_headers(
         headers["x-nr-compress"] = val
     if host is not None:
         headers["x-nr-host"] = format_host(host)
+    if trace is not None:
+        headers[TRACE_HEADER] = format_trace(trace, "trace")
+    if trace_stages is not None:
+        headers[TRACE_STAGES_HEADER] = format_trace(trace_stages, "trace_stages")
     return headers
 
 
@@ -1555,6 +1570,8 @@ class nRouter(_OpenAI):
         tags: Mapping[str, str] | Sequence[str] | str | None = None,
         compress: bool | str | None = None,
         host: HostName | None = None,
+        trace: TraceLevel | bool | str | None = None,
+        trace_stages: TraceLevel | bool | str | None = None,
         **kwargs,
     ) -> None:
         """Initialize the nRouter client.
@@ -1564,10 +1581,17 @@ class nRouter(_OpenAI):
                 the NROUTER_API_KEY environment variable.
             base_url: Optional gateway base URL. Defaults to the NROUTER_BASE_URL
                 environment variable or 'https://api.nrouter.ai/v1'.
-            trace_id: Optional distributed trace ID.
-            session_id: Optional multi-turn session ID.
+            trace_id: Optional client-side trace ID for sub-agent propagation only
+                (the gateway never adopts inbound x-nr-trace-id and emits its own).
+            session_id: Optional multi-turn session ID (any string up to 256 bytes;
+                powers Sessions tab, never refused, forwarded, echoed, or used as identity).
             tags: Optional request tags mapping or string.
             compress: Optional compression instruction.
+            host: Optional lowercase host pin forwarded via x-nr-host.
+            trace: Optional per-request trace detail cap forwarded via x-nr-trace
+                ('off', 'stages', or 'verbose').
+            trace_stages: Optional per-request stage-level trace emission cap
+                forwarded via x-nr-trace-stages ('off', 'stages', or 'verbose').
             **kwargs: Extra arguments passed directly to OpenAI client constructor
                 (e.g. timeout, max_retries, http_client). `max_retries` defaults
                 to `DEFAULT_MAX_RETRIES` (0 — see the note there: a retry of a
@@ -1584,6 +1608,8 @@ class nRouter(_OpenAI):
             tags=tags,
             compress=compress,
             host=host,
+            trace=trace,
+            trace_stages=trace_stages,
         )
 
         super().__init__(
@@ -1791,6 +1817,8 @@ class AsyncnRouter(_AsyncOpenAI):
         tags: Mapping[str, str] | Sequence[str] | str | None = None,
         compress: bool | str | None = None,
         host: HostName | None = None,
+        trace: TraceLevel | bool | str | None = None,
+        trace_stages: TraceLevel | bool | str | None = None,
         **kwargs,
     ) -> None:
         """Initialize the AsyncnRouter client.
@@ -1800,10 +1828,17 @@ class AsyncnRouter(_AsyncOpenAI):
                 the NROUTER_API_KEY environment variable.
             base_url: Optional gateway base URL. Defaults to the NROUTER_BASE_URL
                 environment variable or 'https://api.nrouter.ai/v1'.
-            trace_id: Optional distributed trace ID.
-            session_id: Optional multi-turn session ID.
+            trace_id: Optional client-side trace ID for sub-agent propagation only
+                (the gateway never adopts inbound x-nr-trace-id and emits its own).
+            session_id: Optional multi-turn session ID (any string up to 256 bytes;
+                powers Sessions tab, never refused, forwarded, echoed, or used as identity).
             tags: Optional request tags mapping or string.
             compress: Optional compression instruction.
+            host: Optional lowercase host pin forwarded via x-nr-host.
+            trace: Optional per-request trace detail cap forwarded via x-nr-trace
+                ('off', 'stages', or 'verbose').
+            trace_stages: Optional per-request stage-level trace emission cap
+                forwarded via x-nr-trace-stages ('off', 'stages', or 'verbose').
             **kwargs: Extra arguments passed directly to AsyncOpenAI client constructor
                 (e.g. timeout, max_retries, http_client). `max_retries` defaults
                 to `DEFAULT_MAX_RETRIES` (0 — see the note there: a retry of a
@@ -1820,6 +1855,8 @@ class AsyncnRouter(_AsyncOpenAI):
             tags=tags,
             compress=compress,
             host=host,
+            trace=trace,
+            trace_stages=trace_stages,
         )
 
         super().__init__(

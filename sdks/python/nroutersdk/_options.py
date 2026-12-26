@@ -40,6 +40,19 @@ OPTIMIZE_VALUES = ("quality", "balanced", "cost")
 #: The three ceilings ``nrouter_cost_band`` accepts on cost-mode ``nrouter/auto``.
 COST_BAND_VALUES = ("low", "mid", "high")
 
+#: Wire header name for per-request trace detail cap (``off``, ``stages``, ``verbose``).
+TRACE_HEADER = "x-nr-trace"
+
+#: Wire header name for per-request stage-level trace emission cap (``off``, ``stages``, ``verbose``).
+TRACE_STAGES_HEADER = "x-nr-trace-stages"
+
+#: Canonical per-request trace detail cap tokens for ``x-nr-trace`` and ``x-nr-trace-stages``.
+TRACE_LEVEL_VALUES = ("off", "stages", "verbose")
+
+TraceLevel = Literal["off", "stages", "verbose"]
+
+_VALID_TRACE_WIRE_VALUES = frozenset({"off", "stages", "verbose", "0", "1", "true", "false"})
+
 #: Example host keys for ``nrouter_host`` / ``x-nr-host``. EXAMPLES, not the
 #: set: hosts are an open set that grows without an SDK release, so the SDK
 #: accepts any lowercase host key and the gateway refuses one it does not know
@@ -117,6 +130,19 @@ def _names(value: Sequence[str], *, argument: str, ceiling: int) -> list[str]:
             f"400 before any provider call."
         )
     return out
+
+
+def format_trace(value: TraceLevel | bool | str, option_name: str = "trace") -> str:
+    """Validate and format a trace detail cap for ``x-nr-trace`` or ``x-nr-trace-stages``."""
+    raw = str(value).lower() if isinstance(value, bool) else str(value).strip()
+    if "\r" in raw or "\n" in raw:
+        raise ValueError(f"{option_name} must not contain CRLF characters")
+    if raw not in _VALID_TRACE_WIRE_VALUES:
+        raise ValueError(
+            f"{option_name} must be one of 'off', 'stages', or 'verbose' "
+            f"(aliases: '0', '1', 'true', 'false'); got {raw!r}."
+        )
+    return raw
 
 
 def format_host(host: str) -> str:

@@ -35,6 +35,32 @@ public final class NRouter {
     public static final String GUARDRAILS_FIELD = "nrouter_guardrails";
     public static final String HOST_FIELD = "nrouter_host";
     public static final String TAGS_FIELD = "nrouter_tags";
+    /** Wire header name for per-request trace detail cap ({@code off}, {@code stages}, or {@code verbose}). */
+    public static final String TRACE_HEADER = "x-nr-trace";
+    /** Wire header name for per-request stage-level trace emission cap ({@code off}, {@code stages}, or {@code verbose}). */
+    public static final String TRACE_STAGES_HEADER = "x-nr-trace-stages";
+    /** Canonical per-request trace detail cap tokens for {@code x-nr-trace} and {@code x-nr-trace-stages}. */
+    public static final java.util.List<String> TRACE_LEVEL_VALUES =
+            Collections.unmodifiableList(Arrays.asList("off", "stages", "verbose"));
+    private static final Set<String> VALID_TRACE_WIRE_VALUES =
+            Set.of("off", "stages", "verbose", "0", "1", "true", "false");
+
+    /** Canonical trace detail cap levels for {@code x-nr-trace} and {@code x-nr-trace-stages}. */
+    public enum TraceLevel {
+        OFF("off"),
+        STAGES("stages"),
+        VERBOSE("verbose");
+
+        private final String wireValue;
+
+        TraceLevel(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        public String wireValue() {
+            return wireValue;
+        }
+    }
     public static final java.util.List<String> EXTRA_BODY_FIELDS =
             Collections.unmodifiableList(Arrays.asList(
                     PROMPT_TEMPLATE_ID_FIELD,
@@ -227,6 +253,23 @@ public final class NRouter {
                 tags,
                 compress,
                 host);
+    }
+
+    /**
+     * Validates a trace detail cap for {@code x-nr-trace} or {@code x-nr-trace-stages}.
+     */
+    public static String formatTrace(String value, String optionName) {
+        String name = (optionName == null || optionName.isEmpty()) ? "trace" : optionName;
+        if (value == null || value.contains("\r") || value.contains("\n")) {
+            throw new IllegalArgumentException(name + " must not contain CRLF characters");
+        }
+        String trimmed = value.trim();
+        if (!VALID_TRACE_WIRE_VALUES.contains(trimmed)) {
+            throw new IllegalArgumentException(
+                    name + " must be one of \"off\", \"stages\", or \"verbose\" "
+                            + "(aliases: \"0\", \"1\", \"true\", \"false\"); got \"" + trimmed + "\".");
+        }
+        return trimmed;
     }
 
     /**

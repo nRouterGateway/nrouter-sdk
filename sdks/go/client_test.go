@@ -2505,3 +2505,37 @@ func TestCreateDecisionRefusesBlankUntypedRubricLevel(t *testing.T) {
 		t.Fatalf("blank untyped level: got %v; want KindConfiguration", err)
 	}
 }
+
+func TestTraceAndTraceStagesHeaders(t *testing.T) {
+	if TraceHeader != "x-nr-trace" || TraceStagesHeader != "x-nr-trace-stages" {
+		t.Fatalf("unexpected trace header constants: %q %q", TraceHeader, TraceStagesHeader)
+	}
+	var gotTrace, gotStages string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotTrace = r.Header.Get("x-nr-trace")
+		gotStages = r.Header.Get("x-nr-trace-stages")
+		jsonHandler(200, nil, map[string]any{"data": []any{}})(w, r)
+	}))
+	defer srv.Close()
+
+	c, err := New(testKey, WithBaseURL(srv.URL), WithTrace(TraceLevelStages), WithTraceStages(TraceLevelOff))
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	if c.Trace() != "stages" || c.TraceStages() != "off" {
+		t.Fatalf("getters mismatch: trace=%q traceStages=%q", c.Trace(), c.TraceStages())
+	}
+	if _, err := c.Models(context.Background()); err != nil {
+		t.Fatalf("Models failed: %v", err)
+	}
+	if gotTrace != "stages" || gotStages != "off" {
+		t.Fatalf("wire headers mismatch: x-nr-trace=%q x-nr-trace-stages=%q", gotTrace, gotStages)
+	}
+
+	if _, err := New(testKey, WithTrace(TraceLevel("stages\r\nX-Inject: 1"))); err == nil {
+		t.Fatal("expected CRLF trace to be rejected")
+	}
+	if _, err := New(testKey, WithTraceStages(TraceLevel("invalid"))); err == nil {
+		t.Fatal("expected invalid traceStages to be rejected")
+	}
+}

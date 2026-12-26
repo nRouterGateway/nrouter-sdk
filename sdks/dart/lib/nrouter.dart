@@ -11,6 +11,7 @@ export 'src/meta.dart'
         CompressionStatus,
         GuardrailStatus,
         NRouterResponseMeta,
+        TraceLevel,
         extractTraceHeaders,
         extractTraceHeadersFromMap,
         withTraceContext;

@@ -30,8 +30,15 @@ import {
   errorEnvelopeOnSuccess,
 } from './errors';
 import { buildSamplingParams } from './sampling';
-import { buildChatBody, formatTags, formatCompress, formatHost } from './options';
-import { HEADER_NAMES, type NRouterCallOptions, type NRouterResponse, type ResponseMeta } from './types';
+import { buildChatBody, formatTags, formatCompress, formatHost, formatTrace } from './options';
+import {
+  HEADER_NAMES,
+  TRACE_HEADER,
+  TRACE_STAGES_HEADER,
+  type NRouterCallOptions,
+  type NRouterResponse,
+  type ResponseMeta,
+} from './types';
 import type { AbortSignalLike } from './multimodal';
 
 /** The gateway's buffered chat endpoint. Path only — the runner owns the base URL. */
@@ -205,6 +212,10 @@ export async function chat(
   if (opts.tags) customHeaders['x-nr-tags'] = formatTags(opts.tags);
   if (opts.compress !== undefined) customHeaders['x-nr-compress'] = formatCompress(opts.compress);
   if (opts.host !== undefined) customHeaders['x-nr-host'] = formatHost(opts.host);
+  if (opts.trace !== undefined) customHeaders[TRACE_HEADER] = formatTrace(opts.trace, 'trace');
+  if (opts.traceStages !== undefined) {
+    customHeaders[TRACE_STAGES_HEADER] = formatTrace(opts.traceStages, 'traceStages');
+  }
 
   const res = await send(
     runner,

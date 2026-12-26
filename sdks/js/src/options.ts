@@ -691,6 +691,25 @@ export function formatCompress(compress: boolean | string): string {
   return str;
 }
 
+const VALID_TRACE_WIRE_VALUES = new Set(['off', 'stages', 'verbose', '0', '1', 'true', 'false']);
+
+/** Formats and validates a trace detail cap for `x-nr-trace` or `x-nr-trace-stages`. */
+export function formatTrace(
+  value: string | boolean,
+  optionName: 'trace' | 'traceStages' = 'trace',
+): string {
+  const str = typeof value === 'boolean' ? String(value) : String(value).trim();
+  if (/[\r\n]/.test(str)) {
+    throw configurationError(`${optionName} must not contain carriage return or line feed`);
+  }
+  if (!VALID_TRACE_WIRE_VALUES.has(str)) {
+    throw configurationError(
+      `${optionName} must be one of "off", "stages", or "verbose" (aliases: "0", "1", "true", "false"); got ${JSON.stringify(str)}.`,
+    );
+  }
+  return str;
+}
+
 const HOST_KEY = /^[a-z0-9][a-z0-9_-]*$/;
 
 /**

@@ -80,6 +80,7 @@ pub use meta::{
     HEADER_NAMES,
 };
 pub use models::MODELS;
+pub use options::{TraceLevel, TRACE_HEADER, TRACE_LEVEL_VALUES, TRACE_STAGES_HEADER};
 pub use prompts::{render_prompt, RenderPromptOptions};
 
 /// True when a model family is served on /v1/messages rather than /v1/chat/completions.

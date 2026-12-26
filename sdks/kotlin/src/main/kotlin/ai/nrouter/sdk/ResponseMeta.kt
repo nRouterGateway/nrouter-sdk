@@ -42,6 +42,20 @@ public object CompressionStatus {
     public fun parse(value: String?): String? = if (value != null && value in VALUES) value else null
 }
 
+/** Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`. */
+public object TraceLevel {
+    public const val OFF: String = "off"
+    public const val STAGES: String = "stages"
+    public const val VERBOSE: String = "verbose"
+
+    @JvmField
+    public val VALUES: List<String> = listOf(OFF, STAGES, VERBOSE)
+
+    /** Exact case-sensitive parser; returns null for absent or unrecognized canonical tokens. */
+    @JvmStatic
+    public fun parse(value: String?): String? = if (value != null && value in VALUES) value else null
+}
+
 /**
  * Per-request metadata carried on the `x-nr-*` response headers.
  *
@@ -63,11 +77,10 @@ public data class NRouterResponseMeta(
      */
     val latencyMs: Long? = null,
     /**
-     * The gateway's OpenTelemetry trace id, `null` when no valid trace exists.
+     * The gateway's own OpenTelemetry root trace id, `null` when no valid trace exists.
      *
-     * A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-     * its own spans; the gateway overwrites the response value with its own,
-     * so join on this rather than assuming it echoes what was sent.
+     * The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+     * always emits its own root trace id on responses.
      */
     val traceId: String? = null,
     /**

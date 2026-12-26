@@ -1964,5 +1964,35 @@ extension ContractTests {
         XCTAssertEqual(redactKeys("token sk-abcdef123_!"), "token sk-***!")
         XCTAssertEqual(redactKeys("token sk-abcdef123-"), "token sk-***")
     }
+
+    func testTraceAndTraceStagesHeaderSerializationAndValidation() async throws {
+        XCTAssertEqual(NRouter.traceHeader, "x-nr-trace")
+        XCTAssertEqual(NRouter.traceStagesHeader, "x-nr-trace-stages")
+        XCTAssertEqual(TraceLevel.allCases.map(\.rawValue), ["off", "stages", "verbose"])
+
+        StubProtocol.captured = nil
+        StubProtocol.response = (
+            200,
+            ["content-type": "application/json", "x-nr-request-id": "req-trace-cap"],
+            Data(#"{"data":[]}"#.utf8)
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = try NRouter(
+            apiKey: "sk-nrouter-test",
+            session: URLSession(configuration: config),
+            trace: TraceLevel.stages.rawValue,
+            traceStages: TraceLevel.off.rawValue
+        )
+        XCTAssertEqual(client.trace, "stages")
+        XCTAssertEqual(client.traceStages, "off")
+        _ = try await client.models()
+        let request = try XCTUnwrap(StubProtocol.captured)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-nr-trace"), "stages")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-nr-trace-stages"), "off")
+
+        XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", trace: "stages\r\nX-Bad: 1"))
+        XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", traceStages: "invalid"))
+    }
 }
 

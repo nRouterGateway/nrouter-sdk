@@ -61,9 +61,9 @@ nrouter_meta <- function(headers = list()) {
       # Time to HEADERS, not to the last byte: on a streamed response the
       # headers are ready before the first token.
       latency_ms         = get_int("x-nr-latency-ms"),
-      # The gateway's own trace id. A caller may SEND x-nr-trace-id (and
-      # x-nr-session-id); the gateway overwrites the response value with its
-      # own, so join on this rather than on what was sent.
+      # The gateway's own OpenTelemetry root trace id. The gateway strips and
+      # never adopts an inbound caller x-nr-trace-id and always emits its own
+      # root trace id on responses.
       trace_id           = get_chr("x-nr-trace-id"),
       cost               = cost_val,
       cost_status        = cost_stat,
