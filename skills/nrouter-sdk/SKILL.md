@@ -45,3 +45,5 @@ Every SDK pins automatic client retries to zero on billed calls: the gateway res
 ### `@nrouter_ai/support-agent`
 
 Separate repo; pins an exact `@nrouter_ai/sdk` version, so a breaking JS SDK change breaks it. Detail: sub-skill `support-agent`.
+
+**Regional rules** (switched off, owner: `nrouter-geo-enforcing`): four regional refusal codes have their own typed error and are never retried.
