@@ -868,3 +868,16 @@ test('a body with ZERO messages is refused before it is billed', () => {
   // A system turn alone is still a real request; only the empty list is refused.
   assert.equal(buildChatBody({ model: 'm', systemPrompt: 's' }, {}).messages.length, 1);
 });
+
+test('formatTrace accepts the three levels plus the spec aliases, maps booleans, trims, and refuses the rest', () => {
+  const { formatTrace } = require('../dist/options');
+  for (const level of ['off', 'stages', 'verbose', '0', '1', 'true', 'false']) {
+    assert.equal(formatTrace(level), level);
+  }
+  assert.equal(formatTrace(true), 'true');
+  assert.equal(formatTrace(false), 'false');
+  assert.equal(formatTrace('  verbose  '), 'verbose');
+  assert.throws(() => formatTrace('Verbose'), /trace must be one of/);
+  assert.throws(() => formatTrace('', 'traceStages'), /traceStages must be one of/);
+  assert.throws(() => formatTrace('off\nX-Bad: 1', 'traceStages'), /traceStages must not contain carriage return/);
+});

@@ -267,3 +267,19 @@ def test_trace_and_trace_stages_headers_sync_and_async():
         nRouter(api_key="sk-nrouter-test-1234567890", trace="stages\r\nX-Inject: 1")
     with pytest.raises(ValueError, match="trace_stages"):
         nRouter(api_key="sk-nrouter-test-1234567890", trace_stages="invalid")
+
+
+def test_format_trace_aliases_booleans_and_refusals():
+    from nroutersdk import format_trace
+
+    for level in ("off", "stages", "verbose", "0", "1", "true", "false"):
+        assert format_trace(level) == level
+    assert format_trace(True) == "true"
+    assert format_trace(False, "trace_stages") == "false"
+    assert format_trace("  stages  ") == "stages"
+    with pytest.raises(ValueError, match="trace must be one of"):
+        format_trace("Verbose")
+    with pytest.raises(ValueError, match="trace_stages must be one of"):
+        format_trace("", "trace_stages")
+    with pytest.raises(ValueError, match="trace_stages must not contain CRLF"):
+        format_trace("off\nX-Bad: 1", "trace_stages")
