@@ -1178,6 +1178,10 @@ private val KNOWN_ERROR_CODES: Set<String> = setOf(
     "waf_body_too_large",
     "waf_body_too_complex",
     "waf_body_read_timeout",
+    "model_unavailable_in_region",
+    "model_unavailable_for_organization",
+    "organization_details_required",
+    "nrouter_unavailable_in_region",
 )
 
 private fun isKnownStreamErrorCode(code: String): Boolean = code in KNOWN_ERROR_CODES

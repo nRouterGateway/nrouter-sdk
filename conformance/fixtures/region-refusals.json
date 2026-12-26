@@ -1,0 +1,70 @@
+{
+  "description": "The four 403 refusals about where a model, or nRouter itself, may be used. Every SDK raises its region-unavailable error for each, keeps code and status, and never retries. The messages are examples: classify by code, never by message.",
+  "spec_class": "nRouterRegionUnavailableError",
+  "refusals": [
+    {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "x-nr-request-id": "req_region_1",
+        "x-nr-auth-reason": "model_unavailable_in_region"
+      },
+      "body": {
+        "error": {
+          "type": "gateway_error",
+          "code": "model_unavailable_in_region",
+          "message": "This model is not available from the location of this request. See https://nrouter.ai/docs/regional-availability"
+        }
+      }
+    },
+    {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "x-nr-request-id": "req_region_2",
+        "x-nr-auth-reason": "model_unavailable_for_organization"
+      },
+      "body": {
+        "error": {
+          "type": "gateway_error",
+          "code": "model_unavailable_for_organization",
+          "message": "This model is not available for your organization. See https://nrouter.ai/docs/regional-availability"
+        }
+      }
+    },
+    {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "x-nr-request-id": "req_region_3",
+        "x-nr-auth-reason": "organization_details_required"
+      },
+      "body": {
+        "error": {
+          "type": "gateway_error",
+          "code": "organization_details_required",
+          "message": "Your organization's Owner has to answer a question in Settings first. See https://nrouter.ai/docs/regional-availability"
+        }
+      }
+    },
+    {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "x-nr-request-id": "req_region_4",
+        "x-nr-auth-reason": "nrouter_unavailable_in_region"
+      },
+      "body": {
+        "error": {
+          "type": "gateway_error",
+          "code": "nrouter_unavailable_in_region",
+          "message": "nRouter is not available from the location of this request. See https://nrouter.ai/docs/regional-availability"
+        }
+      }
+    }
+  ]
+}

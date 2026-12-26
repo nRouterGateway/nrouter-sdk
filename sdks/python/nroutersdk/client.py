@@ -51,6 +51,7 @@ from nroutersdk._errors import (
     nRouterGuardrailBlockedError,
     nRouterNotFoundError,
     nRouterRateLimitError,
+    nRouterRegionUnavailableError,
     nRouterRequestError,
     nRouterServiceError,
     parse_retry_after,
@@ -412,6 +413,10 @@ _ERROR_CLASS_BY_CODE: dict[str, type[nRouterError]] = {
     "rate_limit_unavailable": nRouterServiceError,
     "platform_maintenance": nRouterServiceError,
     "upstream_error": nRouterServiceError,
+    "model_unavailable_in_region": nRouterRegionUnavailableError,
+    "model_unavailable_for_organization": nRouterRegionUnavailableError,
+    "organization_details_required": nRouterRegionUnavailableError,
+    "nrouter_unavailable_in_region": nRouterRegionUnavailableError,
 }
 
 _RATE_LIMIT_CODES = frozenset(

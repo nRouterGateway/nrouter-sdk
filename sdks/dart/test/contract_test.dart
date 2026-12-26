@@ -113,6 +113,10 @@ void main() {
       expect(build('credit_check_failed'), isA<NRouterServiceError>());
       expect(build('service_unavailable'), isA<NRouterServiceError>());
       expect(build('rate_limit_unavailable'), isA<NRouterServiceError>());
+      expect(build('model_unavailable_in_region'), isA<NRouterRegionUnavailableError>());
+      expect(build('model_unavailable_for_organization'), isA<NRouterRegionUnavailableError>());
+      expect(build('organization_details_required'), isA<NRouterRegionUnavailableError>());
+      expect(build('nrouter_unavailable_in_region'), isA<NRouterRegionUnavailableError>());
       expect(build('model_denied_by_org'), isA<NRouterOtherError>());
       expect(build('model_denied_by_team'), isA<NRouterOtherError>());
       expect(build('model_denied_by_key'), isA<NRouterOtherError>());

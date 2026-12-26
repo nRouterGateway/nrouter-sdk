@@ -43,10 +43,10 @@ const SPEC = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8')) as {
 // Case 3 — the nine spec codes, asserted against the spec file.
 // ---------------------------------------------------------------------------
 
-test('the spec declares fifty-six error codes including OWED_TO_SPEC, budget_exceeded, card_required, edge WAF, BYOK, key default host, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
+test('the spec declares sixty error codes including OWED_TO_SPEC, budget_exceeded, card_required, edge WAF, BYOK, key default host, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
   assert.strictEqual(
     Object.keys(SPEC.errors).length,
-    56,
+    60,
     'The gateway shipped a new code. Map it in ERROR_CLASS_BY_CODE and add it here.',
   );
   assert.strictEqual(ERROR_STATUS_BY_CODE.budget_exceeded, 402);
@@ -314,6 +314,7 @@ const RETRYABLE_BY_KIND: Record<string, boolean> = {
   credit: false,
   budget_exceeded: false,
   not_found: false,
+  region_unavailable: false,
   other: false,
   configuration: false,
 };

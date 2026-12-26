@@ -1148,7 +1148,9 @@ public struct NRouter: Sendable {
         "waf_method_not_allowed", "waf_uri_too_long", "waf_malformed_path",
         "waf_malformed_headers", "waf_ambiguous_length", "waf_headers_too_large",
         "waf_unsupported_media_type", "waf_body_too_large", "waf_body_too_complex",
-        "waf_body_read_timeout"
+        "waf_body_read_timeout",
+        "model_unavailable_in_region", "model_unavailable_for_organization",
+        "organization_details_required", "nrouter_unavailable_in_region"
     ]
 }
 

@@ -48,6 +48,12 @@ public sealed class NRouterError(
     /** `credit_check_failed` / `service_unavailable` (503). */
     public class Service(body: NRouterErrorBody) : NRouterError(body.describe(), body)
 
+    /**
+     * A 403 about where a model, or nRouter itself, may be used. `body.code` names which of the
+     * four. Never retryable.
+     */
+    public class RegionUnavailable(body: NRouterErrorBody) : NRouterError(body.describe(), body)
+
     /** A code this SDK version does not know. Deliberately not re-classified. */
     public class Other(body: NRouterErrorBody) : NRouterError(body.describe(), body)
 
@@ -156,6 +162,11 @@ public sealed class NRouterError(
             "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
             "platform_maintenance", "upstream_error",
             -> Service(body)
+            "model_unavailable_in_region",
+            "model_unavailable_for_organization",
+            "organization_details_required",
+            "nrouter_unavailable_in_region",
+            -> RegionUnavailable(body)
             // 403 policy/permission refusals, 404 non-model not_found,
             // 409 BYOK credential unavailable, 502 body_too_large, and
             // 504 timeout: no dedicated class, so Other carries code + status.

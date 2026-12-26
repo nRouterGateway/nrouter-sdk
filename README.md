@@ -460,6 +460,10 @@ The gateway classifies refusals into typed error codes:
 | `platform_maintenance` | 503 | `nRouterServiceError` | Gateway is in platform maintenance (`x-nr-auth-reason: platform_maintenance`); transient, retry after a delay; nothing was spent |
 | `timeout` | 504 | `nRouterError` | Request deadline expired (`504` gateway deadline, `408` upload timeout, or `502` upstream read timeout); never automatically retry `504` on a billed POST |
 | `upstream_error` | 502 | `nRouterServiceError` | Upstream provider failure after gateway failover attempts; retry only for safe idempotent operations |
+| `model_unavailable_in_region` | 403 | `nRouterRegionUnavailableError` | The requested model is not available from the location of this request. Choose another model, or ask nRouter to review the refusal. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent. |
+| `model_unavailable_for_organization` | 403 | `nRouterRegionUnavailableError` | The requested model is not available for this organization, or is not available at the moment. Choose another model, ask the organization's Owner to check its details, or ask nRouter to review the refusal. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent. |
+| `organization_details_required` | 403 | `nRouterRegionUnavailableError` | The organization's Owner still has to answer the questions about the organization in Settings before this request can be served. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent. |
+| `nrouter_unavailable_in_region` | 403 | `nRouterRegionUnavailableError` | nRouter is not available from the location of this request. The refusal can be reviewed through nRouter's public form. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent. |
 
 ---
 

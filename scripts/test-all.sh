@@ -132,6 +132,12 @@ have() {
     python)
       [ -n "${PYTHON_BIN:-}" ] && [ -x "$PYTHON_BIN" ]
       ;;
+    xctest)
+      # Apple ships XCTest with Xcode, not with the command line tools: there `swift` builds and
+      # every `import XCTest` fails. Elsewhere the Swift toolchain brings its own.
+      command -v swift >/dev/null 2>&1 || return 1
+      [ "$(uname -s)" != Darwin ] || xcrun --find xctest >/dev/null 2>&1
+      ;;
     py:*)
       [ -n "${PYTHON_BIN:-}" ] || return 1
       "$PYTHON_BIN" -c "import ${1#py:}" >/dev/null 2>&1
@@ -791,10 +797,12 @@ run_lane "Rust" "cargo" \
    && cargo test --all-features \
    && cargo clippy --all-targets --all-features -- -D warnings"
 
-run_lane "Swift" "swift" \
+run_lane "Swift build" "swift" \
   "cd '$ROOT/sdks/swift' \
-   && swift test \
    && swift build -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors"
+
+run_lane "Swift tests" "swift xctest" \
+  "cd '$ROOT/sdks/swift' && swift test"
 
 run_lane "Dart" "dart" \
   "cd '$ROOT/sdks/dart' && dart analyze && dart test"

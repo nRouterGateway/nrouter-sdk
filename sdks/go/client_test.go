@@ -510,6 +510,38 @@ func TestModelDenyCodesKeepCodeAndStatus(t *testing.T) {
 	}
 }
 
+// The four 403 codes about where a model, or nRouter itself, may be used, from the
+// recorded answers every SDK shares.
+func TestRegionRefusalsHaveTheirOwnKind(t *testing.T) {
+	raw, err := os.ReadFile("../../conformance/fixtures/region-refusals.json")
+	if err != nil {
+		t.Skip("shared fixture is not part of the published module")
+	}
+	var fixture struct {
+		Refusals []struct {
+			Status  int               `json:"status"`
+			Headers map[string]string `json:"headers"`
+			Body    map[string]any    `json:"body"`
+		} `json:"refusals"`
+	}
+	if err := json.Unmarshal(raw, &fixture); err != nil || len(fixture.Refusals) != 4 {
+		t.Fatalf("fixture: %v, %d refusals", err, len(fixture.Refusals))
+	}
+	for _, r := range fixture.Refusals {
+		code := r.Headers["x-nr-auth-reason"]
+		t.Run(code, func(t *testing.T) {
+			_, err := newTestClient(t, jsonHandler(r.Status, r.Headers, r.Body)).Models(context.Background())
+			var e *Error
+			if !errors.As(err, &e) || !errors.Is(err, ErrRegionUnavailable) {
+				t.Fatalf("got %#v; want ErrRegionUnavailable", err)
+			}
+			if e.Code != code || e.Status != 403 || e.AuthReason != code || e.IsRetryable() {
+				t.Fatalf("code, status, reason or retry not preserved: %+v", e)
+			}
+		})
+	}
+}
+
 // Promotional and hackathon pot refusals. An unrecognized code returns
 // KindOther, so a missing mapping is a wrong kind here, not just a missing name.
 func TestPromoAndHackRouteCodesMapToTheirKinds(t *testing.T) {
@@ -712,7 +744,8 @@ func TestOnlyTransientConditionsAreRetryable(t *testing.T) {
 		KindRateLimit: true, KindService: true, KindTransport: true,
 		KindRequest: false, KindGuardrailBlocked: false, KindAuthentication: false,
 		KindCredit: false, KindBudgetExceeded: false, KindNotFound: false,
-		KindOther: false, KindConfiguration: false,
+		KindRegionUnavailable: false,
+		KindOther:             false, KindConfiguration: false,
 	}
 	if len(retryable) != len(sentinels) {
 		t.Fatalf("this test covers %d kinds, %d are declared", len(retryable), len(sentinels))

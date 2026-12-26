@@ -127,6 +127,7 @@ export {
   nRouterAuthenticationError,
   nRouterCreditError,
   nRouterBudgetExceededError,
+  nRouterRegionUnavailableError,
   nRouterNotFoundError,
   nRouterRateLimitError,
   nRouterServiceError,

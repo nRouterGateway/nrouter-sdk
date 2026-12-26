@@ -377,6 +377,45 @@ class nRouterNotFoundError(nRouterError):
         )
 
 
+class nRouterRegionUnavailableError(nRouterError):
+    """The model, or nRouter itself, may not be used from here or by this organization.
+
+    One class for four 403 codes, and ``code`` tells them apart:
+
+    ``model_unavailable_in_region``: the location of the request.
+    ``model_unavailable_for_organization``: the organization, or the model is off for everyone.
+    ``organization_details_required``: the Owner has questions to answer in Settings.
+    ``nrouter_unavailable_in_region``: nRouter itself, not one model.
+
+    Permanent for this request: sending it again gives the same answer. Nothing was spent.
+    """
+
+    code = "model_unavailable_in_region"
+    status_code = 403
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        request_id: str | None = None,
+        code: str | None = None,
+        param: str | None = None,
+        type: str | None = None,
+        guardrails: str | None = None,
+        meta: Any | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            request_id=request_id,
+            code=code or self.code,
+            status_code=403,
+            param=param,
+            type=type,
+            guardrails=guardrails,
+            meta=meta,
+        )
+
+
 class nRouterRateLimitError(nRouterError):
     """An RPM, TPM, RPS or RPD ceiling was hit.
 
@@ -679,6 +718,7 @@ __all__ = [
     "nRouterGuardrailBlockedError",
     "nRouterNotFoundError",
     "nRouterRateLimitError",
+    "nRouterRegionUnavailableError",
     "nRouterRequestError",
     "nRouterServiceError",
     "parse_gateway_error_envelope",

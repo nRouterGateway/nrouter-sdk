@@ -88,6 +88,7 @@ final class ContractTests: XCTestCase {
         case .notFound: return "notFound"
         case .rateLimit: return "rateLimit"
         case .service: return "service"
+        case .regionUnavailable: return "regionUnavailable"
         case .other: return "other"
         case .transport: return "transport"
         case .configuration: return "configuration"
@@ -111,6 +112,10 @@ final class ContractTests: XCTestCase {
             ("credit_check_failed", "service"),
             ("service_unavailable", "service"),
             ("rate_limit_unavailable", "service"),
+            ("model_unavailable_in_region", "regionUnavailable"),
+            ("model_unavailable_for_organization", "regionUnavailable"),
+            ("organization_details_required", "regionUnavailable"),
+            ("nrouter_unavailable_in_region", "regionUnavailable"),
             ("model_denied_by_org", "other"),
             ("model_denied_by_team", "other"),
             ("model_denied_by_key", "other"),

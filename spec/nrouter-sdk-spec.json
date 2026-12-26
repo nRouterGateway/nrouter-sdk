@@ -152,7 +152,11 @@
         "key_host_policy_invalid",
         "platform_maintenance",
         "card_required",
-        "auth_backend_unavailable"
+        "auth_backend_unavailable",
+        "model_unavailable_in_region",
+        "model_unavailable_for_organization",
+        "organization_details_required",
+        "nrouter_unavailable_in_region"
       ]
     },
     "x-nr-model-deprecated": {
@@ -643,6 +647,26 @@
       "http": 502,
       "class": "nRouterServiceError",
       "description": "Upstream provider failure after gateway failover attempts. Retry only when the operation is safe and idempotent; SDKs never automatically retry billed POST requests."
+    },
+    "model_unavailable_in_region": {
+      "http": 403,
+      "class": "nRouterRegionUnavailableError",
+      "description": "The requested model is not available from the location of this request. Choose another model, or ask nRouter to review the refusal. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent."
+    },
+    "model_unavailable_for_organization": {
+      "http": 403,
+      "class": "nRouterRegionUnavailableError",
+      "description": "The requested model is not available for this organization, or is not available at the moment. Choose another model, ask the organization's Owner to check its details, or ask nRouter to review the refusal. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent."
+    },
+    "organization_details_required": {
+      "http": 403,
+      "class": "nRouterRegionUnavailableError",
+      "description": "The organization's Owner still has to answer the questions about the organization in Settings before this request can be served. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent."
+    },
+    "nrouter_unavailable_in_region": {
+      "http": 403,
+      "class": "nRouterRegionUnavailableError",
+      "description": "nRouter is not available from the location of this request. The refusal can be reviewed through nRouter's public form. Not retryable as sent. Refused before any provider egress; nothing was reserved and nothing was spent."
     }
   },
   "supported_endpoints": [

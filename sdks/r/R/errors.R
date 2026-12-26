@@ -47,6 +47,10 @@ NROUTER_ERROR_CLASSES <- c(
   byok_credential_unavailable = "nrouter_other_error",
   # 403 model deny lists and key-host policy: no permission class, so the base
   # class carries the code and the status.
+  model_unavailable_in_region = "nrouter_region_unavailable_error",
+  model_unavailable_for_organization = "nrouter_region_unavailable_error",
+  organization_details_required = "nrouter_region_unavailable_error",
+  nrouter_unavailable_in_region = "nrouter_region_unavailable_error",
   model_denied_by_org      = "nrouter_other_error",
   model_denied_by_team     = "nrouter_other_error",
   model_denied_by_key      = "nrouter_other_error",

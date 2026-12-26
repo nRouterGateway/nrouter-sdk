@@ -28,6 +28,9 @@ public enum NRouterError: Error, Equatable {
     case rateLimit(NRouterErrorBody)
     /// `credit_check_failed` / `service_unavailable` (503)
     case service(NRouterErrorBody)
+    /// A 403 about where a model, or nRouter itself, may be used. `code` names
+    /// which of the four. Never retryable.
+    case regionUnavailable(NRouterErrorBody)
     /// A code this SDK version does not know. Deliberately not re-classified.
     case other(NRouterErrorBody)
     /// The request left this process and got no answer — DNS, TLS, a dropped
@@ -95,6 +98,11 @@ public enum NRouterError: Error, Equatable {
         case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
              "platform_maintenance", "upstream_error":
             return .service(body)
+        case "model_unavailable_in_region",
+             "model_unavailable_for_organization",
+             "organization_details_required",
+             "nrouter_unavailable_in_region":
+            return .regionUnavailable(body)
         // 403 policy/permission refusals, 404 non-model not_found, 409 BYOK
         // credential unavailable, 502 body_too_large, and 504 timeout: no
         // dedicated case, so `.other` carries the code and the status.
@@ -149,7 +157,8 @@ public enum NRouterError: Error, Equatable {
         switch self {
         case let .request(b), let .guardrailBlocked(b), let .authentication(b),
              let .credit(b), let .budgetExceeded(b), let .notFound(b),
-             let .rateLimit(b), let .service(b), let .other(b):
+             let .rateLimit(b), let .service(b), let .regionUnavailable(b),
+             let .other(b):
             return b
         case .transport, .configuration:
             return nil
@@ -434,6 +443,7 @@ public func formatError(_ error: NRouterError) -> String {
     case .notFound: parts.append("[not_found]")
     case .rateLimit: parts.append("[rate_limit]")
     case .service: parts.append("[service]")
+    case .regionUnavailable: parts.append("[region_unavailable]")
     case .other: parts.append("[other]")
     case .transport: parts.append("[transport]")
     case .configuration: parts.append("[configuration]")
