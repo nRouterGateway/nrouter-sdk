@@ -646,4 +646,74 @@ class NRouterAndroidTest {
         assertNull(CompressionStatus.parse("Applied"))
         assertNull(CompressionStatus.parse("unknown"))
     }
+
+    @Test
+    fun `Android formatUserMessage handles new OWED_TO_SPEC codes and buildExtraBody maps nrouter_tags`() {
+        val sso = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("sso required", code = "company_sign_in_required", status = 401),
+        )
+        assertTrue(sso is NRouterError.Authentication)
+        assertTrue(NRouterAndroid.formatUserMessage(sso).contains("SSO", ignoreCase = true))
+
+        val timeout = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("timed out", code = "timeout", status = 504),
+        )
+        assertFalse(timeout.isRetryable)
+        assertTrue(NRouterAndroid.formatUserMessage(timeout).contains("timed out", ignoreCase = true))
+
+        val maint = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("maintenance", code = "platform_maintenance", status = 503),
+        )
+        assertTrue(maint.isRetryable)
+        assertTrue(NRouterAndroid.formatUserMessage(maint).contains("maintenance", ignoreCase = true))
+
+        val extra = NRouterAndroid.buildExtraBody(
+            NRouterFeatureOptions(tags = mapOf("env" to "prod")),
+        )
+        assertEquals(mapOf("env" to "prod"), extra["nrouter_tags"])
+    }
+
+    @Test
+    fun `Android create forwards x-nr-trace and x-nr-trace-stages to Kotlin client`() {
+        runBlocking {
+            assertEquals("x-nr-trace", NRouterAndroid.TRACE_HEADER)
+            assertEquals("x-nr-trace-stages", NRouterAndroid.TRACE_STAGES_HEADER)
+            assertEquals(listOf("off", "stages", "verbose"), TraceLevel.VALUES)
+
+            val server = MockWebServer()
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"data":[]}""")
+            )
+            server.start()
+            try {
+                val client = NRouterAndroid.create(
+                    context,
+                    apiKey = "sk-nrouter-test",
+                    baseURL = server.url("/v1").toString(),
+                    trace = TraceLevel.STAGES,
+                    traceStages = TraceLevel.OFF,
+                )
+                assertEquals("stages", client.trace)
+                assertEquals("off", client.traceStages)
+                client.models()
+                val recorded = server.takeRequest()
+                assertEquals("stages", recorded.getHeader("x-nr-trace"))
+                assertEquals("off", recorded.getHeader("x-nr-trace-stages"))
+
+                assertFailsWith<IllegalArgumentException> {
+                    NRouterAndroid.create(
+                        context,
+                        apiKey = "sk-nrouter-test",
+                        baseURL = server.url("/v1").toString(),
+                        trace = "invalid",
+                    )
+                }
+            } finally {
+                server.shutdown()
+            }
+        }
+    }
 }

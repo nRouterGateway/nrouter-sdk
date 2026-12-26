@@ -249,10 +249,13 @@ func (e *Error) IsRetryable() bool {
 	if errors.Is(e.Cause, context.Canceled) || errors.Is(e.Cause, context.DeadlineExceeded) {
 		return false
 	}
-	if strings.Contains(strings.ToLower(e.Message), "too large") {
+	// Never retry 504 timeout (double-bill hazard on POST), 408 waf_body_read_timeout,
+	// or body_too_large (deterministic oversized upstream response).
+	if e.Code == "timeout" || e.Code == "waf_body_read_timeout" || e.Code == "body_too_large" ||
+		e.Status == 408 || e.Status == 504 {
 		return false
 	}
-	if e.Status == 408 || e.Status == 425 {
+	if e.Status == 425 {
 		return true
 	}
 	return e.Kind == KindRateLimit || e.Kind == KindService || e.Kind == KindTransport
@@ -277,7 +280,10 @@ func transportErr(format string, args ...any) *Error {
 //  3. The message, to split the two 400s and the two 402s. Classifying every
 //     400 as a request error makes KindGuardrailBlocked unreachable, telling a
 //     caller to fix a body that was never the problem.
-func classify(code, message string, status int) Kind {
+func classify(code, errType, guardrails, message string, status int) Kind {
+	if code == "" && knownErrorCode(errType) {
+		code = errType
+	}
 	switch code {
 	// All but the first are PRE-EGRESS refusals: the gateway named
 	// what the caller sent and refused it before any provider call, so nothing
@@ -288,12 +294,15 @@ func classify(code, message string, status int) Kind {
 	case "invalid_request",
 		"input_too_large",
 		"max_output_tokens_too_large",
+		"max_output_tokens_too_small",
+		"context_ceiling_missing",
 		"fallback_not_allowed",
 		"guardrail_not_found",
 		"guardrail_misconfigured",
 		"image_input_unsupported",
 		"pot_route_feature_unsupported",
 		"cost_band_unsatisfiable",
+		"payload_too_large",
 		"waf_method_not_allowed",
 		"waf_uri_too_long",
 		"waf_malformed_path",
@@ -307,7 +316,7 @@ func classify(code, message string, status int) Kind {
 		return KindRequest
 	case "guardrail_blocked":
 		return KindGuardrailBlocked
-	case "invalid_api_key", "byok_credential_rejected":
+	case "invalid_api_key", "byok_credential_rejected", "company_sign_in_required", "key_blocked":
 		return KindAuthentication
 	case "insufficient_credits", "plan_allowance_exhausted", "plan_required",
 		"insufficient_promo_credit", "insufficient_hack_credit", "byok_plan_required",
@@ -320,14 +329,15 @@ func classify(code, message string, status int) Kind {
 	case "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
 		"byok_fair_use_exceeded":
 		return KindRateLimit
-	case "credit_check_failed", "service_unavailable", "rate_limit_unavailable":
+	case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
+		"platform_maintenance", "upstream_error":
 		return KindService
 	case "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
 		"model_not_on_key_host", "host_not_allowed_for_key",
-		"byok_credential_unavailable":
-		// 403 model deny lists, 403 key default-host refusals (the key's host is
-		// in "only" mode; $0 charged) and 409 BYOK credential unavailable. No dedicated
-		// kind exists: the base kind keeps the code and the status on the Error.
+		"byok_credential_unavailable", "body_too_large", "key_model_not_allowed",
+		"not_found", "org_web_search_disabled", "timeout":
+		// 403/404/409/502/504 codes intentionally kept on KindOther (non-retryable;
+		// preserves exact code and HTTP status on Error).
 		return KindOther
 	case "":
 		// fall through to status dispatch below
@@ -338,11 +348,11 @@ func classify(code, message string, status int) Kind {
 	lower := strings.ToLower(message)
 	switch status {
 	case 400:
-		if strings.Contains(lower, "guardrail") {
+		if guardrails == "blocked" || errType == "guardrail_blocked" || strings.Contains(lower, "guardrail") {
 			return KindGuardrailBlocked
 		}
 		return KindRequest
-	case 405, 413, 414, 415, 422, 431:
+	case 405, 408, 413, 414, 415, 422, 431:
 		return KindRequest
 	case 401:
 		return KindAuthentication
@@ -365,26 +375,29 @@ func classify(code, message string, status int) Kind {
 			return KindNotFound
 		}
 		return KindOther
-	case 408:
-		return KindTransport
 	case 425:
 		return KindService
 	case 429:
 		return KindRateLimit
-	case 502, 504:
+	case 502:
 		// The gateway's ORDINARY upstream-failure status. GatewayError maps
 		// Upstream, UpstreamService, Sandbox and SandboxError to 502
 		// (src/errors.rs), every one of them transient, and leaving them
 		// KindOther made a provider blip non-retryable.
 		//
 		// UpstreamBodyTooLarge shares that 502 and is NOT transient: the same
-		// request produces the same oversized response forever. Its customer
-		// message is fixed — "the upstream response was too large to process"
-		// — so it is the one 502 that stays KindOther.
+		// request produces the same oversized response forever. Its code
+		// (`body_too_large`) maps to KindOther above; for legacy codeless 502s
+		// its customer message ("the upstream response was too large to process")
+		// keeps it on KindOther.
 		if strings.Contains(lower, "too large") {
 			return KindOther
 		}
 		return KindService
+	case 504:
+		// Gateway deadline expired: never classify as retryable KindService
+		// because a timed-out POST may already have executed and billed upstream.
+		return KindOther
 	case 503:
 		return KindService
 	}

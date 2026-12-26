@@ -1690,6 +1690,9 @@ final class StubProtocol: URLProtocol {
     }
 
     override func stopLoading() { Self.stopped = true }
+}
+
+extension ContractTests {
     func testParsesFundingSourceAndAllowanceReset() {
         let meta = NRouterResponseMeta { name in
             switch name {
@@ -1894,6 +1897,102 @@ final class StubProtocol: URLProtocol {
         let unknown = NRouterResponseMeta { $0 == "x-nr-compression" ? "unknown" : nil }
         XCTAssertNil(unknown.compressionStatus)
         XCTAssertNil(NRouterResponseMeta { _ in nil }.compressionStatus)
+    }
+
+    func testQ22OwedToSpecErrorsNonRetryableCostSafetyTagsRetryAfterAndRedaction() throws {
+        // 12 OWED_TO_SPEC codes
+        let codes: [(String, Int, String)] = [
+            ("body_too_large", 502, "other"),
+            ("company_sign_in_required", 401, "authentication"),
+            ("context_ceiling_missing", 400, "request"),
+            ("key_blocked", 401, "authentication"),
+            ("key_model_not_allowed", 403, "other"),
+            ("max_output_tokens_too_small", 400, "request"),
+            ("not_found", 404, "other"),
+            ("org_web_search_disabled", 403, "other"),
+            ("payload_too_large", 413, "request"),
+            ("platform_maintenance", 503, "service"),
+            ("timeout", 504, "other"),
+            ("upstream_error", 502, "service"),
+        ]
+        for (code, status, kind) in codes {
+            let err = NRouterError.fromCode(NRouterErrorBody(message: "refused", code: code, status: status))
+            switch (kind, err) {
+            case ("other", .other), ("authentication", .authentication),
+                 ("request", .request), ("service", .service):
+                break
+            default:
+                XCTFail("Unexpected classification \(err) for \(code)")
+            }
+        }
+
+        // 408, 504, timeout, waf_body_read_timeout, body_too_large are NEVER retryable
+        XCTAssertFalse(NRouterError.fromCode(NRouterErrorBody(message: "timeout", code: "timeout", status: 504)).isRetryable)
+        XCTAssertFalse(NRouterError.fromCode(NRouterErrorBody(message: "504", status: 504)).isRetryable)
+        XCTAssertFalse(NRouterError.fromCode(NRouterErrorBody(message: "408", code: "waf_body_read_timeout", status: 408)).isRetryable)
+        XCTAssertFalse(NRouterError.fromCode(NRouterErrorBody(message: "408", status: 408)).isRetryable)
+        XCTAssertFalse(NRouterError.fromCode(NRouterErrorBody(message: "big", code: "body_too_large", status: 502)).isRetryable)
+        XCTAssertTrue(NRouterError.fromCode(NRouterErrorBody(message: "maint", code: "platform_maintenance", status: 503)).isRetryable)
+
+        // Cost parsing safety (Rule #28)
+        for bad in ["NaN", "nan", "Infinity", "inf", "-Infinity", "-0.01", "1e-999", "0.0001e-999"] {
+            let meta = NRouterResponseMeta { name in
+                if name == "x-nr-request-cost" { return bad }
+                if name == "x-nr-cost-status" { return "exact" }
+                return nil
+            }
+            XCTAssertNil(meta.cost, "must reject \(bad)")
+            XCTAssertFalse(meta.isPriced, "must not mark priced for \(bad)")
+        }
+
+        // nrouter_tags builder & validation
+        XCTAssertTrue(extraBodyFields.contains("nrouter_tags"))
+        let extra = try buildExtraBody(NRouterFeatureOptions(tags: ["env": "prod", "team": "core"]))
+        XCTAssertEqual(extra["nrouter_tags"] as? [String: String], ["env": "prod", "team": "core"])
+        var tooMany: [String: String] = [:]
+        for i in 1...17 { tooMany["k\(i)"] = "v" }
+        XCTAssertThrowsError(try buildExtraBody(NRouterFeatureOptions(tags: tooMany)))
+
+        // Retry-After ceil + RFC 850 + asctime
+        let now = Date(timeIntervalSince1970: 1893456000.2) // 2030-01-01T00:00:00.200Z
+        XCTAssertEqual(parseRetryAfter("Tue, 01 Jan 2030 00:00:02 GMT", now: now), 2)
+        XCTAssertEqual(parseRetryAfter("Tuesday, 01-Jan-30 00:00:05 GMT", now: now), 5)
+        XCTAssertEqual(parseRetryAfter("Tue Jan  1 00:00:05 2030", now: now), 5)
+        XCTAssertNil(parseRetryAfter("Tue Feb 31 00:00:05 2030", now: now))
+
+        // Redaction without trailing \b
+        XCTAssertEqual(redactKeys("token sk-abcdef123_!"), "token sk-***!")
+        XCTAssertEqual(redactKeys("token sk-abcdef123-"), "token sk-***")
+    }
+
+    func testTraceAndTraceStagesHeaderSerializationAndValidation() async throws {
+        XCTAssertEqual(NRouter.traceHeader, "x-nr-trace")
+        XCTAssertEqual(NRouter.traceStagesHeader, "x-nr-trace-stages")
+        XCTAssertEqual(TraceLevel.allCases.map(\.rawValue), ["off", "stages", "verbose"])
+
+        StubProtocol.captured = nil
+        StubProtocol.response = (
+            200,
+            ["content-type": "application/json", "x-nr-request-id": "req-trace-cap"],
+            Data(#"{"data":[]}"#.utf8)
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let client = try NRouter(
+            apiKey: "sk-nrouter-test",
+            session: URLSession(configuration: config),
+            trace: TraceLevel.stages.rawValue,
+            traceStages: TraceLevel.off.rawValue
+        )
+        XCTAssertEqual(client.trace, "stages")
+        XCTAssertEqual(client.traceStages, "off")
+        _ = try await client.models()
+        let request = try XCTUnwrap(StubProtocol.captured)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-nr-trace"), "stages")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-nr-trace-stages"), "off")
+
+        XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", trace: "stages\r\nX-Bad: 1"))
+        XCTAssertThrowsError(try NRouter(apiKey: "sk-nrouter-test", traceStages: "invalid"))
     }
 }
 

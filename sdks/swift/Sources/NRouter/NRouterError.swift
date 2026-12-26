@@ -60,6 +60,9 @@ public enum NRouterError: Error, Equatable {
         case "invalid_request",
              "input_too_large",
              "max_output_tokens_too_large",
+             "max_output_tokens_too_small",
+             "context_ceiling_missing",
+             "payload_too_large",
              "fallback_not_allowed",
              "guardrail_not_found",
              "guardrail_misconfigured",
@@ -78,7 +81,8 @@ public enum NRouterError: Error, Equatable {
              "waf_body_read_timeout":
             return .request(body)
         case "guardrail_blocked": return .guardrailBlocked(body)
-        case "invalid_api_key", "byok_credential_rejected": return .authentication(body)
+        case "invalid_api_key", "company_sign_in_required", "key_blocked", "byok_credential_rejected":
+            return .authentication(body)
         case "insufficient_credits", "plan_allowance_exhausted", "plan_required",
              "insufficient_promo_credit", "insufficient_hack_credit",
              "byok_plan_required", "card_required":
@@ -88,23 +92,32 @@ public enum NRouterError: Error, Equatable {
         case "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
              "byok_fair_use_exceeded":
             return .rateLimit(body)
-        case "credit_check_failed", "service_unavailable", "rate_limit_unavailable":
+        case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
+             "platform_maintenance", "upstream_error":
             return .service(body)
-        // 403 model deny lists, 403 key default host ("only" mode) and 409
-        // BYOK credential unavailable: no dedicated case, so `.other`
-        // carries the code and the status.
+        // 403 policy/permission refusals, 404 non-model not_found, 409 BYOK
+        // credential unavailable, 502 body_too_large, and 504 timeout: no
+        // dedicated case, so `.other` carries the code and the status.
         case "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
              "model_not_on_key_host", "host_not_allowed_for_key",
+             "key_model_not_allowed", "org_web_search_disabled",
+             "not_found", "body_too_large", "timeout",
              "byok_credential_unavailable":
             return .other(body)
         case .some: return .other(body)
         case nil:
+            if body.type == "guardrail_blocked" {
+                return .guardrailBlocked(body)
+            }
+            if body.type == "service_unavailable" {
+                return .service(body)
+            }
             switch body.status {
             case 400:
-                return (body.guardrails == "blocked" || body.type == "guardrail_blocked" || body.message.lowercased().contains("guardrail"))
+                return (body.guardrails == "blocked" || body.message.lowercased().contains("guardrail"))
                     ? .guardrailBlocked(body)
                     : .request(body)
-            case 405, 413, 414, 415, 422, 431: return .request(body)
+            case 405, 408, 413, 414, 415, 422, 431: return .request(body)
             case 401: return .authentication(body)
             // A permission or credential-state refusal with no code: `.other` keeps the status.
             case 403, 409: return .other(body)
@@ -117,18 +130,15 @@ public enum NRouterError: Error, Equatable {
                     ? .budgetExceeded(body)
                     : .credit(body)
             case 404:
-                // Scoped to MODELS. A 404 is also a missing video job, an
-                // unknown MCP server or an unknown agent run; calling those
-                // `model_not_found` is a wrong answer with a confident code.
+                // Scoped to MODELS. A 404 is also a missing video job or an
+                // unknown MCP server; calling those `model_not_found` is a
+                // wrong answer with a confident code.
                 return body.message.lowercased().contains("model")
                     ? .notFound(body)
                     : .other(body)
             case 429: return .rateLimit(body)
-            case 502, 504:
-                return body.message.lowercased().contains("too large")
-                    ? .other(body)
-                    : .service(body)
-            case 503: return .service(body)
+            case 502, 503: return .service(body)
+            case 504: return .other(body)
             default: return .other(body)
             }
         }
@@ -158,7 +168,14 @@ public enum NRouterError: Error, Equatable {
     /// False for every permanent 4xx: retrying there burns quota and cannot
     /// change the answer.
     public var isRetryable: Bool {
-        if let status = body?.status, status == 408 || status == 425 {
+        if let status = body?.status, status == 408 || status == 504 {
+            return false
+        }
+        if let code = body?.code,
+           code == "body_too_large" || code == "timeout" || code == "waf_body_read_timeout" {
+            return false
+        }
+        if let status = body?.status, status == 425 {
             return true
         }
         switch self {
@@ -219,7 +236,7 @@ public struct NRouterErrorBody: Equatable, Sendable {
 /// Max Retry-After ceiling (24 hours).
 public let maxRetryAfterSeconds: UInt64 = 86400
 
-/// Parses an RFC 9110 Retry-After header value (delta-seconds or IMF-fixdate HTTP-date).
+/// Parses an RFC 9110 Retry-After header value (delta-seconds or HTTP-date: IMF-fixdate, RFC 850, or asctime).
 public func parseRetryAfter(_ raw: String?, now: Date = Date()) -> UInt64? {
     guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
         return nil
@@ -227,17 +244,57 @@ public func parseRetryAfter(_ raw: String?, now: Date = Date()) -> UInt64? {
     if let seconds = UInt64(raw) {
         return min(seconds, maxRetryAfterSeconds)
     }
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.timeZone = TimeZone(secondsFromGMT: 0)
-    formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
-    if let date = formatter.date(from: raw) {
-        let delta = date.timeIntervalSince(now)
-        if delta <= 0 {
-            return 0
+    guard let date = parseHttpDate(raw, now: now) else {
+        return nil
+    }
+    let delta = date.timeIntervalSince(now)
+    if delta <= 0 {
+        return 0
+    }
+    let seconds = UInt64(ceil(delta))
+    return min(seconds, maxRetryAfterSeconds)
+}
+
+private func parseHttpDate(_ raw: String, now: Date) -> Date? {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+
+    func makeFormatter(_ format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.isLenient = false
+        formatter.dateFormat = format
+        return formatter
+    }
+
+    // 1. IMF-fixdate (RFC 1123): Sun, 06 Nov 1994 08:49:37 GMT (also accept UTC / numeric TZ)
+    for fmt in ["EEE, dd MMM yyyy HH:mm:ss 'GMT'", "EEE, dd MMM yyyy HH:mm:ss 'UTC'", "EEE, dd MMM yyyy HH:mm:ss Z"] {
+        if let d = makeFormatter(fmt).date(from: raw) {
+            return d
         }
-        let seconds = UInt64(delta.rounded())
-        return min(seconds, maxRetryAfterSeconds)
+    }
+
+    // 2. Obsolete RFC 850: Sunday, 06-Nov-94 08:49:37 GMT
+    for fmt in ["EEEE, dd-MMM-yy HH:mm:ss 'GMT'", "EEEE, dd-MMM-yy HH:mm:ss 'UTC'"] {
+        let formatter = makeFormatter(fmt)
+        let nowYear = calendar.component(.year, from: now)
+        // RFC 9110 §5.6.7 two-digit year pivot: interpret within [nowYear - 49, nowYear + 50].
+        formatter.twoDigitStartDate = calendar.date(from: DateComponents(year: nowYear - 49, month: 1, day: 1))
+        if let d = formatter.date(from: raw) {
+            return d
+        }
+    }
+
+    // 3. Obsolete ANSI C asctime(): Sun Nov  6 08:49:37 1994
+    let parts = raw.split(whereSeparator: \.isWhitespace).map(String.init)
+    if parts.count == 5,
+       ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].contains(parts[0]) {
+        let normalized = "\(parts[1]) \(parts[2]) \(parts[3]) \(parts[4])"
+        if let d = makeFormatter("MMM d HH:mm:ss yyyy").date(from: normalized) {
+            return d
+        }
     }
     return nil
 }
@@ -314,7 +371,7 @@ public func redactKeys(_ string: String) -> String {
         masked = nrouterRegex.stringByReplacingMatches(in: masked, range: range, withTemplate: "sk-nrouter-***")
     }
 
-    guard let genericRegex = try? NSRegularExpression(pattern: "\\bsk-[A-Za-z0-9._-]{6,}\\b") else {
+    guard let genericRegex = try? NSRegularExpression(pattern: "\\bsk-[A-Za-z0-9._-]{6,}") else {
         return masked
     }
     let genericRange = NSRange(masked.startIndex..<masked.endIndex, in: masked)

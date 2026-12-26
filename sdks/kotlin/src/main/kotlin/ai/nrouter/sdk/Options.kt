@@ -7,9 +7,13 @@ public const val OPTIMIZE_FIELD: String = "nrouter_optimize"
 public const val COST_BAND_FIELD: String = "nrouter_cost_band"
 public const val GUARDRAILS_FIELD: String = "nrouter_guardrails"
 public const val HOST_FIELD: String = "nrouter_host"
+public const val TAGS_FIELD: String = "nrouter_tags"
 
 public const val MAX_FALLBACKS: Int = 4
 public const val MAX_GUARDRAILS: Int = 8
+public const val MAX_TAGS: Int = 16
+public const val MAX_TAG_KEY_BYTES: Int = 64
+public const val MAX_TAG_VALUE_BYTES: Int = 256
 
 public val EXTRA_BODY_FIELDS: List<String> = listOf(
     PROMPT_TEMPLATE_ID_FIELD,
@@ -22,6 +26,7 @@ public val EXTRA_BODY_FIELDS: List<String> = listOf(
     COST_BAND_FIELD,
     GUARDRAILS_FIELD,
     HOST_FIELD,
+    TAGS_FIELD,
 )
 
 public val OPTIMIZE_VALUES: List<String> = listOf("quality", "balanced", "cost")
@@ -53,6 +58,7 @@ public data class NRouterFeatureOptions(
     val costBand: String? = null,
     val guardrails: List<String>? = null,
     val host: String? = null,
+    val tags: Map<String, String>? = null,
 )
 
 private fun normalizeOptionNames(
@@ -138,6 +144,31 @@ public fun buildExtraBody(options: NRouterFeatureOptions): Map<String, Any> {
             )
         }
         out[HOST_FIELD] = options.host
+    }
+    if (!options.tags.isNullOrEmpty()) {
+        out[TAGS_FIELD] = validateTags(options.tags)
+    }
+    return out
+}
+
+private fun validateTags(tags: Map<String, String>): Map<String, String> {
+    if (tags.size > MAX_TAGS) {
+        throw NRouterError.Configuration(
+            "tags carries ${tags.size} entries; the gateway accepts at most $MAX_TAGS entries for nrouter_tags."
+        )
+    }
+    val out = LinkedHashMap<String, String>(tags.size)
+    for ((key, value) in tags) {
+        if (key.isBlank()) {
+            throw NRouterError.Configuration("tags contains an empty key; every tag key must be non-empty.")
+        }
+        if (key.toByteArray(Charsets.UTF_8).size > MAX_TAG_KEY_BYTES) {
+            throw NRouterError.Configuration("tag key \"$key\" exceeds $MAX_TAG_KEY_BYTES UTF-8 bytes.")
+        }
+        if (value.toByteArray(Charsets.UTF_8).size > MAX_TAG_VALUE_BYTES) {
+            throw NRouterError.Configuration("tag value for \"$key\" exceeds $MAX_TAG_VALUE_BYTES UTF-8 bytes.")
+        }
+        out[key] = value
     }
     return out
 }

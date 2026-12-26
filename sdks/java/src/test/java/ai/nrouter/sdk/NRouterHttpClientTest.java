@@ -1468,4 +1468,41 @@ class NRouterHttpClientTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void serializesAndValidatesTraceAndTraceStagesHeaders() throws IOException {
+        assertEquals("x-nr-trace", NRouter.TRACE_HEADER);
+        assertEquals("x-nr-trace-stages", NRouter.TRACE_STAGES_HEADER);
+        assertEquals(List.of("off", "stages", "verbose"), NRouter.TRACE_LEVEL_VALUES);
+
+        List<String> seenTrace = new CopyOnWriteArrayList<>();
+        List<String> seenStages = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/models", exchange -> {
+            seenTrace.add(exchange.getRequestHeaders().getFirst("x-nr-trace"));
+            seenStages.add(exchange.getRequestHeaders().getFirst("x-nr-trace-stages"));
+            byte[] res = "{\"data\":[]}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("content-type", "application/json");
+            exchange.sendResponseHeaders(200, res.length);
+            exchange.getResponseBody().write(res);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            NRouterHttpClient client = NRouter.httpClient("sk-nrouter-test", base)
+                    .withTrace(NRouter.TraceLevel.STAGES)
+                    .withTraceStages(NRouter.TraceLevel.OFF);
+            assertEquals("stages", client.trace());
+            assertEquals("off", client.traceStages());
+            client.models();
+            assertEquals(List.of("stages"), seenTrace);
+            assertEquals(List.of("off"), seenStages);
+
+            assertThrows(IllegalArgumentException.class, () -> client.withTrace("stages\r\nX-Bad: 1"));
+            assertThrows(IllegalArgumentException.class, () -> client.withTraceStages("invalid"));
+        } finally {
+            server.stop(0);
+        }
+    }
 }

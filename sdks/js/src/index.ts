@@ -38,9 +38,14 @@ export {
   COMPRESSION_STATUS,
   COMPRESSION_STATUS_VALUES,
   parseCompressionStatus,
+  TRACE_HEADER,
+  TRACE_STAGES_HEADER,
+  TRACE_LEVEL,
+  TRACE_LEVEL_VALUES,
   NROUTER_HOST_EXAMPLES,
   type GuardrailStatus,
   type CompressionStatus,
+  type TraceLevel,
   type ResponseMeta,
   type HeaderName,
   type NRouterHost,
@@ -162,7 +167,7 @@ export {
 } from './sampling';
 
 // Body construction, exported for the same reason.
-export { buildChatBody, buildExtraBody, buildFeatureBody, buildMessages, formatHost } from './options';
+export { buildChatBody, buildExtraBody, buildFeatureBody, buildMessages, formatHost, formatTrace } from './options';
 
 export {
   NRouterModels,

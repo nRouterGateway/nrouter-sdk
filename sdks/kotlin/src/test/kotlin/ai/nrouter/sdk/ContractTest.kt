@@ -2093,4 +2093,101 @@ class ContractTest {
         assertNull(empty.compression)
         assertNull(empty.compressionStatus)
     }
+
+    @Test
+    fun `Q22 12 OWED_TO_SPEC error codes, non-retryable 408 and 504, cost safety, tags, Retry-After, and redaction`() {
+        val expected = listOf(
+            Triple("body_too_large", 502, NRouterError.Other::class),
+            Triple("company_sign_in_required", 401, NRouterError.Authentication::class),
+            Triple("context_ceiling_missing", 400, NRouterError.Request::class),
+            Triple("key_blocked", 401, NRouterError.Authentication::class),
+            Triple("key_model_not_allowed", 403, NRouterError.Other::class),
+            Triple("max_output_tokens_too_small", 400, NRouterError.Request::class),
+            Triple("not_found", 404, NRouterError.Other::class),
+            Triple("org_web_search_disabled", 403, NRouterError.Other::class),
+            Triple("payload_too_large", 413, NRouterError.Request::class),
+            Triple("platform_maintenance", 503, NRouterError.Service::class),
+            Triple("timeout", 504, NRouterError.Other::class),
+            Triple("upstream_error", 502, NRouterError.Service::class),
+        )
+        for ((code, status, cls) in expected) {
+            val err = NRouterError.fromCode(NRouterErrorBody(message = "refused", code = code, status = status))
+            assertTrue(cls.isInstance(err), "expected ${cls.simpleName} for $code, got ${err::class.simpleName}")
+        }
+
+        // 408, 504, timeout, waf_body_read_timeout, body_too_large are NEVER retryable
+        assertFalse(NRouterError.fromCode(NRouterErrorBody("timeout", code = "timeout", status = 504)).isRetryable)
+        assertFalse(NRouterError.fromCode(NRouterErrorBody("codeless 504", status = 504)).isRetryable)
+        assertFalse(NRouterError.fromCode(NRouterErrorBody("upload", code = "waf_body_read_timeout", status = 408)).isRetryable)
+        assertFalse(NRouterError.fromCode(NRouterErrorBody("codeless 408", status = 408)).isRetryable)
+        assertFalse(NRouterError.fromCode(NRouterErrorBody("too large", code = "body_too_large", status = 502)).isRetryable)
+        assertTrue(NRouterError.fromCode(NRouterErrorBody("maint", code = "platform_maintenance", status = 503)).isRetryable)
+
+        // Cost parsing safety (Rule #28)
+        for (bad in listOf("NaN", "Infinity", "-Infinity", "-0.01", "1e-999", "0.0001e-999")) {
+            val meta = NRouterResponseMeta.fromLookup {
+                when (it) {
+                    "x-nr-request-cost" -> bad
+                    "x-nr-cost-status" -> "exact"
+                    else -> null
+                }
+            }
+            assertNull(meta.cost, "must reject $bad")
+            assertFalse(meta.isPriced, "must not mark priced for $bad")
+        }
+
+        // nrouter_tags builder & validation
+        assertTrue("nrouter_tags" in EXTRA_BODY_FIELDS)
+        val extra = buildExtraBody(NRouterFeatureOptions(tags = mapOf("env" to "prod", "team" to "core")))
+        assertEquals(mapOf("env" to "prod", "team" to "core"), extra["nrouter_tags"])
+        val tooMany = (1..17).associate { "k$it" to "v" }
+        assertFailsWith<NRouterError.Configuration> { buildExtraBody(NRouterFeatureOptions(tags = tooMany)) }
+
+        // Retry-After ceil + RFC 850 + asctime
+        val now = java.time.Instant.parse("2030-01-01T00:00:00.200Z")
+        assertEquals(2L, NRouterError.parseRetryAfter("Tue, 01 Jan 2030 00:00:02 GMT", now))
+        assertEquals(5L, NRouterError.parseRetryAfter("Tuesday, 01-Jan-30 00:00:05 GMT", now))
+        assertEquals(5L, NRouterError.parseRetryAfter("Tue Jan  1 00:00:05 2030", now))
+        assertNull(NRouterError.parseRetryAfter("Tue Feb 31 00:00:05 2030", now))
+
+        // Redaction without trailing \b
+        assertEquals("token sk-***!", redactKeys("token sk-abcdef123_!"))
+        assertEquals("token sk-***", redactKeys("token sk-abcdef123-"))
+    }
+
+    @Test
+    fun `trace and traceStages options serialize x-nr-trace and x-nr-trace-stages headers`() = runBlocking {
+        assertEquals("x-nr-trace", NRouter.TRACE_HEADER)
+        assertEquals("x-nr-trace-stages", NRouter.TRACE_STAGES_HEADER)
+        assertEquals(listOf("off", "stages", "verbose"), TraceLevel.VALUES)
+
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"data":[]}""")
+        )
+        server.start()
+        try {
+            val client = NRouter(
+                apiKey = "sk-nrouter-test",
+                baseURL = server.url("/v1").toString(),
+                trace = TraceLevel.STAGES,
+                traceStages = TraceLevel.OFF,
+            )
+            assertEquals("stages", client.trace)
+            assertEquals("off", client.traceStages)
+            client.models()
+
+            val recorded = server.takeRequest()
+            assertEquals("stages", recorded.getHeader("x-nr-trace"))
+            assertEquals("off", recorded.getHeader("x-nr-trace-stages"))
+
+            assertFailsWith<IllegalArgumentException> { client.withTrace("stages\r\nX-Inject: 1") }
+            assertFailsWith<IllegalArgumentException> { client.withTraceStages("invalid") }
+        } finally {
+            server.shutdown()
+        }
+    }
 }

@@ -401,6 +401,19 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   waf_body_too_large: nRouterRequestError,
   waf_body_too_complex: nRouterRequestError,
   waf_body_read_timeout: nRouterRequestError,
+  // Gateway refusal and upstream codes promoted to the canonical 56-code spec.
+  body_too_large: nRouterError,
+  company_sign_in_required: nRouterAuthenticationError,
+  context_ceiling_missing: nRouterRequestError,
+  key_blocked: nRouterAuthenticationError,
+  key_model_not_allowed: nRouterError,
+  max_output_tokens_too_small: nRouterRequestError,
+  not_found: nRouterError,
+  org_web_search_disabled: nRouterError,
+  payload_too_large: nRouterRequestError,
+  platform_maintenance: nRouterServiceError,
+  timeout: nRouterError,
+  upstream_error: nRouterServiceError,
 });
 
 /** The HTTP status the spec pairs with each code. */
@@ -449,6 +462,18 @@ export const ERROR_STATUS_BY_CODE: Readonly<Record<string, number>> = Object.fre
   waf_body_too_large: 413,
   waf_body_too_complex: 400,
   waf_body_read_timeout: 408,
+  body_too_large: 502,
+  company_sign_in_required: 401,
+  context_ceiling_missing: 400,
+  key_blocked: 401,
+  key_model_not_allowed: 403,
+  max_output_tokens_too_small: 400,
+  not_found: 404,
+  org_web_search_disabled: 403,
+  payload_too_large: 413,
+  platform_maintenance: 503,
+  timeout: 504,
+  upstream_error: 502,
 });
 
 /**
@@ -510,17 +535,21 @@ export function classifyErrorClass(
     case 429:
       return nRouterRateLimitError;
     case 502:
-    case 504:
-      // The gateway's ORDINARY upstream-failure statuses. Upstream,
+      // The gateway's ORDINARY upstream-failure status. Upstream,
       // UpstreamService, Sandbox and SandboxError all map to 502, every one of
       // them transient, and leaving them unclassified made a provider blip
       // non-retryable.
       //
       // UpstreamBodyTooLarge shares that 502 and is NOT transient: the same
-      // request produces the same oversized response forever. Its customer
-      // message is fixed — "the upstream response was too large to process" —
-      // so it is the one 502 that stays the base class.
+      // request produces the same oversized response forever. Its code
+      // (`body_too_large`) maps to nRouterError above; for legacy codeless 502s
+      // its customer message ("the upstream response was too large to process")
+      // keeps it on the base class.
       return lower.includes('too large') ? nRouterError : nRouterServiceError;
+    case 504:
+      // Gateway deadline expired: never classify as retryable service error
+      // because a timed-out POST may already have executed and billed upstream.
+      return nRouterError;
     case 503:
       return nRouterServiceError;
     default:
@@ -626,7 +655,18 @@ function wasAborted(err: unknown): boolean {
 export function isRetryable(err: unknown): boolean {
   if (!(err instanceof nRouterError)) return false;
   if (wasAborted(err.cause) || wasAborted(err)) return false;
-  if (err.status === 408 || err.status === 425) return true;
+  // Never retry 504 timeout (double-bill hazard on POST), 408 waf_body_read_timeout,
+  // or body_too_large (deterministic oversized upstream response).
+  if (
+    err.code === 'timeout' ||
+    err.code === 'waf_body_read_timeout' ||
+    err.code === 'body_too_large' ||
+    err.status === 408 ||
+    err.status === 504
+  ) {
+    return false;
+  }
+  if (err.status === 425) return true;
   return err.kind === 'rate_limit' || err.kind === 'service' || err.kind === 'transport';
 }
 

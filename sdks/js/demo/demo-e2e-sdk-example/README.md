@@ -33,10 +33,10 @@ npm start
 | `NROUTER_PROMPT` | no | a question about unpriced costs | The prompt to send. |
 | `NROUTER_MAX_TOKENS` | no | `200` | Output ceiling — this is what you pay for. |
 
-### Local Docker Stack Notes
-When running against the local containerized stack:
-- The Rust gateway container (`nrouter-gw`) serves inference at `http://localhost:4000/v1` (health at `GET http://localhost:4000/health`).
-- The Next.js web application and dashboard (`nrouter-app-web`) serves at `http://localhost:3001` (where virtual keys can be created and spend logs viewed).
+### Local Stack Notes
+When running against a local gateway stack:
+- The local gateway serves inference at `http://localhost:4000/v1` (health at `GET http://localhost:4000/health`).
+- The local dashboard serves at `http://localhost:3001` (where virtual keys can be created and spend logs viewed).
 - To test locally, ensure `NROUTER_BASE_URL=http://localhost:4000/v1` is set in your `.env`.
 
 

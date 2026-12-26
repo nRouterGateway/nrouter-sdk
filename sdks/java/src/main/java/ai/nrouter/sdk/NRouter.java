@@ -34,6 +34,33 @@ public final class NRouter {
     public static final String COST_BAND_FIELD = "nrouter_cost_band";
     public static final String GUARDRAILS_FIELD = "nrouter_guardrails";
     public static final String HOST_FIELD = "nrouter_host";
+    public static final String TAGS_FIELD = "nrouter_tags";
+    /** Wire header name for per-request trace detail cap ({@code off}, {@code stages}, or {@code verbose}). */
+    public static final String TRACE_HEADER = "x-nr-trace";
+    /** Wire header name for per-request stage-level trace emission cap ({@code off}, {@code stages}, or {@code verbose}). */
+    public static final String TRACE_STAGES_HEADER = "x-nr-trace-stages";
+    /** Canonical per-request trace detail cap tokens for {@code x-nr-trace} and {@code x-nr-trace-stages}. */
+    public static final java.util.List<String> TRACE_LEVEL_VALUES =
+            Collections.unmodifiableList(Arrays.asList("off", "stages", "verbose"));
+    private static final Set<String> VALID_TRACE_WIRE_VALUES =
+            Set.of("off", "stages", "verbose", "0", "1", "true", "false");
+
+    /** Canonical trace detail cap levels for {@code x-nr-trace} and {@code x-nr-trace-stages}. */
+    public enum TraceLevel {
+        OFF("off"),
+        STAGES("stages"),
+        VERBOSE("verbose");
+
+        private final String wireValue;
+
+        TraceLevel(String wireValue) {
+            this.wireValue = wireValue;
+        }
+
+        public String wireValue() {
+            return wireValue;
+        }
+    }
     public static final java.util.List<String> EXTRA_BODY_FIELDS =
             Collections.unmodifiableList(Arrays.asList(
                     PROMPT_TEMPLATE_ID_FIELD,
@@ -45,13 +72,20 @@ public final class NRouter {
                     OPTIMIZE_FIELD,
                     COST_BAND_FIELD,
                     GUARDRAILS_FIELD,
-                    HOST_FIELD));
+                    HOST_FIELD,
+                    TAGS_FIELD));
     private static final java.util.regex.Pattern HOST_KEY_PATTERN =
             java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9_-]*$");
     /** The gateway accepts at most this many per-request fallback models. */
     public static final int MAX_FALLBACKS = 4;
     /** The gateway accepts at most this many distinct per-request guardrails. */
     public static final int MAX_GUARDRAILS = 8;
+    /** The gateway accepts at most this many per-request tags. */
+    public static final int MAX_TAGS = 16;
+    /** Maximum UTF-8 byte length for a tag key. */
+    public static final int MAX_TAG_KEY_BYTES = 64;
+    /** Maximum UTF-8 byte length for a tag value. */
+    public static final int MAX_TAG_VALUE_BYTES = 256;
     public static final java.util.List<String> OPTIMIZE_VALUES =
             Collections.unmodifiableList(Arrays.asList("quality", "balanced", "cost"));
     public static final java.util.List<String> COST_BAND_VALUES =
@@ -222,6 +256,23 @@ public final class NRouter {
     }
 
     /**
+     * Validates a trace detail cap for {@code x-nr-trace} or {@code x-nr-trace-stages}.
+     */
+    public static String formatTrace(String value, String optionName) {
+        String name = (optionName == null || optionName.isEmpty()) ? "trace" : optionName;
+        if (value == null || value.contains("\r") || value.contains("\n")) {
+            throw new IllegalArgumentException(name + " must not contain CRLF characters");
+        }
+        String trimmed = value.trim();
+        if (!VALID_TRACE_WIRE_VALUES.contains(trimmed)) {
+            throw new IllegalArgumentException(
+                    name + " must be one of \"off\", \"stages\", or \"verbose\" "
+                            + "(aliases: \"0\", \"1\", \"true\", \"false\"); got \"" + trimmed + "\".");
+        }
+        return trimmed;
+    }
+
+    /**
      * Validates a lowercase host key for {@code nrouter_host} and {@code x-nr-host}
      * ({@code ^[a-z0-9][a-z0-9_-]*$}, no CRLF). The host set is open.
      */
@@ -342,10 +393,42 @@ public final class NRouter {
         if (options.host() != null && !options.host().isEmpty()) {
             out.put(HOST_FIELD, formatHost(options.host()));
         }
+        if (options.tags() != null && !options.tags().isEmpty()) {
+            out.put(TAGS_FIELD, validateTags(options.tags()));
+        }
         return out;
     }
 
-    /** Typed builder for all 10 gateway {@code extra_body_fields}. */
+    private static Map<String, String> validateTags(Map<String, String> tags) {
+        if (tags.size() > MAX_TAGS) {
+            throw new IllegalArgumentException(
+                    "tags carries " + tags.size() + " entries; the gateway accepts at most "
+                            + MAX_TAGS + " entries for nrouter_tags.");
+        }
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : tags.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue();
+            if (key == null || key.isBlank()) {
+                throw new IllegalArgumentException("tags contains an empty key; every tag key must be non-empty.");
+            }
+            if (value == null) {
+                throw new IllegalArgumentException("tags value for \"" + key + "\" must be a non-null string.");
+            }
+            if (key.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_TAG_KEY_BYTES) {
+                throw new IllegalArgumentException(
+                        "tag key \"" + key + "\" exceeds " + MAX_TAG_KEY_BYTES + " UTF-8 bytes.");
+            }
+            if (value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_TAG_VALUE_BYTES) {
+                throw new IllegalArgumentException(
+                        "tag value for \"" + key + "\" exceeds " + MAX_TAG_VALUE_BYTES + " UTF-8 bytes.");
+            }
+            out.put(key, value);
+        }
+        return Collections.unmodifiableMap(out);
+    }
+
+    /** Typed builder for all 11 gateway {@code extra_body_fields}. */
     public static final class FeatureOptions {
         private final String promptTemplateId;
         private final String promptVersionId;
@@ -357,6 +440,7 @@ public final class NRouter {
         private final String costBand;
         private final java.util.List<String> guardrails;
         private final String host;
+        private final Map<String, String> tags;
 
         private FeatureOptions(Builder b) {
             this.promptTemplateId = b.promptTemplateId;
@@ -370,6 +454,7 @@ public final class NRouter {
             this.costBand = b.costBand;
             this.guardrails = b.guardrails == null ? null : java.util.List.copyOf(b.guardrails);
             this.host = b.host;
+            this.tags = b.tags == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(b.tags));
         }
 
         public static Builder builder() { return new Builder(); }
@@ -384,6 +469,7 @@ public final class NRouter {
         public String costBand() { return costBand; }
         public java.util.List<String> guardrails() { return guardrails; }
         public String host() { return host; }
+        public Map<String, String> tags() { return tags; }
 
         public static final class Builder {
             private String promptTemplateId;
@@ -396,6 +482,7 @@ public final class NRouter {
             private String costBand;
             private java.util.List<String> guardrails;
             private String host;
+            private Map<String, String> tags;
 
             public Builder promptTemplateId(String promptTemplateId) { this.promptTemplateId = promptTemplateId; return this; }
             public Builder promptVersionId(String promptVersionId) { this.promptVersionId = promptVersionId; return this; }
@@ -407,6 +494,7 @@ public final class NRouter {
             public Builder costBand(String costBand) { this.costBand = costBand; return this; }
             public Builder guardrails(java.util.List<String> guardrails) { this.guardrails = guardrails; return this; }
             public Builder host(String host) { this.host = host; return this; }
+            public Builder tags(Map<String, String> tags) { this.tags = tags; return this; }
             public FeatureOptions build() { return new FeatureOptions(this); }
         }
     }

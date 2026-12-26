@@ -62,6 +62,8 @@ public class NRouter @JvmOverloads constructor(
     tags: String? = null,
     compress: String? = null,
     host: String? = null,
+    trace: String? = null,
+    traceStages: String? = null,
 ) {
     private val apiKey: String = resolveApiKey(apiKey)
 
@@ -158,25 +160,39 @@ public class NRouter @JvmOverloads constructor(
     /** Configured host pin propagated as x-nr-host, or null. */
     public val host: String? = host?.let { formatHost(it) }
 
+    /** Configured per-request trace detail cap propagated as x-nr-trace, or null. */
+    public val trace: String? = trace?.let { formatTrace(it, "trace") }
+
+    /** Configured per-request stage-level trace cap propagated as x-nr-trace-stages, or null. */
+    public val traceStages: String? = traceStages?.let { formatTrace(it, "traceStages") }
+
     /** Returns a copy of this client with the specified trace identifier. */
     public fun withTraceId(traceId: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host, trace, traceStages)
 
     /** Returns a copy of this client with the specified session identifier. */
     public fun withSessionId(sessionId: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host, trace, traceStages)
 
     /** Returns a copy of this client with the specified tags. */
     public fun withTags(tags: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host, trace, traceStages)
 
     /** Returns a copy of this client with the specified compression instruction. */
     public fun withCompress(compress: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host, trace, traceStages)
 
     /** Returns a copy of this client with the specified host pin (`x-nr-host`). */
     public fun withHost(host: String?): NRouter =
-        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host)
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host, trace, traceStages)
+
+    /** Returns a copy of this client with the specified per-request trace detail cap (`x-nr-trace`). */
+    public fun withTrace(trace: String?): NRouter =
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host, trace, traceStages)
+
+    /** Returns a copy of this client with the specified per-request stage-level trace cap (`x-nr-trace-stages`). */
+    public fun withTraceStages(traceStages: String?): NRouter =
+        NRouter(apiKey, baseURL, httpClient, bufferedHttpClient.callTimeoutMillis.toLong(), traceId, sessionId, clientPlatform, tags, compress, host, trace, traceStages)
 
     /**
      * Never the key. A plain `class` already has an identity `toString`, but
@@ -347,6 +363,12 @@ public class NRouter @JvmOverloads constructor(
         }
         if (!host.isNullOrEmpty()) {
             reqBuilder.header("x-nr-host", host)
+        }
+        if (!trace.isNullOrEmpty()) {
+            reqBuilder.header(TRACE_HEADER, trace)
+        }
+        if (!traceStages.isNullOrEmpty()) {
+            reqBuilder.header(TRACE_STAGES_HEADER, traceStages)
         }
         val request = reqBuilder
             .post(streamed.toString().toRequestBody(JSON))
@@ -625,6 +647,12 @@ public class NRouter @JvmOverloads constructor(
         if (!host.isNullOrEmpty()) {
             reqBuilder.header("x-nr-host", host)
         }
+        if (!trace.isNullOrEmpty()) {
+            reqBuilder.header(TRACE_HEADER, trace)
+        }
+        if (!traceStages.isNullOrEmpty()) {
+            reqBuilder.header(TRACE_STAGES_HEADER, traceStages)
+        }
         val authed = reqBuilder.build()
 
         return suspendCancellableCoroutine { continuation ->
@@ -737,6 +765,32 @@ public class NRouter @JvmOverloads constructor(
         @JvmStatic
         public fun hostExtraBody(host: String): Map<String, Any> =
             mapOf(HOST_FIELD to formatHost(host))
+
+        /** Wire header name for per-request trace detail cap (`off`, `stages`, or `verbose`). */
+        public const val TRACE_HEADER: String = "x-nr-trace"
+
+        /** Wire header name for per-request stage-level trace emission cap (`off`, `stages`, or `verbose`). */
+        public const val TRACE_STAGES_HEADER: String = "x-nr-trace-stages"
+
+        private val VALID_TRACE_WIRE_VALUES: Set<String> =
+            setOf("off", "stages", "verbose", "0", "1", "true", "false")
+
+        /** Validates a per-request trace detail cap for `x-nr-trace` or `x-nr-trace-stages`. */
+        @JvmStatic
+        @JvmOverloads
+        public fun formatTrace(value: String, optionName: String = "trace"): String {
+            if (value.contains('\r') || value.contains('\n')) {
+                throw IllegalArgumentException("$optionName must not contain CRLF characters")
+            }
+            val trimmed = value.trim()
+            if (trimmed !in VALID_TRACE_WIRE_VALUES) {
+                throw IllegalArgumentException(
+                    "$optionName must be one of \"off\", \"stages\", or \"verbose\" " +
+                        "(aliases: \"0\", \"1\", \"true\", \"false\"); got \"$trimmed\"."
+                )
+            }
+            return trimmed
+        }
 
         /** The one environment variable this SDK reads. */
         public const val ENV_KEY: String = "NROUTER_API_KEY"
@@ -1067,22 +1121,32 @@ private fun streamDelta(raw: JSONObject): String {
     return choice.optJSONObject("delta")?.optString("content").orEmpty()
 }
 
-private fun isKnownStreamErrorCode(code: String): Boolean = code in setOf(
+private val KNOWN_ERROR_CODES: Set<String> = setOf(
     "invalid_request",
     "guardrail_blocked",
     "invalid_api_key",
+    "company_sign_in_required",
+    "key_blocked",
     "insufficient_credits",
     "budget_exceeded",
     "plan_allowance_exhausted",
     "plan_required",
     "model_not_found",
+    "not_found",
     "rate_limit_exceeded",
     "tpm_limit_exceeded",
     "credit_check_failed",
     "service_unavailable",
     "rate_limit_unavailable",
+    "platform_maintenance",
+    "upstream_error",
+    "body_too_large",
+    "timeout",
     "input_too_large",
     "max_output_tokens_too_large",
+    "max_output_tokens_too_small",
+    "context_ceiling_missing",
+    "payload_too_large",
     "fallback_not_allowed",
     "guardrail_not_found",
     "guardrail_misconfigured",
@@ -1097,6 +1161,8 @@ private fun isKnownStreamErrorCode(code: String): Boolean = code in setOf(
     "model_denied_by_key",
     "model_not_on_key_host",
     "host_not_allowed_for_key",
+    "key_model_not_allowed",
+    "org_web_search_disabled",
     "byok_plan_required",
     "card_required",
     "byok_fair_use_exceeded",
@@ -1113,6 +1179,8 @@ private fun isKnownStreamErrorCode(code: String): Boolean = code in setOf(
     "waf_body_too_complex",
     "waf_body_read_timeout",
 )
+
+private fun isKnownStreamErrorCode(code: String): Boolean = code in KNOWN_ERROR_CODES
 
 // Android's platform org.json does not normalize Kotlin collections the same
 // way as the JVM artifact: JSONObject.put("messages", listOf(...)) can encode

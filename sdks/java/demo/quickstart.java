@@ -1,5 +1,5 @@
 // nRouter Java SDK — Claude Messages, metadata, typed errors and SSE.
-// Maven: ai.nrouter:nrouter-sdk:3.1.2
+// Maven: ai.nrouter:nrouter-sdk:3.1.9
 
 import ai.nrouter.sdk.NRouter;
 import ai.nrouter.sdk.NRouterException;

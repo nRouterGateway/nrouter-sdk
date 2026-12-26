@@ -49,11 +49,14 @@ public final class NRouterHttpClient {
             "invalid_request", "guardrail_blocked", "invalid_api_key", "insufficient_credits", "budget_exceeded",
             "model_not_found", "rate_limit_exceeded", "tpm_limit_exceeded",
             "credit_check_failed", "service_unavailable", "rate_limit_unavailable", "plan_allowance_exhausted", "plan_required",
-            "input_too_large", "max_output_tokens_too_large", "fallback_not_allowed", "guardrail_not_found",
+            "input_too_large", "max_output_tokens_too_large", "max_output_tokens_too_small",
+            "context_ceiling_missing", "payload_too_large", "fallback_not_allowed", "guardrail_not_found",
             "guardrail_misconfigured", "image_input_unsupported", "pot_route_feature_unsupported", "cost_band_unsatisfiable",
             "insufficient_promo_credit", "insufficient_hack_credit", "pot_spend_limit_exceeded",
             "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
             "model_not_on_key_host", "host_not_allowed_for_key",
+            "company_sign_in_required", "key_blocked", "key_model_not_allowed", "org_web_search_disabled",
+            "not_found", "platform_maintenance", "timeout", "upstream_error", "body_too_large",
             "byok_plan_required", "card_required", "byok_fair_use_exceeded", "byok_credential_rejected", "byok_credential_unavailable",
             "waf_method_not_allowed", "waf_uri_too_long", "waf_malformed_path", "waf_malformed_headers",
             "waf_ambiguous_length", "waf_headers_too_large", "waf_unsupported_media_type",
@@ -123,6 +126,8 @@ public final class NRouterHttpClient {
     private final String tags;
     private final Boolean compress;
     private final String host;
+    private final String trace;
+    private final String traceStages;
     private final ObjectMapper json = new ObjectMapper();
 
     NRouterHttpClient(String apiKey, String baseUrl) {
@@ -177,6 +182,22 @@ public final class NRouterHttpClient {
             String tags,
             Boolean compress,
             String host) {
+        this(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, null, null);
+    }
+
+    NRouterHttpClient(
+            String apiKey,
+            String baseUrl,
+            HttpClient http,
+            Duration requestTimeout,
+            Duration bodyIdleTimeout,
+            String traceId,
+            String sessionId,
+            String tags,
+            Boolean compress,
+            String host,
+            String trace,
+            String traceStages) {
         if (http == null) {
             throw new IllegalArgumentException("httpClient must not be null");
         }
@@ -199,6 +220,8 @@ public final class NRouterHttpClient {
             throw new IllegalArgumentException("tags must not contain CRLF characters");
         }
         String validatedHost = host == null ? null : NRouter.formatHost(host);
+        String validatedTrace = trace == null ? null : NRouter.formatTrace(trace, "trace");
+        String validatedTraceStages = traceStages == null ? null : NRouter.formatTrace(traceStages, "traceStages");
         java.net.URI parsedUri;
         try {
             parsedUri = java.net.URI.create(baseUrl);
@@ -235,6 +258,8 @@ public final class NRouterHttpClient {
         this.tags = tags;
         this.compress = compress;
         this.host = validatedHost;
+        this.trace = validatedTrace;
+        this.traceStages = validatedTraceStages;
     }
 
     /**
@@ -290,39 +315,77 @@ public final class NRouterHttpClient {
         return host;
     }
 
+    /** The configured trace detail cap propagated as {@code x-nr-trace}, or null if none. */
+    public String trace() {
+        return trace;
+    }
+
+    /** The configured stage-level trace cap propagated as {@code x-nr-trace-stages}, or null if none. */
+    public String traceStages() {
+        return traceStages;
+    }
+
     /**
      * Returns a copy of this client configured with the specified trace identifier.
      */
     public NRouterHttpClient withTraceId(String traceId) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, trace, traceStages);
     }
 
     /**
      * Returns a copy of this client configured with the specified session identifier.
      */
     public NRouterHttpClient withSessionId(String sessionId) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, trace, traceStages);
     }
 
     /**
      * Returns a copy of this client configured with the specified tags.
      */
     public NRouterHttpClient withTags(String tags) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, trace, traceStages);
     }
 
     /**
      * Returns a copy of this client configured with the specified compression flag.
      */
     public NRouterHttpClient withCompress(Boolean compress) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, trace, traceStages);
     }
 
     /**
      * Returns a copy of this client configured with the specified host pin ({@code x-nr-host}).
      */
     public NRouterHttpClient withHost(String host) {
-        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host);
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, trace, traceStages);
+    }
+
+    /**
+     * Returns a copy of this client configured with the specified per-request trace detail cap ({@code x-nr-trace}).
+     */
+    public NRouterHttpClient withTrace(String trace) {
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, trace, traceStages);
+    }
+
+    /**
+     * Returns a copy of this client configured with the specified typed trace detail cap ({@code x-nr-trace}).
+     */
+    public NRouterHttpClient withTrace(NRouter.TraceLevel trace) {
+        return withTrace(trace == null ? null : trace.wireValue());
+    }
+
+    /**
+     * Returns a copy of this client configured with the specified stage-level trace cap ({@code x-nr-trace-stages}).
+     */
+    public NRouterHttpClient withTraceStages(String traceStages) {
+        return new NRouterHttpClient(apiKey, baseUrl, http, requestTimeout, bodyIdleTimeout, traceId, sessionId, tags, compress, host, trace, traceStages);
+    }
+
+    /**
+     * Returns a copy of this client configured with the specified typed stage-level trace cap ({@code x-nr-trace-stages}).
+     */
+    public NRouterHttpClient withTraceStages(NRouter.TraceLevel traceStages) {
+        return withTraceStages(traceStages == null ? null : traceStages.wireValue());
     }
 
     /** Never discloses the full API key in logs or diagnostics (Rule #5). */
@@ -885,6 +948,12 @@ public final class NRouterHttpClient {
         }
         if (host != null && !host.isEmpty()) {
             builder.header("x-nr-host", host);
+        }
+        if (trace != null && !trace.isEmpty()) {
+            builder.header(NRouter.TRACE_HEADER, trace);
+        }
+        if (traceStages != null && !traceStages.isEmpty()) {
+            builder.header(NRouter.TRACE_STAGES_HEADER, traceStages);
         }
         return builder;
     }

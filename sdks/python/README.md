@@ -244,9 +244,11 @@ The gateway emits canonical `x-nr-*` headers with every response. `client.last_r
 ```python
 meta = client.last_response
 
-print("Request ID:        ", meta.request_id)
+print("Request ID:        ", meta.request_id)         # x-nr-request-id (always present)
+print("Latency (ms):      ", meta.latency_ms)         # x-nr-latency-ms (edge arrival to response headers)
+print("Trace ID:          ", meta.trace_id)           # x-nr-trace-id (gateway's own root trace ID)
 print("Exact Cost (USD):  ", meta.cost)
-print("Cost Status:       ", meta.cost_status)        # "exact", "unpriced", or "byok"
+print("Cost Status:       ", meta.cost_status)        # x-nr-cost-status: "exact", "unpriced", "byok", or "pending"
 print("Served Model:      ", meta.model)
 print("Input Tokens:      ", meta.input_tokens)
 print("Output Tokens:     ", meta.output_tokens)
@@ -261,6 +263,8 @@ print("Funding Source:    ", meta.funding_source)     # x-nr-funding-source: "al
 print("Pot Fallback:      ", meta.pot_fallback)       # x-nr-pot-fallback (only on consented pot-to-paid fallback)
 print("Budget Warning:    ", meta.budget_warning)     # "org soft_budget 80.00/100.00" when a soft budget was crossed
 ```
+
+> **Observability request options:** Configure `nRouter(...)` / `AsyncnRouter(...)` with `session_id` (`x-nr-session-id`: any string up to 256 bytes, powers the dashboard Sessions tab up to 90 days, never refused, forwarded upstream, echoed, or used as identity), `tags` (`x-nr-tags`, or pass `nrouter_tags` via `extra_body` / `build_extra_body(tags=...)` for up to 16 string pairs), and `trace` / `trace_stages` (`x-nr-trace` / `x-nr-trace-stages`: `"off"`, `"stages"`, or `"verbose"`, exported via `TRACE_HEADER`, `TRACE_STAGES_HEADER`, and `TraceLevel`, which may lower, never raise, the organization's trace level). The gateway strips and never adopts an inbound caller `x-nr-trace-id` and always emits its own root trace ID in `meta.trace_id`.
 
 > **Note on Cost Accuracy:** Unpriced models return `cost=None` and `cost_status="unpriced"`; calls funded by your saved provider key return `cost=None` and `cost_status="byok"` (billed directly by your provider). Never treat `unpriced` `None` as `$0.00` — free routes (like `/v1/messages/count_tokens`) emit no cost header, while billable inferences always track usage.
 
@@ -333,15 +337,15 @@ with nRouter() as client:
 
 | Exception | Code(s) | HTTP |
 |---|---|---|
-| `nRouterRequestError` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
+| `nRouterRequestError` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `max_output_tokens_too_small`, `context_ceiling_missing`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `payload_too_large`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
 | `nRouterGuardrailBlockedError` | `guardrail_blocked` | 400 |
-| `nRouterAuthenticationError` | `invalid_api_key`, `byok_credential_rejected` | 401 |
+| `nRouterAuthenticationError` | `invalid_api_key`, `company_sign_in_required`, `key_blocked`, `byok_credential_rejected` | 401 |
 | `nRouterCreditError` | `insufficient_credits`, `plan_allowance_exhausted`, `plan_required`, `insufficient_promo_credit`, `insufficient_hack_credit`, `byok_plan_required`, `card_required` | 402 |
 | `nRouterBudgetExceededError` | `budget_exceeded` (spend ceiling exceeded: key, user, team, org) | 402 |
 | `nRouterNotFoundError` | `model_not_found` | 404 |
 | `nRouterRateLimitError` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
-| `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable`, `platform_maintenance`, `upstream_error` | 502 / 503 |
+| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `key_model_not_allowed`, `org_web_search_disabled`, `not_found`, `byok_credential_unavailable`, `body_too_large`, `timeout`, anything newer than this SDK | 403 / 404 / 409 / 502 / 504 / — |
 
 Streams are typed too. A guardrail that withholds a streamed answer cannot change the `200` status line already sent, so the stream ends with a terminal `event: error` frame instead; iterating a `chat.completions.create(stream=True)` or `responses.create(stream=True)` stream (sync or async), including one opened through `.with_raw_response` or `.with_streaming_response`, then raises `nRouterGuardrailBlockedError`, with `request_id` read from `x-nr-request-id`. Any other in-band error frame raises the class its code maps to (a frame that names its code only in `type`, such as `guardrail_misconfigured`, keeps that code), or `nRouterError` for a code newer than this SDK.
 

@@ -16,13 +16,17 @@ nrouter_meta <- function(headers = list()) {
     value <- headers[[name]]
     if (is.null(value) || !nzchar(as.character(value))) NULL else as.character(value)
   }
-  # suppressWarnings: a non-numeric header yields NA, which becomes NULL. A
-  # zero here would be indistinguishable from a real zero.
-  get_num <- function(name) {
+  # Cost must be a finite, non-negative decimal with no underflow-to-zero
+  # (e.g. "1e-999" -> 0; Rule #28: underflow is unknown, never $0).
+  get_cost <- function(name) {
     raw <- get_chr(name)
     if (is.null(raw)) return(NULL)
-    value <- suppressWarnings(as.numeric(raw))
-    if (is.na(value)) NULL else value
+    trimmed <- trimws(raw)
+    if (!grepl("^[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$", trimmed)) return(NULL)
+    value <- suppressWarnings(as.numeric(trimmed))
+    if (is.na(value) || !is.finite(value) || value < 0) return(NULL)
+    if (value == 0 && grepl("[1-9]", trimmed)) return(NULL)
+    value
   }
   # WHOLE, UNSIGNED DIGITS ONLY, and the regex is the point: `as.numeric` alone
   # accepts "4.5" and `as.integer` silently TRUNCATES it to 4, so a mangled
@@ -46,9 +50,9 @@ nrouter_meta <- function(headers = list()) {
     else NULL
   }
 
-  cost_val <- get_num("x-nr-request-cost")
+  cost_val <- get_cost("x-nr-request-cost")
   cost_stat <- get_chr("x-nr-cost-status")
-  cache_age <- get_num("x-nr-response-cache-age")
+  cache_age <- get_int("x-nr-response-cache-age")
 
   structure(
     class = "nrouter_meta",
@@ -57,20 +61,20 @@ nrouter_meta <- function(headers = list()) {
       # Time to HEADERS, not to the last byte: on a streamed response the
       # headers are ready before the first token.
       latency_ms         = get_int("x-nr-latency-ms"),
-      # The gateway's own trace id. A caller may SEND x-nr-trace-id (and
-      # x-nr-session-id); the gateway overwrites the response value with its
-      # own, so join on this rather than on what was sent.
+      # The gateway's own OpenTelemetry root trace id. The gateway strips and
+      # never adopts an inbound caller x-nr-trace-id and always emits its own
+      # root trace id on responses.
       trace_id           = get_chr("x-nr-trace-id"),
       cost               = cost_val,
       cost_status        = cost_stat,
-      is_priced          = !is.null(cost_val) && identical(cost_stat, "exact"),
+      is_priced          = !is.null(cost_val) && is.finite(cost_val) && cost_val >= 0 && identical(cost_stat, "exact"),
       model              = get_chr("x-nr-model"),
       host               = get_chr("x-nr-host"),
-      input_tokens       = get_num("x-nr-input-tokens"),
-      output_tokens      = get_num("x-nr-output-tokens"),
-      total_tokens       = get_num("x-nr-total-tokens"),
-      cache_read_tokens  = get_num("x-nr-cache-read-tokens"),
-      cache_write_tokens = get_num("x-nr-cache-write-tokens"),
+      input_tokens       = get_int("x-nr-input-tokens"),
+      output_tokens      = get_int("x-nr-output-tokens"),
+      total_tokens       = get_int("x-nr-total-tokens"),
+      cache_read_tokens  = get_int("x-nr-cache-read-tokens"),
+      cache_write_tokens = get_int("x-nr-cache-write-tokens"),
       limit_source       = get_chr("x-nr-limit-source"),
       # Posture only: `none`|`monitor`|`redacted`|`pass`|`partial`|`blocked`|`unavailable`,
       # matched exactly and case-sensitively. NULL is "no guardrail claim made",
@@ -183,7 +187,7 @@ nrouter_header_names <- function() {
 #' @return Logical TRUE if priced.
 #' @export
 nrouter_is_priced <- function(meta) {
-  !is.null(meta$cost) && identical(meta$cost_status, "exact")
+  !is.null(meta$cost) && is.finite(meta$cost) && meta$cost >= 0 && identical(meta$cost_status, "exact")
 }
 
 #' Parse structured budget warning from response metadata
@@ -202,7 +206,7 @@ nrouter_parse_budget_warning <- function(meta) {
   if (length(amounts) != 2) return(NULL)
   spend <- suppressWarnings(as.numeric(amounts[1]))
   ceiling <- suppressWarnings(as.numeric(amounts[2]))
-  if (is.na(spend) || is.na(ceiling) || spend < 0 || ceiling <= 0) return(NULL)
+  if (is.na(spend) || is.na(ceiling) || !is.finite(spend) || !is.finite(ceiling) || spend < 0 || ceiling <= 0) return(NULL)
   list(scope = scope, spend = spend, ceiling = ceiling)
 }
 

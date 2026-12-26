@@ -37,7 +37,7 @@ def format_email_html(report_data: Dict[str, Any], dashboard_url: str, actions_u
     summary = report_data.get("summary", {})
     results = report_data.get("results", [])
     triage = report_data.get("triage", {})
-    version = report_data.get("version", "3.1.2")
+    version = report_data.get("version", "3.1.9")
     timestamp = report_data.get("timestamp", "")
 
     passed = summary.get("passed", 0)
@@ -348,7 +348,7 @@ def self_test() -> int:
 
     sample_report = {
         "timestamp": "2026-09-14T17:30:00Z",
-        "version": "3.1.2",
+        "version": "3.1.9",
         "summary": {
             "total": 10,
             "passed": 10,

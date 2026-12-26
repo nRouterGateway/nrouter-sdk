@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 from typing import Any, ClassVar
 
 
@@ -56,11 +57,10 @@ class nRouterResponseMeta:
             response headers ready. TIME TO HEADERS — on a streamed response
             the headers precede the first token, so this is never a
             total-generation figure.
-        trace_id: The gateway's OpenTelemetry trace id, ``None`` when no valid
-            trace exists. A caller may SEND ``x-nr-trace-id`` (and
-            ``x-nr-session-id``) to correlate its own spans; the gateway
-            overwrites the response value with its own, so join on this one
-            rather than assuming it echoes what was sent.
+        trace_id: The gateway's own OpenTelemetry root trace id, ``None`` when
+            no valid trace exists. The gateway strips and never adopts an
+            inbound caller ``x-nr-trace-id`` and always emits its own root
+            trace id on responses.
         cost: Exact USD request cost, absent when the model is unpriced or
             funded by ``byok``.
         cost_status: Cost result (``exact``, ``unpriced``, ``byok``, or
@@ -204,20 +204,25 @@ class nRouterResponseMeta:
 
         cost_str = norm.get("x-nr-request-cost")
         cost = None
-        if cost_str is not None:
+        if cost_str is not None and not isinstance(cost_str, bool):
             try:
                 parsed = float(cost_str)
-                if not (parsed == 0.0 and any(c in "123456789" for c in str(cost_str))):
+                if (
+                    math.isfinite(parsed)
+                    and parsed >= 0.0
+                    and not (parsed == 0.0 and any(c in "123456789" for c in str(cost_str)))
+                ):
                     cost = parsed
             except (ValueError, TypeError):
                 cost = None
 
         def optional_int(name: str) -> int | None:
             value = norm.get(name)
-            if value is None or str(value).strip() == "":
+            if value is None or isinstance(value, bool) or str(value).strip() == "":
                 return None
             try:
-                return int(value)
+                parsed_int = int(value)
+                return parsed_int if parsed_int >= 0 else None
             except (ValueError, TypeError):
                 return None
 
@@ -277,7 +282,12 @@ class nRouterResponseMeta:
     @property
     def is_priced(self) -> bool:
         """True when the gateway priced this request exactly."""
-        return self.cost_status == "exact" and self.cost is not None
+        return (
+            self.cost_status == "exact"
+            and self.cost is not None
+            and math.isfinite(self.cost)
+            and self.cost >= 0.0
+        )
 
     @property
     def cache_age_seconds(self) -> int:
@@ -309,7 +319,7 @@ class nRouterResponseMeta:
         try:
             spend = float(amounts[0])
             ceiling = float(amounts[1])
-            if spend < 0 or ceiling <= 0:
+            if not math.isfinite(spend) or not math.isfinite(ceiling) or spend < 0 or ceiling <= 0:
                 return None
             return BudgetWarningInfo(scope=scope, spend=spend, ceiling=ceiling)
         except (ValueError, TypeError):

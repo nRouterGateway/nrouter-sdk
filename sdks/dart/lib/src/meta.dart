@@ -42,6 +42,21 @@ abstract final class CompressionStatus {
   }
 }
 
+/// Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`.
+abstract final class TraceLevel {
+  static const String off = 'off';
+  static const String stages = 'stages';
+  static const String verbose = 'verbose';
+
+  static const List<String> values = [off, stages, verbose];
+
+  /// Exact case-sensitive wire parser; returns null for absent or unknown canonical tokens.
+  static String? parse(String? value) {
+    if (value == null) return null;
+    return values.contains(value) ? value : null;
+  }
+}
+
 /// Per-request metadata carried on the `x-nr-*` response headers.
 ///
 /// Every field is nullable on purpose. The gateway omits a header rather than
@@ -91,11 +106,10 @@ class NRouterResponseMeta {
   /// total-generation figure.
   final int? latencyMs;
 
-  /// The gateway's OpenTelemetry trace id, `null` when no valid trace exists.
+  /// The gateway's own OpenTelemetry root trace id, `null` when no valid trace exists.
   ///
-  /// A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-  /// its own spans; the gateway overwrites the response value with its own, so
-  /// join on this rather than assuming it echoes what was sent.
+  /// The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+  /// always emits its own root trace id on responses.
   final String? traceId;
 
   /// Exact USD cost. `null` when unpriced — rendering that as `0` would report
@@ -229,7 +243,7 @@ class NRouterResponseMeta {
       // a caller should chart.
       latencyMs: asInt('x-nr-latency-ms'),
       traceId: get('x-nr-trace-id'),
-      cost: rawCost == null ? null : double.tryParse(rawCost),
+      cost: _parseMoney(rawCost),
       costStatus: get('x-nr-cost-status'),
       model: get('x-nr-model'),
       host: get('x-nr-host'),
@@ -258,7 +272,8 @@ class NRouterResponseMeta {
   }
 
   /// True when the gateway priced this request (`costStatus == 'exact'`).
-  bool get isPriced => cost != null && costStatus == 'exact';
+  bool get isPriced =>
+      cost != null && cost!.isFinite && cost! >= 0 && costStatus == 'exact';
 
   bool get isCacheHit => responseCache == 'hit';
   bool get isCacheMiss => responseCache == 'miss';
@@ -283,6 +298,24 @@ class NRouterResponseMeta {
     }
     return BudgetWarningInfo(scope: scope, spend: spend, ceiling: ceiling);
   }
+}
+
+final _unsignedDecimalRegex =
+    RegExp(r'^[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$');
+final _nonZeroDigitRegex = RegExp(r'[1-9]');
+
+double? _parseMoney(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || !_unsignedDecimalRegex.hasMatch(trimmed)) return null;
+  final parsed = double.tryParse(trimmed);
+  if (parsed == null || !parsed.isFinite || parsed < 0) return null;
+  if (parsed == 0) {
+    final expIdx = trimmed.indexOf(RegExp(r'[eE]'));
+    final significand = expIdx >= 0 ? trimmed.substring(0, expIdx) : trimmed;
+    if (_nonZeroDigitRegex.hasMatch(significand)) return null;
+  }
+  return parsed;
 }
 
 class BudgetWarningInfo {

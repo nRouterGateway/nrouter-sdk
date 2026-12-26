@@ -17,11 +17,10 @@ pub struct ResponseMeta {
     /// headers are ready before the first token, so this is never a
     /// total-generation figure.
     pub latency_ms: Option<u64>,
-    /// The gateway's OpenTelemetry trace id, absent when no valid trace exists.
+    /// The gateway's own OpenTelemetry root trace id, absent when no valid trace exists.
     ///
-    /// A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-    /// its own spans; the gateway overwrites the response value with its own,
-    /// so join on this rather than assuming it echoes what was sent.
+    /// The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+    /// always emits its own root trace id on responses.
     pub trace_id: Option<String>,
     /// Exact USD cost. `None` when unpriced — treating that as `0.0` would
     /// report a free request, which no enabled model is.
@@ -236,6 +235,19 @@ impl ResponseMeta {
             Some("false") => Some(false),
             _ => None,
         };
+        let parse_cost = |raw: &str| -> Option<f64> {
+            let trimmed = raw.trim();
+            let v = trimmed.parse::<f64>().ok()?;
+            if !v.is_finite() || v < 0.0 {
+                return None;
+            }
+            // Reject positive subnormal literals such as "1e-999" that underflow
+            // to 0.0 (Rule #28: underflow is unknown, never $0).
+            if v == 0.0 && trimmed.bytes().any(|b| matches!(b, b'1'..=b'9')) {
+                return None;
+            }
+            Some(v)
+        };
         Self {
             request_id: get("x-nr-request-id"),
             // `num`, not a raw read: the gateway sends whole milliseconds, so
@@ -243,7 +255,7 @@ impl ResponseMeta {
             // latency a caller should chart.
             latency_ms: num("x-nr-latency-ms"),
             trace_id: get("x-nr-trace-id"),
-            cost: get("x-nr-request-cost").and_then(|v| v.parse::<f64>().ok()),
+            cost: get("x-nr-request-cost").and_then(|v| parse_cost(&v)),
             cost_status: get("x-nr-cost-status"),
             model: get("x-nr-model"),
             host: get("x-nr-host"),
@@ -283,7 +295,8 @@ impl ResponseMeta {
 
     /// True when the gateway priced this request exactly.
     pub fn is_priced(&self) -> bool {
-        self.cost_status.as_deref() == Some("exact") && self.cost.is_some()
+        self.cost_status.as_deref() == Some("exact")
+            && self.cost.is_some_and(|c| c.is_finite() && c >= 0.0)
     }
 
     /// Parse `guardrails` (`x-nr-guardrails`) into the closed-set [`GuardrailStatus`].

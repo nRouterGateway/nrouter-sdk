@@ -15,6 +15,9 @@ public typealias GuardrailStatus = ai.nrouter.sdk.GuardrailStatus
 /** Convenience re-export of the closed-set `x-nr-compression` outcome tokens. */
 public typealias CompressionStatus = ai.nrouter.sdk.CompressionStatus
 
+/** Convenience re-export of canonical `x-nr-trace` / `x-nr-trace-stages` detail cap tokens. */
+public typealias TraceLevel = ai.nrouter.sdk.TraceLevel
+
 /**
  * Android entry point for the nRouter SDK.
  *
@@ -63,6 +66,12 @@ public object NRouterAndroid {
     /** The `meta-data` name read from `AndroidManifest.xml`. */
     public const val MANIFEST_KEY: String = "ai.nrouter.sdk.API_KEY"
 
+    /** Wire header name for per-request trace detail cap (`off`, `stages`, or `verbose`). */
+    public const val TRACE_HEADER: String = NRouter.TRACE_HEADER
+
+    /** Wire header name for per-request stage-level trace emission cap (`off`, `stages`, or `verbose`). */
+    public const val TRACE_STAGES_HEADER: String = NRouter.TRACE_STAGES_HEADER
+
     /**
      * The transport [create] builds when the caller injects none.
      *
@@ -110,6 +119,8 @@ public object NRouterAndroid {
         tags: String? = null,
         compress: String? = null,
         host: String? = null,
+        trace: String? = null,
+        traceStages: String? = null,
     ): NRouter {
         val resolved = apiKey?.takeIf { it.isNotEmpty() } ?: manifestKey(context)
         if (resolved.isNullOrEmpty()) {
@@ -131,6 +142,8 @@ public object NRouterAndroid {
             tags = tags,
             compress = compress,
             host = host,
+            trace = trace,
+            traceStages = traceStages,
         )
     }
 
@@ -202,6 +215,22 @@ public object NRouterAndroid {
             "A requested guardrail was not found in your organization. Check the guardrail names you sent."
         "guardrail_misconfigured" ->
             "A guardrail rule in your organization is misconfigured. An administrator must fix it in Guardrails settings."
+        "company_sign_in_required" ->
+            "Your organization requires signing in with company SSO."
+        "key_blocked" ->
+            "This API key has been blocked or revoked."
+        "platform_maintenance" ->
+            "Service is temporarily undergoing maintenance. Please retry shortly."
+        "timeout" ->
+            "The request timed out. Please check before retrying to avoid duplicate requests."
+        "body_too_large" ->
+            "The response exceeded the maximum size limit."
+        "payload_too_large" ->
+            "The request payload is too large. Please reduce its size."
+        "key_model_not_allowed", "org_web_search_disabled" ->
+            "This request is not permitted by your organization or API key policy."
+        "not_found" ->
+            "Requested resource was not found."
         else -> when (error) {
             is NRouterError.Authentication -> "Authentication failed. Please verify your API key."
             is NRouterError.RateLimit -> "Rate limit reached. Please wait and try again."

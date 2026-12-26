@@ -1,3 +1,5 @@
+import 'dart:convert' show utf8;
+
 import 'client.dart';
 import 'errors.dart';
 import 'prompts.dart';
@@ -9,6 +11,7 @@ const optimizeField = 'nrouter_optimize';
 const costBandField = 'nrouter_cost_band';
 const guardrailsField = 'nrouter_guardrails';
 const hostField = 'nrouter_host';
+const tagsField = 'nrouter_tags';
 
 const extraBodyFields = [
   promptTemplateIdField,
@@ -21,10 +24,14 @@ const extraBodyFields = [
   costBandField,
   guardrailsField,
   hostField,
+  tagsField,
 ];
 
 const maxFallbacks = 4;
 const maxGuardrails = 8;
+const maxTags = 16;
+const maxTagKeyBytes = 64;
+const maxTagValueBytes = 256;
 const optimizeValues = ['quality', 'balanced', 'cost'];
 const costBandValues = ['low', 'mid', 'high'];
 
@@ -49,6 +56,7 @@ class NRouterFeatureOptions {
     this.costBand,
     this.guardrails,
     this.host,
+    this.tags,
   });
 
   final String? promptTemplateId;
@@ -61,6 +69,7 @@ class NRouterFeatureOptions {
   final String? costBand;
   final List<String>? guardrails;
   final String? host;
+  final Map<String, String>? tags;
 }
 
 List<String> _normalizeOptionNames(
@@ -140,6 +149,37 @@ Map<String, dynamic> buildExtraBody(NRouterFeatureOptions options) {
   }
   if (options.host != null) {
     out[hostField] = NRouter.formatHost(options.host!);
+  }
+  if (options.tags != null && options.tags!.isNotEmpty) {
+    out[tagsField] = _validateTags(options.tags!);
+  }
+  return out;
+}
+
+Map<String, String> _validateTags(Map<String, String> tags) {
+  if (tags.length > maxTags) {
+    throw NRouterConfigurationError(
+      'tags carries ${tags.length} entries; the gateway accepts at most $maxTags entries for nrouter_tags.',
+    );
+  }
+  final out = <String, String>{};
+  for (final entry in tags.entries) {
+    if (entry.key.trim().isEmpty) {
+      throw const NRouterConfigurationError(
+        'tags contains an empty key; every tag key must be non-empty.',
+      );
+    }
+    if (utf8.encode(entry.key).length > maxTagKeyBytes) {
+      throw NRouterConfigurationError(
+        'tag key "${entry.key}" exceeds $maxTagKeyBytes UTF-8 bytes.',
+      );
+    }
+    if (utf8.encode(entry.value).length > maxTagValueBytes) {
+      throw NRouterConfigurationError(
+        'tag value for "${entry.key}" exceeds $maxTagValueBytes UTF-8 bytes.',
+      );
+    }
+    out[entry.key] = entry.value;
   }
   return out;
 }

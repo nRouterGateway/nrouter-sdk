@@ -1996,5 +1996,151 @@ void main() {
       expect(emptyMeta.compression, isNull);
       expect(emptyMeta.compressionStatus, isNull);
     });
+
+    test('Q22 12 OWED_TO_SPEC codes, non-retryable 408/504, cost safety, tags, Retry-After, and redaction', () {
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'body_too_large', status: 502)),
+        isA<NRouterOtherError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'company_sign_in_required', status: 401)),
+        isA<NRouterAuthenticationError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'context_ceiling_missing', status: 400)),
+        isA<NRouterRequestError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'key_blocked', status: 401)),
+        isA<NRouterAuthenticationError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'key_model_not_allowed', status: 403)),
+        isA<NRouterOtherError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'max_output_tokens_too_small', status: 400)),
+        isA<NRouterRequestError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'not_found', status: 404)),
+        isA<NRouterOtherError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'org_web_search_disabled', status: 403)),
+        isA<NRouterOtherError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'payload_too_large', status: 413)),
+        isA<NRouterRequestError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'platform_maintenance', status: 503)),
+        isA<NRouterServiceError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'timeout', status: 504)),
+        isA<NRouterOtherError>(),
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'upstream_error', status: 502)),
+        isA<NRouterServiceError>(),
+      );
+
+      // 408, 504, timeout, waf_body_read_timeout, body_too_large are NEVER retryable
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'timeout', status: 504)).isRetryable,
+        isFalse,
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', status: 504)).isRetryable,
+        isFalse,
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'waf_body_read_timeout', status: 408)).isRetryable,
+        isFalse,
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', status: 408)).isRetryable,
+        isFalse,
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'body_too_large', status: 502)).isRetryable,
+        isFalse,
+      );
+      expect(
+        NRouterError.fromCode(const NRouterErrorBody(message: 'x', code: 'platform_maintenance', status: 503)).isRetryable,
+        isTrue,
+      );
+
+      // Cost parsing safety (Rule #28)
+      for (final bad in ['NaN', 'Infinity', '-Infinity', '-0.01', '1e-999', '0.0001e-999']) {
+        final m = NRouterResponseMeta.fromHeaders({
+          'x-nr-request-cost': bad,
+          'x-nr-cost-status': 'exact',
+        });
+        expect(m.cost, isNull, reason: 'must reject $bad');
+        expect(m.isPriced, isFalse, reason: 'must not mark priced for $bad');
+      }
+
+      // nrouter_tags builder & validation
+      expect(extraBodyFields, contains('nrouter_tags'));
+      final extra = buildExtraBody(const NRouterFeatureOptions(tags: {'env': 'prod', 'team': 'core'}));
+      expect(extra['nrouter_tags'], {'env': 'prod', 'team': 'core'});
+      final tooMany = {for (var i = 0; i < 17; i++) 'k$i': 'v'};
+      expect(
+        () => buildExtraBody(NRouterFeatureOptions(tags: tooMany)),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+
+      // Retry-After ceil + RFC 850 + asctime + invalid date rejection
+      final now = DateTime.utc(2030, 1, 1, 0, 0, 0, 200);
+      expect(parseRetryAfter('Tue, 01 Jan 2030 00:00:02 GMT', now), 2);
+      expect(parseRetryAfter('Tuesday, 01-Jan-30 00:00:05 GMT', now), 5);
+      expect(parseRetryAfter('Tue Jan  1 00:00:05 2030', now), 5);
+      expect(parseRetryAfter('Tue Feb 31 00:00:05 2030', now), isNull);
+
+      // Redaction without trailing \b
+      expect(redactKeys('token sk-abcdef123_!'), 'token sk-***!');
+      expect(redactKeys('token sk-abcdef123-'), 'token sk-***');
+    });
+
+    test('trace and traceStages serialize x-nr-trace and x-nr-trace-stages headers', () async {
+      expect(NRouter.traceHeader, 'x-nr-trace');
+      expect(NRouter.traceStagesHeader, 'x-nr-trace-stages');
+      expect(TraceLevel.values, ['off', 'stages', 'verbose']);
+
+      String? seenTrace;
+      String? seenStages;
+      final mock = MockClient((req) async {
+        seenTrace = req.headers['x-nr-trace'];
+        seenStages = req.headers['x-nr-trace-stages'];
+        return http.Response(
+          '{"data":[]}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = NRouter(
+        apiKey: 'sk-nrouter-test',
+        httpClient: mock,
+        trace: TraceLevel.stages,
+        traceStages: TraceLevel.off,
+      );
+      expect(client.trace, 'stages');
+      expect(client.traceStages, 'off');
+      await client.models();
+      expect(seenTrace, 'stages');
+      expect(seenStages, 'off');
+
+      expect(
+        () => NRouter(apiKey: 'sk-nrouter-test', trace: 'stages\r\nX-Inject: 1'),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+      expect(
+        () => NRouter(apiKey: 'sk-nrouter-test', traceStages: 'invalid'),
+        throwsA(isA<NRouterConfigurationError>()),
+      );
+    });
   });
 }

@@ -34,11 +34,10 @@ export interface ResponseMeta {
    */
   latencyMs: number | null;
   /**
-   * The gateway's OpenTelemetry trace id, or null when no valid trace exists.
+   * The gateway's own OpenTelemetry root trace id, or null when no valid trace exists.
    *
-   * A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate its
-   * own spans; the gateway overwrites the response value with its own, so this
-   * is what to join on — never assume it echoes what you sent.
+   * The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+   * always emits its own root trace id on responses, so join on this value.
    */
   traceId: string | null;
   /** Exact settled cost in USD. `null` when unpriced or funded by `byok`. Never treat null as 0. */
@@ -226,6 +225,23 @@ export function parseCompressionStatus(value?: string | null): CompressionStatus
     : null;
 }
 
+/** Wire header name for per-request trace detail cap (`off` | `stages` | `verbose`). */
+export const TRACE_HEADER = 'x-nr-trace' as const;
+
+/** Wire header name for per-request stage-level trace emission cap (`off` | `stages` | `verbose`). */
+export const TRACE_STAGES_HEADER = 'x-nr-trace-stages' as const;
+
+/** Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`. */
+export const TRACE_LEVEL_VALUES = ['off', 'stages', 'verbose'] as const;
+
+export type TraceLevel = (typeof TRACE_LEVEL_VALUES)[number];
+
+export const TRACE_LEVEL = Object.freeze({
+  OFF: 'off',
+  STAGES: 'stages',
+  VERBOSE: 'verbose',
+} as const);
+
 /**
  * The nRouter-specific request fields, exactly as `extra_body_fields` in
  * spec/nrouter-sdk-spec.json names them. This list is closed: the gateway
@@ -288,6 +304,11 @@ export interface NRouterExtraBody {
    * price; a pinned host that is down fails the call.
    */
   nrouter_host?: NRouterHost;
+  /**
+   * Custom spend tags as a string-to-string key/value map (up to 16 pairs,
+   * key <= 64 bytes, value <= 256 bytes). Stripped before provider egress.
+   */
+  nrouter_tags?: Record<string, string>;
 }
 
 /**
@@ -388,6 +409,16 @@ export interface NRouterFeatureOptions {
    * `nrouter/auto`.
    */
   host?: NRouterHost;
+  /**
+   * Per-request trace detail cap sent via `x-nr-trace` (`'off'`, `'stages'`, or `'verbose'`).
+   * May lower, never raise, the organization's trace level.
+   */
+  trace?: TraceLevel;
+  /**
+   * Per-request stage-level trace emission cap sent via `x-nr-trace-stages`
+   * (`'off'`, `'stages'`, or `'verbose'`). May lower, never raise, the organization's trace level.
+   */
+  traceStages?: TraceLevel;
 }
 
 export interface NRouterCallOptions extends NRouterFeatureOptions {

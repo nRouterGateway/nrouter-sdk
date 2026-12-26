@@ -48,17 +48,37 @@ class SpecContractTests(unittest.TestCase):
     def test_spec_endpoints_match_gateway_routes(self) -> None:
         spec = json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text())
         spec_routes = {e["path"] for e in spec["supported_endpoints"]}
+        service_routes = {e["path"] for e in spec.get("service_endpoints", [])}
+        self.assertEqual(
+            service_routes,
+            {"/capabilities", "/mcp", "/mcp/{server_id}"},
+            "spec.service_endpoints must enumerate the 3 non-/v1 customer service routes",
+        )
         gateway_routes_file = (
             ROOT.parent / "nrouter-rust-gateway" / "src" / "http" / "routes.rs"
         )
         try:
             if gateway_routes_file.exists():
                 text = gateway_routes_file.read_text()
-                gateway_routes = {
+                gateway_v1_routes = {
                     r.replace("{*", "{")
                     for r in re.findall(r'"(/v1[^"]*)"', text)
                 }
-                self.assertEqual(spec_routes, gateway_routes)
+                self.assertEqual(spec_routes, gateway_v1_routes)
+                api_routes_match = re.search(
+                    r"fn api_routes\(\).*?^\}",
+                    text,
+                    flags=re.DOTALL | re.MULTILINE,
+                )
+                self.assertIsNotNone(api_routes_match, "gateway api_routes() is missing")
+                gateway_customer_routes = {
+                    r.replace("{*", "{")
+                    for r in re.findall(
+                        r'\.route\(\s*"([^"]+)"', api_routes_match.group(0)
+                    )
+                }
+                self.assertEqual(len(gateway_customer_routes), 19)
+                self.assertEqual(spec_routes | service_routes, gateway_customer_routes)
         except (OSError, PermissionError):
             pass
 
@@ -714,6 +734,7 @@ class SpecContractTests(unittest.TestCase):
         targets: list[Path] = [
             SDK_ROOT / "README.md",
             SDK_ROOT / "LANGUAGES.md",
+            SDK_ROOT / "CLAUDE.md",
             SDK_ROOT / "spec" / "nrouter-sdk-spec.json",
         ]
         sdks_dir = SDK_ROOT / "sdks"
@@ -734,6 +755,8 @@ class SpecContractTests(unittest.TestCase):
             (":7443", r":7443"),
             ("llmlingua", r"(?i)llmlingua"),
             ("MarkItDown", r"(?i)markitdown"),
+            ("api-dev-host", r"(?i)api\." + r"dev\.nrouter\.ai"),
+            ("internal-gw-container", r"(?i)\bnrouter-" + r"gw\b"),
         )
         for target_path in targets:
             if not target_path.exists():
@@ -850,18 +873,48 @@ class SpecContractTests(unittest.TestCase):
                     gateway_request_options.read_text(encoding="utf-8"),
                     flags=re.DOTALL,
                 )
-                host_block = re.search(
+                host_array = re.search(
                     r"pub const CANONICAL_HOST_KEYS:\s*&\[&str\]\s*=\s*&\[(.*?)\];",
                     ro_text,
                     flags=re.DOTALL,
                 )
-                self.assertIsNotNone(
-                    host_block, "gateway CANONICAL_HOST_KEYS is missing"
+                host_const_block = re.search(
+                    r"pub const CANONICAL_HOST_KEYS:\s*&\[&str\]\s*=\s*&\{(.*?)\};",
+                    ro_text,
+                    flags=re.DOTALL,
                 )
-                gateway_hosts = re.findall(
-                    r'"([^"]+)"',
-                    re.sub(r"//.*$", "", host_block.group(1), flags=re.MULTILINE),
+                self.assertTrue(
+                    host_array is not None or host_const_block is not None,
+                    "gateway CANONICAL_HOST_KEYS is missing",
                 )
+                if host_array is not None:
+                    gateway_hosts = re.findall(
+                        r'"([^"]+)"',
+                        re.sub(r"//.*$", "", host_array.group(1), flags=re.MULTILINE),
+                    )
+                else:
+                    providers_dir = (
+                        ROOT.parent / "nrouter-rust-gateway" / "src" / "sdk" / "providers"
+                    )
+                    gateway_hosts = []
+                    for identity_rs in sorted(providers_dir.glob("*/identity.rs")):
+                        id_text = re.sub(
+                            r"/\*.*?\*/",
+                            "",
+                            identity_rs.read_text(encoding="utf-8"),
+                            flags=re.DOTALL,
+                        )
+                        id_text = re.sub(r"//.*$", "", id_text, flags=re.MULTILINE)
+                        gateway_hosts.extend(
+                            re.findall(r'HostKey\s*\{\s*key:\s*"([^"]+)"', id_text)
+                        )
+                        gateway_hosts.extend(
+                            re.findall(
+                                r'unserved_host:\s*Some\(\s*\(\s*\d+\s*,\s*"([^"]+)"\s*\)\s*\)',
+                                id_text,
+                            )
+                        )
+                self.assertTrue(gateway_hosts, "parsed zero gateway canonical host keys")
                 self.assertEqual(set(host_examples) - set(gateway_hosts), set())
         except (OSError, PermissionError):
             pass
@@ -2799,7 +2852,7 @@ class ModelCatalogContractTests(unittest.TestCase):
             self.assertEqual(errs["401"]["code"], "invalid_api_key")
 
         detail_errs = model_ep.get("error_responses", {})
-        self.assertEqual(detail_errs.get("403", {}).get("code"), "key_model_not_allowed")
+        self.assertNotIn("403", detail_errs)
         self.assertEqual(detail_errs.get("404", {}).get("code"), "model_not_found")
 
         grammar = model_ep.get("model_id_grammar") or spec.get("model_id_grammar")

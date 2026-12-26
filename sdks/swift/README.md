@@ -145,18 +145,18 @@ do {
 
 | Case | Code(s) | HTTP |
 |---|---|---|
-| `.request` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
+| `.request` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `max_output_tokens_too_small`, `context_ceiling_missing`, `payload_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
 | `.guardrailBlocked` | `guardrail_blocked` | 400 |
-| `.authentication` | `invalid_api_key`, `byok_credential_rejected` | 401 |
+| `.authentication` | `invalid_api_key`, `company_sign_in_required`, `key_blocked`, `byok_credential_rejected` | 401 |
 | `.credit` | `insufficient_credits`, `plan_allowance_exhausted`, `plan_required`, `insufficient_promo_credit`, `insufficient_hack_credit`, `byok_plan_required`, `card_required` | 402 |
 | `.budgetExceeded` | `budget_exceeded` | 402 |
 | `.notFound` | `model_not_found` | 404 |
 | `.rateLimit` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
-| `.service` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `.other` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `.service` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable`, `platform_maintenance`, `upstream_error` | 502 / 503 |
+| `.other` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `key_model_not_allowed`, `org_web_search_disabled`, `not_found`, `byok_credential_unavailable`, `body_too_large`, `timeout`, anything newer than this SDK | 403 / 404 / 409 / 502 / 504 / — |
 | `.transport` | never reached the gateway | — |
 
-`isRetryable` is true only for `.rateLimit`, `.service` and `.transport`.
+`isRetryable` is true only for `.rateLimit`, `.service` and `.transport` (never for HTTP `408` / `waf_body_read_timeout`, HTTP `504` / `timeout`, or `body_too_large`).
 
 ## Do not ship a key in the app bundle
 
@@ -232,10 +232,21 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
   (`applied`, `not_requested`, `off`, `skipped`).
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
-- [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage
-  on billable calls. Free routes are genuinely free and carry no
-  `x-nr-request-cost`: `/v1/messages/count_tokens`, and video polling and
-  content retrieval.
+- [Observability](https://nrouter.ai/docs/guides/observability) — read
+  `res.meta.requestID` (`x-nr-request-id`), `res.meta.latencyMs`
+  (`x-nr-latency-ms`, edge-to-headers ms), `res.meta.traceID` (`x-nr-trace-id`,
+  the gateway's own root trace ID — inbound caller `x-nr-trace-id` is never
+  adopted), and `res.meta.cost` / `res.meta.costStatus` (`x-nr-cost-status`:
+  `"exact"`, `"unpriced"`, `"byok"`, or `"pending"` on streams). Pass
+  `sessionId:` (`x-nr-session-id`: any string up to 256 bytes; powers the
+  Sessions tab up to 90 days; never refused, forwarded upstream, echoed, or used
+  as identity), `tags:` (`x-nr-tags`) or
+  `buildExtraBody(NRouterFeatureOptions(tags: ...))` (`nrouter_tags`, up to 16
+  string pairs), and `trace:` / `traceStages:` (or `.withTrace(.stages)` /
+  `.withTraceStages(.off)`, sent via `x-nr-trace` / `x-nr-trace-stages`:
+  `"off"`, `"stages"`, or `"verbose"`; may lower, never raise, the org trace
+  level). Free routes carry no `x-nr-request-cost`: `/v1/messages/count_tokens`,
+  and video polling and content retrieval.
 
 [Routing and fallbacks](https://nrouter.ai/docs/guides/router-settings)
 carry two conditions worth knowing before you rely on failover you have not

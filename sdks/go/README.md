@@ -80,7 +80,7 @@ keeps working and stays supported. The vendor client owns its own transport and
 discards the raw response, so the `x-nr-*` metadata is out of reach without
 `.WithRawResponse()` plumbing at every call site. This SDK exists for the
 metadata: cost, tokens, cache outcome and limit source come back beside every
-response, and the gateway's forty error codes arrive as typed values.
+response, and the gateway's 56 error codes arrive as typed values.
 
 ## Response metadata
 
@@ -96,7 +96,7 @@ field is a pointer, deliberately:
 |---|---|---|
 | `RequestID` | `x-nr-request-id` | — (always present) |
 | `LatencyMs` | `x-nr-latency-ms` | the header was absent or unparseable; the edge stamps it on every response, and it is time-to-HEADERS, never time to the last streamed byte |
-| `TraceID` | `x-nr-trace-id` | no valid trace existed for this request |
+| `TraceID` | `x-nr-trace-id` | no valid trace existed for this request (gateway emits its own root trace ID and never adopts an inbound caller `x-nr-trace-id`) |
 | `Cost` | `x-nr-request-cost` | **unpriced or `byok`, not free** |
 | `CostStatus` | `x-nr-cost-status` | `"exact"`, `"unpriced"`, `"byok"`, or `"pending"` (stream) |
 | `Model` | `x-nr-model` | the model that served it |
@@ -141,15 +141,15 @@ to add money is a wrong answer delivered confidently.
 
 | Condition | Code(s) | HTTP |
 |---|---|---|
-| `ErrRequest` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
+| `ErrRequest` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `max_output_tokens_too_small`, `context_ceiling_missing`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `payload_too_large`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
 | `ErrGuardrailBlocked` | `guardrail_blocked` | 400 |
-| `ErrAuthentication` | `invalid_api_key`, `byok_credential_rejected` | 401 |
+| `ErrAuthentication` | `invalid_api_key`, `company_sign_in_required`, `key_blocked`, `byok_credential_rejected` | 401 |
 | `ErrCredit` | `insufficient_credits`, `plan_allowance_exhausted`, `plan_required`, `insufficient_promo_credit`, `insufficient_hack_credit`, `byok_plan_required`, `card_required` | 402 |
 | `ErrBudgetExceeded` | `budget_exceeded` | 402 |
 | `ErrNotFound` | `model_not_found` | 404 |
 | `ErrRateLimit` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
-| `ErrService` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `ErrOther` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `ErrService` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable`, `platform_maintenance`, `upstream_error` | 502 / 503 |
+| `ErrOther` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `key_model_not_allowed`, `org_web_search_disabled`, `not_found`, `byok_credential_unavailable`, `body_too_large`, `timeout`, anything newer than this SDK | 403 / 404 / 409 / 502 / 504 / — |
 | `ErrTransport` | never reached the gateway | — |
 
 `IsRetryable()` is true only for `ErrRateLimit`, `ErrService` and `ErrTransport`. Every
@@ -284,9 +284,16 @@ included, and behaves identically from every nRouter SDK and from raw `curl`.
 - [Budget controls](https://nrouter.ai/docs/guides/budget-controls) — spend
   limits per key, team and organization.
 - [Observability](https://nrouter.ai/docs/guides/observability) — cost and usage
-  on billable calls. Free routes are genuinely free and carry no
-  `x-nr-request-cost`: `/v1/messages/count_tokens`, and video polling and
-  content retrieval.
+  on billable calls (`x-nr-request-id`, `x-nr-latency-ms`, `x-nr-trace-id`,
+  `x-nr-cost-status`). Configure `WithSessionID(...)` (`x-nr-session-id`: any
+  string up to 256 bytes; powers Sessions tab up to 90 days; never refused,
+  forwarded upstream, echoed, or used as identity), `WithTags(...)` (`x-nr-tags`)
+  or `FeatureOptions{Tags: ...}` (`nrouter_tags`, up to 16 string pairs), and
+  `WithTrace(nrouter.TraceLevelStages)` / `WithTraceStages(nrouter.TraceLevelOff)`
+  (`x-nr-trace` / `x-nr-trace-stages`: `"off"`, `"stages"`, or `"verbose"`; may
+  lower, never raise, the org trace level). Free routes are genuinely free and
+  carry no `x-nr-request-cost`: `/v1/messages/count_tokens`, and video polling
+  and content retrieval.
 
 [Routing and fallbacks](https://nrouter.ai/docs/guides/router-settings)
 carry two conditions worth knowing before you rely on failover you have not

@@ -244,6 +244,49 @@ nrouter_format_host <- function(host) {
   host
 }
 
+#' Wire header name for per-request trace detail cap
+#' @export
+NROUTER_TRACE_HEADER <- "x-nr-trace"
+
+#' Wire header name for per-request stage-level trace emission cap
+#' @export
+NROUTER_TRACE_STAGES_HEADER <- "x-nr-trace-stages"
+
+#' Canonical per-request trace detail cap tokens
+#' @export
+NROUTER_TRACE_LEVEL <- list(
+  OFF     = "off",
+  STAGES  = "stages",
+  VERBOSE = "verbose"
+)
+
+#' Validate a per-request trace detail cap for x-nr-trace or x-nr-trace-stages
+#' @param value Trace level string (\code{"off"}, \code{"stages"}, or \code{"verbose"};
+#'   aliases \code{"0"}, \code{"1"}, \code{"true"}, \code{"false"}).
+#' @param option_name Option name used in validation errors.
+#' @return The validated trace level string.
+#' @export
+nrouter_format_trace <- function(value, option_name = "trace") {
+  if (is.null(value) || length(value) != 1L || is.na(value)) {
+    stop(nrouter_configuration_condition(
+      paste0(option_name, " must be one of 'off', 'stages', or 'verbose'")
+    ))
+  }
+  raw <- if (is.logical(value)) tolower(as.character(value)) else as.character(value)
+  if (grepl("[\r\n]", raw)) {
+    stop(nrouter_configuration_condition(
+      paste0(option_name, " must not contain CRLF characters")
+    ))
+  }
+  trimmed <- trimws(raw)
+  if (!(trimmed %in% c("off", "stages", "verbose", "0", "1", "true", "false"))) {
+    stop(nrouter_configuration_condition(
+      paste0(option_name, " must be one of 'off', 'stages', or 'verbose' (aliases: '0', '1', 'true', 'false'); got '", trimmed, "'.")
+    ))
+  }
+  trimmed
+}
+
 #' Build an extra-body list pinning nrouter_host
 #'
 #' @param host Lowercase host key string.
@@ -273,6 +316,12 @@ nrouter_request_headers <- function(client, extra = list()) {
   if (!is.null(client$host) && nzchar(as.character(client$host))) {
     hdr[["x-nr-host"]] <- as.character(client$host)
   }
+  if (!is.null(client$trace) && nzchar(as.character(client$trace))) {
+    hdr[[NROUTER_TRACE_HEADER]] <- as.character(client$trace)
+  }
+  if (!is.null(client$trace_stages) && nzchar(as.character(client$trace_stages))) {
+    hdr[[NROUTER_TRACE_STAGES_HEADER]] <- as.character(client$trace_stages)
+  }
   if (length(extra) > 0) {
     for (nm in names(extra)) {
       hdr[[nm]] <- extra[[nm]]
@@ -286,11 +335,13 @@ nrouter_request_headers <- function(client, extra = list()) {
 #' @param timeout_seconds Whole-request ceiling for buffered calls.
 #' @param connect_timeout_seconds Connect-phase ceiling.
 #' @param stream_idle_seconds Stall ceiling for streaming and binary transfers.
-#' @param trace_id Optional distributed trace ID forwarding to gateway.
-#' @param session_id Optional multi-turn session ID forwarding to gateway.
+#' @param trace_id Optional client-side trace ID for sub-agent propagation only (gateway emits its own).
+#' @param session_id Optional multi-turn session ID (any string up to 256 bytes; powers Sessions tab).
 #' @param tags Optional request tags forwarding to gateway.
 #' @param compress Optional prompt compression toggle forwarded via x-nr-compress ('on' or 'off').
 #' @param host Optional lowercase host key forwarded via x-nr-host.
+#' @param trace Optional per-request trace detail cap forwarded via x-nr-trace ('off', 'stages', or 'verbose').
+#' @param trace_stages Optional per-request stage-level trace cap forwarded via x-nr-trace-stages ('off', 'stages', or 'verbose').
 #' @return An object of class \code{nrouter_client}.
 #' @export
 nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url(),
@@ -303,7 +354,9 @@ nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url()
                            session_id = NULL,
                            tags = NULL,
                            compress = NULL,
-                           host = NULL) {
+                           host = NULL,
+                           trace = NULL,
+                           trace_stages = NULL) {
   valid_base <- nrouter_validate_gateway_base_url(base_url)
   if (!is.null(trace_id) && grepl("[\r\n]", as.character(trace_id))) {
     stop(nrouter_configuration_condition("trace_id must not contain CRLF characters"))
@@ -318,6 +371,8 @@ nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url()
     stop(nrouter_configuration_condition("compress must not contain CRLF characters"))
   }
   validated_host <- if (!is.null(host)) nrouter_format_host(host) else NULL
+  validated_trace <- if (!is.null(trace)) nrouter_format_trace(trace, "trace") else NULL
+  validated_trace_stages <- if (!is.null(trace_stages)) nrouter_format_trace(trace_stages, "trace_stages") else NULL
   structure(
     class = "nrouter_client",
     list(
@@ -330,7 +385,9 @@ nrouter_client <- function(api_key = NULL, base_url = nrouter_default_base_url()
       session_id              = session_id,
       tags                    = tags,
       compress                = compress,
-      host                    = validated_host
+      host                    = validated_host,
+      trace                   = validated_trace,
+      trace_stages            = validated_trace_stages
     )
   )
 }

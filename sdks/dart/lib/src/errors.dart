@@ -1,3 +1,5 @@
+import 'dart:math' show Random;
+
 import 'meta.dart';
 
 /// Why the gateway refused a request.
@@ -54,6 +56,9 @@ sealed class NRouterError implements Exception {
       case 'invalid_request':
       case 'input_too_large':
       case 'max_output_tokens_too_large':
+      case 'max_output_tokens_too_small':
+      case 'context_ceiling_missing':
+      case 'payload_too_large':
       case 'fallback_not_allowed':
       case 'guardrail_not_found':
       case 'image_input_unsupported':
@@ -80,6 +85,8 @@ sealed class NRouterError implements Exception {
       case 'guardrail_blocked':
         return NRouterGuardrailBlockedError(body);
       case 'invalid_api_key':
+      case 'company_sign_in_required':
+      case 'key_blocked':
       case 'byok_credential_rejected':
         return NRouterAuthenticationError(body);
       case 'insufficient_credits':
@@ -102,26 +109,39 @@ sealed class NRouterError implements Exception {
       case 'credit_check_failed':
       case 'service_unavailable':
       case 'rate_limit_unavailable':
+      case 'platform_maintenance':
+      case 'upstream_error':
         return NRouterServiceError(body);
       case 'model_denied_by_org':
       case 'model_denied_by_team':
       case 'model_denied_by_key':
       case 'model_not_on_key_host':
       case 'host_not_allowed_for_key':
+      case 'key_model_not_allowed':
+      case 'org_web_search_disabled':
+      case 'not_found':
+      case 'body_too_large':
+      case 'timeout':
       case 'byok_credential_unavailable':
-        // 403 model deny lists, 403 key default host (only mode) refusals and
-        // 409 BYOK credential unavailable: no dedicated type, so
-        // NRouterOtherError carries the code and status.
+        // 403 policy/permission refusals, 404 non-model not_found, 409 BYOK
+        // credential unavailable, 502 body_too_large, and 504 timeout: no
+        // dedicated type, so NRouterOtherError carries the code and status.
         return NRouterOtherError(body);
       case null:
+        if (body.type == 'guardrail_blocked') {
+          return NRouterGuardrailBlockedError(body);
+        }
+        if (body.type == 'service_unavailable') {
+          return NRouterServiceError(body);
+        }
         switch (body.status) {
           case 400:
             return (body.guardrails == 'blocked' ||
-                    body.type == 'guardrail_blocked' ||
                     body.message.toLowerCase().contains('guardrail'))
                 ? NRouterGuardrailBlockedError(body)
                 : NRouterRequestError(body);
           case 405:
+          case 408:
           case 413:
           case 414:
           case 415:
@@ -143,21 +163,19 @@ sealed class NRouterError implements Exception {
                 ? NRouterBudgetExceededError(body)
                 : NRouterCreditError(body);
           case 404:
-            // Scoped to MODELS. A 404 is also a missing video job, an unknown
-            // MCP server or an unknown agent run; calling those
-            // `model_not_found` is a wrong answer with a confident code.
+            // Scoped to MODELS. A 404 is also a missing video job or an
+            // unknown MCP server; calling those `model_not_found` is a wrong
+            // answer with a confident code.
             return body.message.toLowerCase().contains('model')
                 ? NRouterNotFoundError(body)
                 : NRouterOtherError(body);
           case 429:
             return NRouterRateLimitError(body);
           case 502:
-          case 504:
-            return body.message.toLowerCase().contains('too large')
-                ? NRouterOtherError(body)
-                : NRouterServiceError(body);
           case 503:
             return NRouterServiceError(body);
+          case 504:
+            return NRouterOtherError(body);
           default:
             return NRouterOtherError(body);
         }
@@ -170,14 +188,23 @@ sealed class NRouterError implements Exception {
 
   /// Whether retrying the identical request could plausibly succeed.
   ///
-  /// False for every permanent 4xx: a retry there burns quota and cannot
-  /// change the answer.
-  bool get isRetryable =>
-      body?.status == 408 ||
-      body?.status == 425 ||
-      this is NRouterRateLimitError ||
-      this is NRouterServiceError ||
-      this is NRouterTransportError;
+  /// False for every permanent 4xx and for HTTP 408/504/`body_too_large`:
+  /// retrying there burns quota or risks double-billing.
+  bool get isRetryable {
+    final status = body?.status;
+    final code = body?.code;
+    if (status == 408 ||
+        status == 504 ||
+        code == 'body_too_large' ||
+        code == 'timeout' ||
+        code == 'waf_body_read_timeout') {
+      return false;
+    }
+    if (status == 425) return true;
+    return this is NRouterRateLimitError ||
+        this is NRouterServiceError ||
+        this is NRouterTransportError;
+  }
 
   @override
   String toString() {
@@ -305,7 +332,7 @@ final _bearerRegex =
 final _jwtRegex =
     RegExp(r'\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+');
 final _nrouterKeyRegex = RegExp(r'\bsk-nrouter-[A-Za-z0-9._-]{4,}');
-final _genericKeyRegex = RegExp(r'\bsk-[A-Za-z0-9._-]{6,}\b');
+final _genericKeyRegex = RegExp(r'\bsk-[A-Za-z0-9._-]{6,}');
 
 /// Redacts nRouter keys, provider API keys, Meta LLM|* keys, Bearer tokens, and JWTs to prevent credential leaks.
 String redactKeys(String s) {
@@ -392,47 +419,131 @@ String formatNRouterError(NRouterError error) {
 /// Max Retry-After ceiling (24 hours).
 const int maxRetryAfterSeconds = 86400;
 
-/// Parses an RFC 9110 Retry-After header value (delta-seconds or HTTP-date).
+final _jitterRandom = Random();
+
+/// Parses an RFC 9110 Retry-After header value (delta-seconds or HTTP-date: IMF-fixdate, RFC 850, or asctime).
 int? parseRetryAfter(String? raw, [DateTime? now]) {
   if (raw == null) return null;
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
 
-  final delta = int.tryParse(trimmed);
-  if (delta != null) {
-    if (delta < 0) return null;
+  if (RegExp(r'^\d+$').hasMatch(trimmed)) {
+    final delta = int.tryParse(trimmed);
+    if (delta == null) return maxRetryAfterSeconds;
     return delta > maxRetryAfterSeconds ? maxRetryAfterSeconds : delta;
   }
 
-  final dt = _parseHttpDate(trimmed);
+  final current = (now ?? DateTime.now()).toUtc();
+  final dt = _parseHttpDate(trimmed, current);
   if (dt != null) {
-    final current = now ?? DateTime.now().toUtc();
-    final diff = dt.difference(current).inSeconds;
-    if (diff <= 0) return 0;
-    return diff > maxRetryAfterSeconds ? maxRetryAfterSeconds : diff;
+    final diffMs = dt.difference(current).inMilliseconds;
+    if (diffMs <= 0) return 0;
+    final seconds = (diffMs + 999) ~/ 1000;
+    return seconds > maxRetryAfterSeconds ? maxRetryAfterSeconds : seconds;
   }
   return null;
 }
 
-DateTime? _parseHttpDate(String raw) {
-  final parts = raw.split(RegExp(r'\s+'));
-  if (parts.length != 6) return null;
-  final day = int.tryParse(parts[1]);
-  final year = int.tryParse(parts[3]);
-  if (day == null || year == null) return null;
-  const months = {
-    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
-    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12
-  };
-  final month = months[parts[2].toLowerCase()];
-  if (month == null) return null;
-  final timeParts = parts[4].split(':');
-  if (timeParts.length != 3) return null;
-  final hour = int.tryParse(timeParts[0]);
-  final min = int.tryParse(timeParts[1]);
-  final sec = int.tryParse(timeParts[2]);
-  if (hour == null || min == null || sec == null) return null;
-  return DateTime.utc(year, month, day, hour, min, sec);
+const _httpMonths = <String, int>{
+  'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+  'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+};
+
+DateTime? _strictUtcDate(
+    int year, int month, int day, int hour, int min, int sec) {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  if (hour < 0 || hour > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) {
+    return null;
+  }
+  final dt = DateTime.utc(year, month, day, hour, min, sec);
+  if (dt.year != year || dt.month != month || dt.day != day) return null;
+  return dt;
+}
+
+final _imfDateRegex = RegExp(
+  r'^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+(GMT|UTC|[+-]\d{4})$',
+);
+final _rfc850DateRegex = RegExp(
+  r'^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+(\d{2})-([A-Za-z]{3})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s+(GMT|UTC)$',
+);
+final _asctimeDateRegex = RegExp(
+  r'^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d{4})$',
+);
+
+DateTime? _parseHttpDate(String raw, DateTime now) {
+  final imf = _imfDateRegex.firstMatch(raw);
+  if (imf != null) {
+    final day = int.tryParse(imf.group(1)!);
+    final month = _httpMonths[imf.group(2)!.toLowerCase()];
+    final year = int.tryParse(imf.group(3)!);
+    final hour = int.tryParse(imf.group(4)!);
+    final min = int.tryParse(imf.group(5)!);
+    final sec = int.tryParse(imf.group(6)!);
+    final tz = imf.group(7)!;
+    if (day == null ||
+        month == null ||
+        year == null ||
+        hour == null ||
+        min == null ||
+        sec == null) {
+      return null;
+    }
+    final base = _strictUtcDate(year, month, day, hour, min, sec);
+    if (base == null) return null;
+    if (tz == 'GMT' || tz == 'UTC') return base;
+    final sign = tz[0] == '-' ? -1 : 1;
+    final offH = int.tryParse(tz.substring(1, 3));
+    final offM = int.tryParse(tz.substring(3, 5));
+    if (offH == null || offM == null || offH > 23 || offM > 59) return null;
+    final offset = Duration(hours: offH, minutes: offM) * sign;
+    return base.subtract(offset);
+  }
+
+  final rfc850 = _rfc850DateRegex.firstMatch(raw);
+  if (rfc850 != null) {
+    final day = int.tryParse(rfc850.group(1)!);
+    final month = _httpMonths[rfc850.group(2)!.toLowerCase()];
+    final yy = int.tryParse(rfc850.group(3)!);
+    final hour = int.tryParse(rfc850.group(4)!);
+    final min = int.tryParse(rfc850.group(5)!);
+    final sec = int.tryParse(rfc850.group(6)!);
+    if (day == null ||
+        month == null ||
+        yy == null ||
+        hour == null ||
+        min == null ||
+        sec == null) {
+      return null;
+    }
+    var year = (now.year ~/ 100) * 100 + yy;
+    if (year - now.year > 50) {
+      year -= 100;
+    } else if (now.year - year >= 50) {
+      year += 100;
+    }
+    return _strictUtcDate(year, month, day, hour, min, sec);
+  }
+
+  final asctime = _asctimeDateRegex.firstMatch(raw);
+  if (asctime != null) {
+    final month = _httpMonths[asctime.group(1)!.toLowerCase()];
+    final day = int.tryParse(asctime.group(2)!);
+    final hour = int.tryParse(asctime.group(3)!);
+    final min = int.tryParse(asctime.group(4)!);
+    final sec = int.tryParse(asctime.group(5)!);
+    final year = int.tryParse(asctime.group(6)!);
+    if (day == null ||
+        month == null ||
+        year == null ||
+        hour == null ||
+        min == null ||
+        sec == null) {
+      return null;
+    }
+    return _strictUtcDate(year, month, day, hour, min, sec);
+  }
+
+  return null;
 }
 
 /// Computes a bounded jittered exponential backoff duration.
@@ -451,14 +562,14 @@ Duration computeJitteredBackoff({
         ? maxRetryAfterSeconds
         : retryAfterSeconds;
     final retryMs = boundedSeconds * 1000;
-    final mult = 1.0 + (DateTime.now().microsecond % 1000) / 1000.0 * safeJitter;
+    final mult = 1.0 + _jitterRandom.nextDouble() * safeJitter;
     final computedMs = (retryMs * mult).round();
     return Duration(milliseconds: computedMs < retryMs ? retryMs : computedMs);
   }
 
   final exponentialMs = baseDelay.inMilliseconds * (1 << safeAttempt);
   final boundedMs = exponentialMs > maxDelay.inMilliseconds ? maxDelay.inMilliseconds : exponentialMs;
-  final mult = (1.0 - safeJitter) + (DateTime.now().microsecond % 1000) / 1000.0 * safeJitter;
+  final mult = (1.0 - safeJitter) + _jitterRandom.nextDouble() * safeJitter;
   return Duration(milliseconds: (boundedMs * mult).round());
 }
 

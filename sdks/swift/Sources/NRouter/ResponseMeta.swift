@@ -19,6 +19,13 @@ public enum CompressionStatus: String, CaseIterable, Equatable, Sendable {
     case skipped = "skipped"
 }
 
+/// Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`.
+public enum TraceLevel: String, CaseIterable, Equatable, Sendable {
+    case off = "off"
+    case stages = "stages"
+    case verbose = "verbose"
+}
+
 /// Per-request metadata carried on the `x-nr-*` response headers.
 ///
 /// Every property is optional on purpose. The gateway omits a header rather
@@ -35,11 +42,10 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     /// headers are ready before the first token, so this is never a
     /// total-generation figure.
     public var latencyMs: Int?
-    /// The gateway's OpenTelemetry trace id, `nil` when no valid trace exists.
+    /// The gateway's own OpenTelemetry root trace id, `nil` when no valid trace exists.
     ///
-    /// A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-    /// its own spans; the gateway overwrites the response value with its own,
-    /// so join on this rather than assuming it echoes what was sent.
+    /// The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+    /// always emits its own root trace id on responses.
     public var traceID: String?
     /// Exact USD cost. `nil` when unpriced — rendering that as `0` would report
     /// a free request, which no enabled model is.
@@ -138,6 +144,24 @@ public struct NRouterResponseMeta: Equatable, Sendable {
 
     public init() {}
 
+    private static func parseMoney(_ raw: String?) -> Double? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              trimmed.range(of: #"^[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$"#, options: .regularExpression) != nil,
+              let parsed = Double(trimmed),
+              parsed.isFinite,
+              parsed >= 0.0 else {
+            return nil
+        }
+        if parsed == 0.0 {
+            let significand = trimmed.split(whereSeparator: { $0 == "e" || $0 == "E" }).first.map(String.init) ?? trimmed
+            if significand.contains(where: { $0 >= "1" && $0 <= "9" }) {
+                return nil
+            }
+        }
+        return parsed
+    }
+
     /// Parse from anything that looks a header up by lowercase name.
     ///
     /// An unparseable numeric header stays `nil` rather than defaulting: a zero
@@ -157,7 +181,7 @@ public struct NRouterResponseMeta: Equatable, Sendable {
         // latency a caller should chart.
         latencyMs = int("x-nr-latency-ms")
         traceID = lookup("x-nr-trace-id")
-        cost = lookup("x-nr-request-cost").flatMap(Double.init)
+        cost = Self.parseMoney(lookup("x-nr-request-cost"))
         costStatus = lookup("x-nr-cost-status")
         model = lookup("x-nr-model")
         host = lookup("x-nr-host")
@@ -203,7 +227,12 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     }
 
     /// True when the gateway priced this request exactly.
-    public var isPriced: Bool { costStatus == "exact" && cost != nil }
+    public var isPriced: Bool {
+        guard costStatus == "exact", let cost, cost.isFinite, cost >= 0.0 else {
+            return false
+        }
+        return true
+    }
 
     /// Exact case-sensitive parsed value of `x-nr-guardrails`, or `nil` when absent or unknown.
     public var guardrailStatus: GuardrailStatus? {

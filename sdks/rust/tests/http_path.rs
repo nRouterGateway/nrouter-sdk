@@ -1340,3 +1340,38 @@ mod decisions_contract {
         );
     }
 }
+
+#[tokio::test]
+async fn trace_and_trace_stages_headers_are_serialized_and_validated() {
+    assert_eq!(nrouter::TRACE_HEADER, "x-nr-trace");
+    assert_eq!(nrouter::TRACE_STAGES_HEADER, "x-nr-trace-stages");
+    assert_eq!(nrouter::TRACE_LEVEL_VALUES, ["off", "stages", "verbose"]);
+
+    let (base, rx) = serve_once(200, "application/json", r#"{"data":[]}"#);
+    let c = client(&base)
+        .with_trace(nrouter::TraceLevel::Stages)
+        .expect("trace")
+        .with_trace_stages(nrouter::TraceLevel::Off)
+        .expect("trace_stages");
+    assert_eq!(c.trace(), Some("stages"));
+    assert_eq!(c.trace_stages(), Some("off"));
+    c.models().await.expect("models");
+
+    let raw = rx.recv().expect("request").to_ascii_lowercase();
+    assert!(
+        raw.contains("x-nr-trace: stages\r\n"),
+        "missing x-nr-trace header in {raw}"
+    );
+    assert!(
+        raw.contains("x-nr-trace-stages: off\r\n"),
+        "missing x-nr-trace-stages header in {raw}"
+    );
+
+    let err_crlf = client(&base)
+        .with_trace("stages\r\nX-Inject: 1")
+        .unwrap_err();
+    assert!(matches!(err_crlf, NRouterError::Configuration(_)));
+
+    let err_invalid = client(&base).with_trace_stages("invalid").unwrap_err();
+    assert!(matches!(err_invalid, NRouterError::Configuration(_)));
+}

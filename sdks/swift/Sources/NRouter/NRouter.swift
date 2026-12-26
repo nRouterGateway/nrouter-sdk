@@ -31,6 +31,29 @@ public struct NRouter: Sendable {
     public static let keyPrefix = "sk-nrouter-"
     /// Request-body field for pinning the serving host (`nrouter_host`).
     public static let hostField = "nrouter_host"
+    /// Wire header name for per-request trace detail cap (`off`, `stages`, or `verbose`).
+    public static let traceHeader = "x-nr-trace"
+    /// Wire header name for per-request stage-level trace emission cap (`off`, `stages`, or `verbose`).
+    public static let traceStagesHeader = "x-nr-trace-stages"
+
+    private static let validTraceWireValues: Set<String> = [
+        "off", "stages", "verbose", "0", "1", "true", "false"
+    ]
+
+    /// Validates a per-request trace detail cap for `x-nr-trace` or `x-nr-trace-stages`.
+    public static func formatTrace(_ value: String, optionName: String = "trace") throws -> String {
+        if value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
+            throw NRouterError.configuration("\(optionName) must not contain CRLF characters")
+        }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard validTraceWireValues.contains(trimmed) else {
+            throw NRouterError.configuration(
+                "\(optionName) must be one of \"off\", \"stages\", or \"verbose\" "
+                    + "(aliases: \"0\", \"1\", \"true\", \"false\"); got \"\(trimmed)\"."
+            )
+        }
+        return trimmed
+    }
 
     /// Validates a lowercase host key for `nrouter_host` / `x-nr-host`
     /// (`^[a-z0-9][a-z0-9_-]*$`, no CRLF). The host set is open.
@@ -142,6 +165,8 @@ public struct NRouter: Sendable {
     public let tags: String?
     public let compress: String?
     public let host: String?
+    public let trace: String?
+    public let traceStages: String?
     private let apiKey: String
     private let session: URLSession
     private let streamingSession: URLSession
@@ -207,10 +232,13 @@ public struct NRouter: Sendable {
     ///     given, so one injected session bounds every call the same way.
     ///   - streamingSession: Inject one separately to give SSE and binary
     ///     downloads different deadlines from buffered calls.
-    ///   - traceId: Optional distributed trace ID.
-    ///   - sessionId: Optional multi-turn session ID.
+    ///   - traceId: Optional client-side trace ID for sub-agent propagation only (gateway emits its own).
+    ///   - sessionId: Optional multi-turn session ID (any string up to 256 bytes; powers Sessions tab).
     ///   - tags: Optional request tags forwarded via x-nr-tags.
     ///   - compress: Optional compression instruction forwarded via x-nr-compress.
+    ///   - host: Optional lowercase host pin forwarded via x-nr-host.
+    ///   - trace: Optional per-request trace detail cap forwarded via x-nr-trace (`off`, `stages`, or `verbose`).
+    ///   - traceStages: Optional per-request stage-level trace cap forwarded via x-nr-trace-stages (`off`, `stages`, or `verbose`).
     public init(
         apiKey: String? = nil,
         baseURL: String = NRouter.defaultBaseURL,
@@ -220,7 +248,9 @@ public struct NRouter: Sendable {
         sessionId: String? = nil,
         tags: String? = nil,
         compress: String? = nil,
-        host: String? = nil
+        host: String? = nil,
+        trace: String? = nil,
+        traceStages: String? = nil
     ) throws {
         if let traceId, traceId.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
             throw NRouterError.configuration("traceId must not contain CRLF characters")
@@ -235,6 +265,8 @@ public struct NRouter: Sendable {
             throw NRouterError.configuration("compress must not contain CRLF characters")
         }
         let validatedHost = try host.map(NRouter.formatHost)
+        let validatedTrace = try trace.map { try NRouter.formatTrace($0, optionName: "trace") }
+        let validatedTraceStages = try traceStages.map { try NRouter.formatTrace($0, optionName: "traceStages") }
         self.apiKey = try NRouter.resolveAPIKey(apiKey)
         self.baseURL = try NRouter.validateGatewayBaseURL(baseURL)
         self.session = session ?? NRouter.sharedSession
@@ -244,6 +276,8 @@ public struct NRouter: Sendable {
         self.tags = tags
         self.compress = compress
         self.host = validatedHost
+        self.trace = validatedTrace
+        self.traceStages = validatedTraceStages
     }
 
     /// Returns a copy of this client with the specified host pin (`x-nr-host`).
@@ -257,7 +291,43 @@ public struct NRouter: Sendable {
             sessionId: sessionId,
             tags: tags,
             compress: compress,
-            host: host
+            host: host,
+            trace: trace,
+            traceStages: traceStages
+        )
+    }
+
+    /// Returns a copy of this client with the specified per-request trace detail cap (`x-nr-trace`).
+    public func withTrace(_ trace: TraceLevel?) throws -> NRouter {
+        try NRouter(
+            apiKey: apiKey,
+            baseURL: baseURL,
+            session: session,
+            streamingSession: streamingSession,
+            traceId: traceId,
+            sessionId: sessionId,
+            tags: tags,
+            compress: compress,
+            host: host,
+            trace: trace?.rawValue,
+            traceStages: traceStages
+        )
+    }
+
+    /// Returns a copy of this client with the specified stage-level trace cap (`x-nr-trace-stages`).
+    public func withTraceStages(_ traceStages: TraceLevel?) throws -> NRouter {
+        try NRouter(
+            apiKey: apiKey,
+            baseURL: baseURL,
+            session: session,
+            streamingSession: streamingSession,
+            traceId: traceId,
+            sessionId: sessionId,
+            tags: tags,
+            compress: compress,
+            host: host,
+            trace: trace,
+            traceStages: traceStages?.rawValue
         )
     }
 
@@ -779,6 +849,12 @@ public struct NRouter: Sendable {
         if let host {
             request.setValue(host, forHTTPHeaderField: "x-nr-host")
         }
+        if let trace {
+            request.setValue(trace, forHTTPHeaderField: NRouter.traceHeader)
+        }
+        if let traceStages {
+            request.setValue(traceStages, forHTTPHeaderField: NRouter.traceStagesHeader)
+        }
     }
 
     /// Copy a session's between-bytes bound onto the request about to use it.
@@ -1053,16 +1129,20 @@ public struct NRouter: Sendable {
     }
 
     private static let knownStreamErrorCodes: Set<String> = [
-        "invalid_request", "guardrail_blocked", "invalid_api_key", "insufficient_credits",
+        "invalid_request", "guardrail_blocked", "invalid_api_key",
+        "company_sign_in_required", "key_blocked", "insufficient_credits",
         "budget_exceeded", "plan_allowance_exhausted", "plan_required",
-        "model_not_found", "rate_limit_exceeded", "tpm_limit_exceeded",
+        "model_not_found", "not_found", "rate_limit_exceeded", "tpm_limit_exceeded",
         "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
-        "input_too_large", "max_output_tokens_too_large", "fallback_not_allowed", "guardrail_not_found",
+        "platform_maintenance", "upstream_error", "body_too_large", "timeout",
+        "input_too_large", "max_output_tokens_too_large", "max_output_tokens_too_small",
+        "context_ceiling_missing", "payload_too_large", "fallback_not_allowed", "guardrail_not_found",
         "guardrail_misconfigured", "image_input_unsupported", "cost_band_unsatisfiable",
         "insufficient_promo_credit", "insufficient_hack_credit",
         "pot_spend_limit_exceeded", "pot_route_feature_unsupported",
         "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
         "model_not_on_key_host", "host_not_allowed_for_key",
+        "key_model_not_allowed", "org_web_search_disabled",
         "byok_plan_required", "card_required", "byok_fair_use_exceeded",
         "byok_credential_rejected", "byok_credential_unavailable",
         "waf_method_not_allowed", "waf_uri_too_long", "waf_malformed_path",

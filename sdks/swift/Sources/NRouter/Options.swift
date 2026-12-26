@@ -7,6 +7,7 @@ public let optimizeField = "nrouter_optimize"
 public let costBandField = "nrouter_cost_band"
 public let guardrailsField = "nrouter_guardrails"
 public let hostField = "nrouter_host"
+public let tagsField = "nrouter_tags"
 
 public let extraBodyFields: [String] = [
     promptTemplateIDField,
@@ -19,10 +20,14 @@ public let extraBodyFields: [String] = [
     costBandField,
     guardrailsField,
     hostField,
+    tagsField,
 ]
 
 public let maxFallbacks = 4
 public let maxGuardrails = 8
+public let maxTags = 16
+public let maxTagKeyBytes = 64
+public let maxTagValueBytes = 256
 public let optimizeValues: [String] = ["quality", "balanced", "cost"]
 public let costBandValues: [String] = ["low", "mid", "high"]
 
@@ -46,6 +51,7 @@ public struct NRouterFeatureOptions: @unchecked Sendable {
     public var costBand: String?
     public var guardrails: [String]?
     public var host: String?
+    public var tags: [String: String]?
 
     public init(
         promptTemplateID: String? = nil,
@@ -57,7 +63,8 @@ public struct NRouterFeatureOptions: @unchecked Sendable {
         optimize: String? = nil,
         costBand: String? = nil,
         guardrails: [String]? = nil,
-        host: String? = nil
+        host: String? = nil,
+        tags: [String: String]? = nil
     ) {
         self.promptTemplateID = promptTemplateID
         self.promptVersionID = promptVersionID
@@ -69,6 +76,7 @@ public struct NRouterFeatureOptions: @unchecked Sendable {
         self.costBand = costBand
         self.guardrails = guardrails
         self.host = host
+        self.tags = tags
     }
 }
 
@@ -146,7 +154,30 @@ public func buildExtraBody(_ options: NRouterFeatureOptions) throws -> [String: 
     if let host = options.host {
         out[hostField] = try NRouter.formatHost(host)
     }
+    if let tags = options.tags, !tags.isEmpty {
+        out[tagsField] = try validateTags(tags)
+    }
     return out
+}
+
+private func validateTags(_ tags: [String: String]) throws -> [String: String] {
+    if tags.count > maxTags {
+        throw NRouterError.configuration(
+            "tags carries \(tags.count) entries; the gateway accepts at most \(maxTags) entries for nrouter_tags."
+        )
+    }
+    for (key, value) in tags {
+        if key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw NRouterError.configuration("tags contains an empty key; every tag key must be non-empty.")
+        }
+        if key.utf8.count > maxTagKeyBytes {
+            throw NRouterError.configuration("tag key \"\(key)\" exceeds \(maxTagKeyBytes) UTF-8 bytes.")
+        }
+        if value.utf8.count > maxTagValueBytes {
+            throw NRouterError.configuration("tag value for \"\(key)\" exceeds \(maxTagValueBytes) UTF-8 bytes.")
+        }
+    }
+    return tags
 }
 
 /// Refuse body keys that attempt to spoof tenancy or pollute prototypes.

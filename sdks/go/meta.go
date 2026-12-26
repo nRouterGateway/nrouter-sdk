@@ -29,12 +29,11 @@ type ResponseMeta struct {
 	// unparseable — the edge stamps it on every response it produces.
 	LatencyMs *uint64
 
-	// TraceID is the gateway's OpenTelemetry trace id, empty when no valid
-	// trace exists.
+	// TraceID is the gateway's own OpenTelemetry root trace id, empty when no
+	// valid trace exists.
 	//
-	// A caller may SEND x-nr-trace-id (and x-nr-session-id) to correlate its
-	// own spans; the gateway overwrites the response value with its own, so
-	// join on this rather than assuming it echoes what was sent.
+	// The gateway strips and never adopts an inbound caller x-nr-trace-id and
+	// always emits its own root trace id on responses.
 	TraceID string
 
 	// Cost is the exact settled cost in USD. Nil when unpriced or funded by
@@ -298,7 +297,7 @@ func MetaFromLookup(get func(string) string) ResponseMeta {
 		DeprecationNotice: get("x-nr-deprecation-notice"),
 	}
 	if raw := get("x-nr-request-cost"); raw != "" {
-		if v, err := strconv.ParseFloat(raw, 64); err == nil && isBillableAmount(v) {
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && isBillableAmount(v) && !isUnderflowZero(raw, v) {
 			meta.Cost = &v
 		}
 	}
@@ -309,7 +308,7 @@ func MetaFromLookup(get func(string) string) ResponseMeta {
 // deliberately not "Cost != nil": a cost with a status of "unpriced" is a
 // contradiction the caller should not bill against.
 func (m ResponseMeta) IsPriced() bool {
-	return m.CostStatus == "exact" && m.Cost != nil
+	return m.CostStatus == "exact" && m.Cost != nil && isBillableAmount(*m.Cost)
 }
 
 // BudgetWarningInfo contains structured soft budget warning details.
@@ -380,6 +379,12 @@ func (m ResponseMeta) CacheAgeSeconds() uint64 {
 // question there, and asking it exposed that Go had the wider hole.
 func isBillableAmount(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0
+}
+
+// isUnderflowZero rejects positive subnormal literals such as "1e-999" that
+// strconv.ParseFloat collapses to 0.0 (Rule #28: underflow is unknown, never $0).
+func isUnderflowZero(raw string, v float64) bool {
+	return v == 0 && strings.ContainsAny(raw, "123456789")
 }
 
 // ExtractTraceHeaders extracts trace routing headers (e.g. x-nr-request-id) from response metadata.

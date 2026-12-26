@@ -222,6 +222,44 @@ type Client struct {
 	tags            string
 	compress        string
 	host            string
+	trace           string
+	traceStages     string
+}
+
+const (
+	// TraceHeader is the wire header name for the per-request trace detail cap.
+	TraceHeader = "x-nr-trace"
+	// TraceStagesHeader is the wire header name for the per-request stage-level trace cap.
+	TraceStagesHeader = "x-nr-trace-stages"
+)
+
+// TraceLevel is a canonical wire value for x-nr-trace and x-nr-trace-stages.
+type TraceLevel string
+
+const (
+	TraceLevelOff     TraceLevel = "off"
+	TraceLevelStages  TraceLevel = "stages"
+	TraceLevelVerbose TraceLevel = "verbose"
+)
+
+// TraceLevelValues lists the canonical per-request trace detail cap tokens.
+var TraceLevelValues = []TraceLevel{TraceLevelOff, TraceLevelStages, TraceLevelVerbose}
+
+// FormatTrace validates a trace detail cap for x-nr-trace or x-nr-trace-stages.
+func FormatTrace(value string, optionName string) (string, error) {
+	if optionName == "" {
+		optionName = "trace"
+	}
+	trimmed := strings.TrimSpace(value)
+	if strings.ContainsAny(trimmed, "\r\n") {
+		return "", configErr("%s must not contain CRLF characters", optionName)
+	}
+	switch trimmed {
+	case "off", "stages", "verbose", "0", "1", "true", "false":
+		return trimmed, nil
+	default:
+		return "", configErr("%s must be one of \"off\", \"stages\", or \"verbose\" (aliases: \"0\", \"1\", \"true\", \"false\"); got %q", optionName, trimmed)
+	}
 }
 
 // Option configures a Client at construction.
@@ -232,12 +270,14 @@ func WithBaseURL(baseURL string) Option {
 	return func(c *Client) { c.baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/") }
 }
 
-// WithTraceID configures an end-to-end distributed trace ID on outgoing requests.
+// WithTraceID configures a client-side trace ID for caller sub-agent propagation only.
+// The gateway strips and never adopts inbound x-nr-trace-id, always emitting its own root trace ID.
 func WithTraceID(traceID string) Option {
 	return func(c *Client) { c.traceID = traceID }
 }
 
-// WithSessionID configures a multi-turn upstream session ID on outgoing requests.
+// WithSessionID configures a multi-turn session ID forwarded via x-nr-session-id
+// (any string up to 256 bytes; powers Sessions tab, never refused, forwarded upstream, echoed, or used as identity).
 func WithSessionID(sessionID string) Option {
 	return func(c *Client) { c.sessionID = sessionID }
 }
@@ -255,6 +295,18 @@ func WithCompress(compress string) Option {
 // WithHost pins the upstream host offering forwarded via x-nr-host.
 func WithHost(host string) Option {
 	return func(c *Client) { c.host = host }
+}
+
+// WithTrace configures the per-request trace detail cap forwarded via x-nr-trace
+// ("off", "stages", or "verbose"). May lower, never raise, the organization's trace level.
+func WithTrace(level TraceLevel) Option {
+	return func(c *Client) { c.trace = string(level) }
+}
+
+// WithTraceStages configures the per-request stage-level trace emission cap forwarded via
+// x-nr-trace-stages ("off", "stages", or "verbose"). May lower, never raise, the organization's trace level.
+func WithTraceStages(level TraceLevel) Option {
+	return func(c *Client) { c.traceStages = string(level) }
 }
 
 // WithHTTPClient overrides the transport — proxy, timeout, connection pool.
@@ -321,6 +373,20 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 		}
 		c.host = h
 	}
+	if c.trace != "" {
+		t, err := FormatTrace(c.trace, "trace")
+		if err != nil {
+			return nil, err
+		}
+		c.trace = t
+	}
+	if c.traceStages != "" {
+		ts, err := FormatTrace(c.traceStages, "traceStages")
+		if err != nil {
+			return nil, err
+		}
+		c.traceStages = ts
+	}
 	parsedURL, err := url.Parse(c.baseURL)
 	if err != nil {
 		return nil, configErr(fmt.Sprintf("invalid nRouter gateway URL: %v", err))
@@ -356,6 +422,12 @@ func (c *Client) TraceID() string { return c.traceID }
 
 // SessionID reports the configured session ID, if any.
 func (c *Client) SessionID() string { return c.sessionID }
+
+// Trace reports the configured x-nr-trace level cap, if any.
+func (c *Client) Trace() string { return c.trace }
+
+// TraceStages reports the configured x-nr-trace-stages level cap, if any.
+func (c *Client) TraceStages() string { return c.traceStages }
 
 // String redacts the key: enough to tell two keys apart in a log, never
 // enough to use — the same shape the dashboard shows.
@@ -758,6 +830,12 @@ func (c *Client) request(ctx context.Context, method, path string, body io.Reade
 	if c.host != "" {
 		req.Header.Set("x-nr-host", c.host)
 	}
+	if c.trace != "" {
+		req.Header.Set(TraceHeader, c.trace)
+	}
+	if c.traceStages != "" {
+		req.Header.Set(TraceStagesHeader, c.traceStages)
+	}
 	return req, nil
 }
 
@@ -932,7 +1010,7 @@ func gatewayError(res *http.Response, meta ResponseMeta, raw []byte) *Error {
 	}
 
 	err := &Error{
-		Kind:        classify(code, message, res.StatusCode),
+		Kind:        classify(code, errType, meta.Guardrails, message, res.StatusCode),
 		Message:     RedactKeys(message),
 		Code:        code,
 		Param:       param,

@@ -176,6 +176,15 @@ Other helpers:
   `.video()`, `.videoStatus()`, `.videoContent()` and `.embeddings()` cover the
   non-chat endpoints with the same metadata and error handling.
 
+## Observability, sessions, tags & tracing
+
+Pass request-level observability options on `new nRouter({ ... })` (and per-call on `client.nr.chat({ ... })` where supported), and read response metadata from `res.meta` (see [`spec/nrouter-sdk-spec.json`](../../spec/nrouter-sdk-spec.json) for the authoritative contract):
+
+- **Sessions (`sessionId` → `x-nr-session-id`):** groups multi-turn conversation or agent-run steps in the dashboard Sessions tab (up to 90 days) and Logs session filter; accepts any string up to 256 bytes, is never refused, never forwarded upstream, never echoed on responses, and never used as identity.
+- **Spend tags (`tags` → `x-nr-tags` and `nrouter_tags`):** attach custom spend tags (up to 16 key/value pairs, key `<= 64B`, value `<= 256B`) via client/call `tags` (`x-nr-tags`) or `buildExtraBody({ tags })` (`nrouter_tags`); explicit tags win over string `metadata` entries and are stripped before provider egress.
+- **Per-request trace cap (`trace` → `x-nr-trace`, `traceStages` → `x-nr-trace-stages`):** typed `TraceLevel` (`'off' | 'stages' | 'verbose'`, exported with `TRACE_HEADER`, `TRACE_STAGES_HEADER`, `TRACE_LEVEL`); may lower, never raise, the organization's trace level.
+- **Response telemetry (`res.meta`):** `requestId` (`x-nr-request-id`, always present join key), `latencyMs` (`x-nr-latency-ms`, edge-to-headers milliseconds), `traceId` (`x-nr-trace-id`, the gateway's own root OpenTelemetry trace ID — inbound caller `x-nr-trace-id` is never adopted), and `cost` / `costStatus` (`x-nr-cost-status`: `'exact'`, `'unpriced'`, `'byok'`, or `'pending'` on streams).
+
 ## Audio and voice
 
 `speech()` (`POST /v1/audio/speech`) returns audio BYTES with the metadata attached, and `transcribe()` (`POST /v1/audio/transcriptions`) /
@@ -319,15 +328,15 @@ try {
 
 | Class | Code(s) | HTTP |
 |---|---|---|
-| `nRouterRequestError` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
+| `nRouterRequestError` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `max_output_tokens_too_small`, `context_ceiling_missing`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `payload_too_large`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
 | `nRouterGuardrailBlockedError` | `guardrail_blocked` | 400 |
-| `nRouterAuthenticationError` | `invalid_api_key`, `byok_credential_rejected` | 401 |
+| `nRouterAuthenticationError` | `invalid_api_key`, `company_sign_in_required`, `key_blocked`, `byok_credential_rejected` | 401 |
 | `nRouterCreditError` | `insufficient_credits`, `plan_allowance_exhausted`, `plan_required`, `insufficient_promo_credit`, `insufficient_hack_credit`, `byok_plan_required`, `card_required` | 402 |
 | `nRouterBudgetExceededError` | `budget_exceeded` | 402 |
 | `nRouterNotFoundError` | `model_not_found` | 404 |
 | `nRouterRateLimitError` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
-| `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `nRouterServiceError` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable`, `platform_maintenance`, `upstream_error` | 502 / 503 |
+| `nRouterError` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `key_model_not_allowed`, `org_web_search_disabled`, `not_found`, `byok_credential_unavailable`, `body_too_large`, `timeout`, anything newer than this SDK | 403 / 404 / 409 / 502 / 504 / — |
 | `nRouterTransportError` | never reached the gateway | — |
 
 Streams are typed too. A guardrail that withholds a streamed answer cannot change the

@@ -80,7 +80,16 @@ public sealed class NRouterError(
      */
     public val isRetryable: Boolean
         get() {
-            if (body?.status == 408 || body?.status == 425) return true
+            val status = body?.status
+            val code = body?.code
+            if (status == 408 || status == 504
+                || code == "body_too_large"
+                || code == "timeout"
+                || code == "waf_body_read_timeout"
+            ) {
+                return false
+            }
+            if (status == 425) return true
             return this is RateLimit || this is Service || this is Transport
         }
 
@@ -113,6 +122,9 @@ public sealed class NRouterError(
             "invalid_request",
             "input_too_large",
             "max_output_tokens_too_large",
+            "max_output_tokens_too_small",
+            "context_ceiling_missing",
+            "payload_too_large",
             "fallback_not_allowed",
             "guardrail_not_found",
             "guardrail_misconfigured",
@@ -131,7 +143,7 @@ public sealed class NRouterError(
             "waf_body_read_timeout",
             -> Request(body)
             "guardrail_blocked" -> GuardrailBlocked(body)
-            "invalid_api_key", "byok_credential_rejected" -> Authentication(body)
+            "invalid_api_key", "company_sign_in_required", "key_blocked", "byok_credential_rejected" -> Authentication(body)
             "insufficient_credits", "plan_allowance_exhausted", "plan_required",
             "insufficient_promo_credit", "insufficient_hack_credit",
             "byok_plan_required", "card_required",
@@ -141,73 +153,140 @@ public sealed class NRouterError(
             "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
             "byok_fair_use_exceeded",
             -> RateLimit(body)
-            "credit_check_failed", "service_unavailable", "rate_limit_unavailable" -> Service(body)
-            // 403 model deny lists, 403 key default host (only mode) refusals
-            // and 409 BYOK credential unavailable: no dedicated class, so
-            // Other carries the code and the status.
+            "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
+            "platform_maintenance", "upstream_error",
+            -> Service(body)
+            // 403 policy/permission refusals, 404 non-model not_found,
+            // 409 BYOK credential unavailable, 502 body_too_large, and
+            // 504 timeout: no dedicated class, so Other carries code + status.
             "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
             "model_not_on_key_host", "host_not_allowed_for_key",
+            "key_model_not_allowed", "org_web_search_disabled",
+            "not_found", "body_too_large", "timeout",
             "byok_credential_unavailable",
             -> Other(body)
-            null -> when (body.status) {
-                400 -> if (body.guardrails == "blocked" || body.type == "guardrail_blocked" || body.message.contains("guardrail", ignoreCase = true)) {
-                    GuardrailBlocked(body)
-                } else {
-                    Request(body)
+            null -> when {
+                body.type == "guardrail_blocked" -> GuardrailBlocked(body)
+                body.type == "service_unavailable" -> Service(body)
+                else -> when (body.status) {
+                    400 -> if (body.guardrails == "blocked" || body.message.contains("guardrail", ignoreCase = true)) {
+                        GuardrailBlocked(body)
+                    } else {
+                        Request(body)
+                    }
+                    405, 408, 413, 414, 415, 422, 431 -> Request(body)
+                    401 -> Authentication(body)
+                    // A permission or credential-state refusal with no code: Other keeps the status.
+                    403, 409 -> Other(body)
+                    // The gateway's own wording is the only discriminator, and it
+                    // is stable: GatewayError::{BudgetExceeded,
+                    // ScopedBudgetExceeded} both start their Display with "budget".
+                    402 -> if (body.message.trimStart().startsWith("budget", ignoreCase = true)) {
+                        BudgetExceeded(body)
+                    } else {
+                        Credit(body)
+                    }
+                    // Scoped to MODELS. A 404 is also a missing video job or an
+                    // unknown MCP server; calling those `model_not_found` is a
+                    // wrong answer with a confident code.
+                    404 -> if (body.message.contains("model", ignoreCase = true)) {
+                        NotFound(body)
+                    } else {
+                        Other(body)
+                    }
+                    429 -> RateLimit(body)
+                    502, 503 -> Service(body)
+                    504 -> Other(body)
+                    else -> Other(body)
                 }
-                405, 413, 414, 415, 422, 431 -> Request(body)
-                401 -> Authentication(body)
-                // A permission or credential-state refusal with no code: Other keeps the status.
-                403, 409 -> Other(body)
-                // The gateway's own wording is the only discriminator, and it
-                // is stable: GatewayError::{BudgetExceeded,
-                // ScopedBudgetExceeded} both start their Display with "budget".
-                402 -> if (body.message.trimStart().startsWith("budget", ignoreCase = true)) {
-                    BudgetExceeded(body)
-                } else {
-                    Credit(body)
-                }
-                // Scoped to MODELS. A 404 is also a missing video job, an
-                // unknown MCP server or an unknown agent run; calling those
-                // `model_not_found` is a wrong answer with a confident code.
-                404 -> if (body.message.contains("model", ignoreCase = true)) {
-                    NotFound(body)
-                } else {
-                    Other(body)
-                }
-                429 -> RateLimit(body)
-                502, 504 -> if (body.message.contains("too large", ignoreCase = true)) {
-                    Other(body)
-                } else {
-                    Service(body)
-                }
-                503 -> Service(body)
-                else -> Other(body)
             }
             else -> Other(body)
         }
 
         public const val MAX_RETRY_AFTER_SECONDS: Long = 86400L
 
+        private val RFC850_DATE_REGEX: Regex = Regex(
+            """^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+(\d{2}-[A-Za-z]{3}-\d{2}\s+\d{2}:\d{2}:\d{2})\s+(?:GMT|UTC)$"""
+        )
+        private val ASCTIME_DATE_REGEX: Regex = Regex(
+            """^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{2}:\d{2}:\d{2})\s+(\d{4})$"""
+        )
+        private val RFC850_FORMATTER: java.time.format.DateTimeFormatter =
+            java.time.format.DateTimeFormatter.ofPattern("dd-MMM-uu HH:mm:ss", java.util.Locale.US)
+                .withResolverStyle(java.time.format.ResolverStyle.STRICT)
+        private val ASCTIME_FORMATTER: java.time.format.DateTimeFormatter =
+            java.time.format.DateTimeFormatter.ofPattern("MMM d HH:mm:ss uuuu", java.util.Locale.US)
+                .withResolverStyle(java.time.format.ResolverStyle.STRICT)
+
         /**
          * Parses an RFC 9110 Retry-After header value (delta-seconds or HTTP-date).
          */
         @JvmStatic
-        public fun parseRetryAfter(raw: String?, nowEpochSeconds: Long = System.currentTimeMillis() / 1000): Long? {
+        public fun parseRetryAfter(raw: String?): Long? =
+            parseRetryAfter(raw, java.time.Instant.now())
+
+        /**
+         * Parses an RFC 9110 Retry-After header value relative to [nowEpochSeconds].
+         */
+        @JvmStatic
+        public fun parseRetryAfter(raw: String?, nowEpochSeconds: Long): Long? =
+            parseRetryAfter(raw, java.time.Instant.ofEpochSecond(nowEpochSeconds))
+
+        /**
+         * Parses an RFC 9110 Retry-After header value relative to [now] using ceil rounding.
+         */
+        @JvmStatic
+        public fun parseRetryAfter(raw: String?, now: java.time.Instant): Long? {
             if (raw.isNullOrBlank()) return null
             val trimmed = raw.trim()
             if (trimmed.all { it.isDigit() }) {
                 val seconds = trimmed.toLongOrNull() ?: return MAX_RETRY_AFTER_SECONDS
                 return seconds.coerceIn(0L, MAX_RETRY_AFTER_SECONDS)
             }
-            return try {
-                val formatter = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
-                val parsed = java.time.ZonedDateTime.parse(trimmed, formatter)
-                val diff = parsed.toEpochSecond() - nowEpochSeconds
-                if (diff <= 0) 0L else diff.coerceAtMost(MAX_RETRY_AFTER_SECONDS)
+            val parsedInstant = parseHttpDate(trimmed, now) ?: return null
+            val diffMs = parsedInstant.toEpochMilli() - now.toEpochMilli()
+            if (diffMs <= 0L) return 0L
+            val seconds = (diffMs + 999L) / 1000L
+            return seconds.coerceAtMost(MAX_RETRY_AFTER_SECONDS)
+        }
+
+        private fun parseHttpDate(trimmed: String, now: java.time.Instant): java.time.Instant? {
+            try {
+                val candidate = if (trimmed.endsWith(" UTC")) {
+                    trimmed.substring(0, trimmed.length - 3) + "GMT"
+                } else {
+                    trimmed
+                }
+                return java.time.ZonedDateTime.parse(
+                    candidate,
+                    java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME,
+                ).toInstant()
             } catch (_: Exception) {
-                null
             }
+
+            RFC850_DATE_REGEX.matchEntire(trimmed)?.let { m ->
+                return try {
+                    var dt = java.time.LocalDateTime.parse(m.groupValues[1], RFC850_FORMATTER)
+                    val nowYear = now.atZone(java.time.ZoneOffset.UTC).year
+                    if (dt.year - nowYear > 50) {
+                        dt = dt.minusYears(100)
+                    }
+                    dt.toInstant(java.time.ZoneOffset.UTC)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+
+            ASCTIME_DATE_REGEX.matchEntire(trimmed)?.let { m ->
+                return try {
+                    val normalized = "${m.groupValues[1]} ${m.groupValues[2]} ${m.groupValues[3]} ${m.groupValues[4]}"
+                    java.time.LocalDateTime.parse(normalized, ASCTIME_FORMATTER)
+                        .toInstant(java.time.ZoneOffset.UTC)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            return null
         }
 
         /**
@@ -275,7 +354,7 @@ private val META_KEY_REGEX: Regex = Regex("""LLM\|[A-Za-z0-9._|-]{8,}""")
 private val BEARER_REGEX: Regex = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*""")
 private val JWT_REGEX: Regex = Regex("""\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+""")
 private val NROUTER_KEY_REGEX: Regex = Regex("""\bsk-nrouter-[A-Za-z0-9._-]{4,}""")
-private val GENERIC_KEY_REGEX: Regex = Regex("""\bsk-[A-Za-z0-9._-]{6,}\b""")
+private val GENERIC_KEY_REGEX: Regex = Regex("""\bsk-[A-Za-z0-9._-]{6,}""")
 
 /** Redacts nRouter keys, provider API keys, Meta LLM|* keys, Bearer tokens, and JWTs to prevent credential leaks. */
 public fun redactKeys(input: String): String {

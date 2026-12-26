@@ -42,6 +42,20 @@ public object CompressionStatus {
     public fun parse(value: String?): String? = if (value != null && value in VALUES) value else null
 }
 
+/** Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`. */
+public object TraceLevel {
+    public const val OFF: String = "off"
+    public const val STAGES: String = "stages"
+    public const val VERBOSE: String = "verbose"
+
+    @JvmField
+    public val VALUES: List<String> = listOf(OFF, STAGES, VERBOSE)
+
+    /** Exact case-sensitive parser; returns null for absent or unrecognized canonical tokens. */
+    @JvmStatic
+    public fun parse(value: String?): String? = if (value != null && value in VALUES) value else null
+}
+
 /**
  * Per-request metadata carried on the `x-nr-*` response headers.
  *
@@ -63,11 +77,10 @@ public data class NRouterResponseMeta(
      */
     val latencyMs: Long? = null,
     /**
-     * The gateway's OpenTelemetry trace id, `null` when no valid trace exists.
+     * The gateway's own OpenTelemetry root trace id, `null` when no valid trace exists.
      *
-     * A caller may SEND `x-nr-trace-id` (and `x-nr-session-id`) to correlate
-     * its own spans; the gateway overwrites the response value with its own,
-     * so join on this rather than assuming it echoes what was sent.
+     * The gateway strips and never adopts an inbound caller `x-nr-trace-id` and
+     * always emits its own root trace id on responses.
      */
     val traceId: String? = null,
     /**
@@ -146,7 +159,7 @@ public data class NRouterResponseMeta(
     val host: String? = null,
 ) {
     /** True when the gateway priced this request exactly. */
-    val isPriced: Boolean get() = costStatus == "exact" && cost != null
+    val isPriced: Boolean get() = costStatus == "exact" && cost != null && cost.isFinite() && cost >= 0.0
 
     /** True when the response was served from the response cache. */
     val isCacheHit: Boolean get() = responseCache == "hit"
@@ -209,6 +222,22 @@ public data class NRouterResponseMeta(
             "x-nr-deprecation-notice",
         )
 
+        private val UNSIGNED_DECIMAL_REGEX: Regex = Regex("""^[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$""")
+        private val NON_ZERO_DIGIT_REGEX: Regex = Regex("""[1-9]""")
+
+        private fun parseMoney(raw: String?): Double? {
+            val trimmed = raw?.trim() ?: return null
+            if (trimmed.isEmpty() || !UNSIGNED_DECIMAL_REGEX.matches(trimmed)) return null
+            val parsed = trimmed.toDoubleOrNull() ?: return null
+            if (!parsed.isFinite() || parsed < 0.0) return null
+            if (parsed == 0.0) {
+                val expIdx = trimmed.indexOfFirst { it == 'e' || it == 'E' }
+                val significand = if (expIdx >= 0) trimmed.substring(0, expIdx) else trimmed
+                if (NON_ZERO_DIGIT_REGEX.containsMatchIn(significand)) return null
+            }
+            return parsed
+        }
+
         /**
          * Parse from anything that looks a header up by lowercase name.
          *
@@ -230,7 +259,7 @@ public data class NRouterResponseMeta(
                 // than a latency a caller should chart.
                 latencyMs = num("x-nr-latency-ms"),
                 traceId = lookup("x-nr-trace-id"),
-                cost = lookup("x-nr-request-cost")?.toDoubleOrNull(),
+                cost = parseMoney(lookup("x-nr-request-cost")),
                 costStatus = lookup("x-nr-cost-status"),
                 model = lookup("x-nr-model"),
                 host = lookup("x-nr-host"),

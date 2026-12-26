@@ -18,6 +18,7 @@ GUARDRAILS_FIELD = "nrouter_guardrails"
 OPTIMIZE_FIELD = "nrouter_optimize"
 COST_BAND_FIELD = "nrouter_cost_band"
 HOST_FIELD = "nrouter_host"
+TAGS_FIELD = "nrouter_tags"
 EXTRA_BODY_FIELDS = (
     PROMPT_TEMPLATE_ID_FIELD,
     PROMPT_VERSION_ID_FIELD,
@@ -29,6 +30,7 @@ EXTRA_BODY_FIELDS = (
     COST_BAND_FIELD,
     GUARDRAILS_FIELD,
     HOST_FIELD,
+    TAGS_FIELD,
 )
 
 #: The three strategies ``nrouter_optimize`` accepts, for ``nrouter/auto`` only
@@ -37,6 +39,19 @@ OPTIMIZE_VALUES = ("quality", "balanced", "cost")
 
 #: The three ceilings ``nrouter_cost_band`` accepts on cost-mode ``nrouter/auto``.
 COST_BAND_VALUES = ("low", "mid", "high")
+
+#: Wire header name for per-request trace detail cap (``off``, ``stages``, ``verbose``).
+TRACE_HEADER = "x-nr-trace"
+
+#: Wire header name for per-request stage-level trace emission cap (``off``, ``stages``, ``verbose``).
+TRACE_STAGES_HEADER = "x-nr-trace-stages"
+
+#: Canonical per-request trace detail cap tokens for ``x-nr-trace`` and ``x-nr-trace-stages``.
+TRACE_LEVEL_VALUES = ("off", "stages", "verbose")
+
+TraceLevel = Literal["off", "stages", "verbose"]
+
+_VALID_TRACE_WIRE_VALUES = frozenset({"off", "stages", "verbose", "0", "1", "true", "false"})
 
 #: Example host keys for ``nrouter_host`` / ``x-nr-host``. EXAMPLES, not the
 #: set: hosts are an open set that grows without an SDK release, so the SDK
@@ -67,6 +82,9 @@ _HOST_KEY = re.compile(r"[a-z0-9][a-z0-9_-]*")
 #: they actually set. A local refusal costs nothing and names the argument.
 MAX_FALLBACKS = 4
 MAX_GUARDRAILS = 8
+MAX_TAGS = 16
+MAX_TAG_KEY_BYTES = 64
+MAX_TAG_VALUE_BYTES = 256
 
 _TENANCY_KEYS = {"organizationid", "orgid", "teamid", "userid", "nrouterorg"}
 
@@ -114,6 +132,19 @@ def _names(value: Sequence[str], *, argument: str, ceiling: int) -> list[str]:
     return out
 
 
+def format_trace(value: TraceLevel | bool | str, option_name: str = "trace") -> str:
+    """Validate and format a trace detail cap for ``x-nr-trace`` or ``x-nr-trace-stages``."""
+    raw = str(value).lower() if isinstance(value, bool) else str(value).strip()
+    if "\r" in raw or "\n" in raw:
+        raise ValueError(f"{option_name} must not contain CRLF characters")
+    if raw not in _VALID_TRACE_WIRE_VALUES:
+        raise ValueError(
+            f"{option_name} must be one of 'off', 'stages', or 'verbose' "
+            f"(aliases: '0', '1', 'true', 'false'); got {raw!r}."
+        )
+    return raw
+
+
 def format_host(host: str) -> str:
     """Validate the SHAPE of a host key for ``nrouter_host`` or ``x-nr-host``.
 
@@ -133,6 +164,44 @@ def format_host(host: str) -> str:
     return host
 
 
+def _normalize_tags(tags: Mapping[str, str]) -> dict[str, str]:
+    if not isinstance(tags, Mapping):
+        raise _configuration_error(
+            "tags must be a mapping of string keys to string values; it maps onto "
+            "the gateway field nrouter_tags."
+        )
+    if len(tags) > MAX_TAGS:
+        raise _configuration_error(
+            f"tags carries {len(tags)} entries; the gateway accepts at most {MAX_TAGS} "
+            "tag pairs for nrouter_tags."
+        )
+    out: dict[str, str] = {}
+    for raw_key, raw_val in tags.items():
+        if not isinstance(raw_key, str) or not raw_key.strip():
+            raise _configuration_error(
+                "tags keys must be non-empty strings for nrouter_tags."
+            )
+        if not isinstance(raw_val, str):
+            raise _configuration_error(
+                f"tags[{raw_key!r}] must be a string for nrouter_tags."
+            )
+        key = raw_key.strip()
+        if "\r" in key or "\n" in key or "\r" in raw_val or "\n" in raw_val:
+            raise _configuration_error(
+                "tags must not contain carriage return or line feed characters."
+            )
+        if len(key.encode("utf-8")) > MAX_TAG_KEY_BYTES:
+            raise _configuration_error(
+                f"tags key {key!r} exceeds the {MAX_TAG_KEY_BYTES}-byte limit for nrouter_tags."
+            )
+        if len(raw_val.encode("utf-8")) > MAX_TAG_VALUE_BYTES:
+            raise _configuration_error(
+                f"tags[{key!r}] value exceeds the {MAX_TAG_VALUE_BYTES}-byte limit for nrouter_tags."
+            )
+        out[key] = raw_val
+    return out
+
+
 def build_extra_body(
     *,
     prompt_template_id: str | None = None,
@@ -145,6 +214,7 @@ def build_extra_body(
     optimize: Literal["quality", "balanced", "cost"] | None = None,
     cost_band: Literal["low", "mid", "high"] | None = None,
     host: HostName | None = None,
+    tags: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Map Python options to the exact nRouter gateway body fields.
 
@@ -238,6 +308,10 @@ def build_extra_body(
         )
     if host is not None:
         extra[HOST_FIELD] = format_host(host)
+    if tags is not None:
+        normalized_tags = _normalize_tags(tags)
+        if normalized_tags:
+            extra[TAGS_FIELD] = normalized_tags
     return extra
 
 

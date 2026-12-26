@@ -98,6 +98,8 @@ pub struct Client {
     tags: Option<String>,
     compress: Option<String>,
     host: Option<String>,
+    trace: Option<String>,
+    trace_stages: Option<String>,
 }
 
 impl std::fmt::Debug for Client {
@@ -112,6 +114,8 @@ impl std::fmt::Debug for Client {
             .field("tags", &self.tags)
             .field("compress", &self.compress)
             .field("host", &self.host)
+            .field("trace", &self.trace)
+            .field("trace_stages", &self.trace_stages)
             .finish_non_exhaustive()
     }
 }
@@ -261,6 +265,8 @@ impl Client {
             tags: None,
             compress: None,
             host: None,
+            trace: None,
+            trace_stages: None,
         })
     }
 
@@ -279,7 +285,9 @@ impl Client {
         Ok(self)
     }
 
-    /// Configure a distributed trace ID to forward on outgoing requests.
+    /// Configure a client-side trace ID forwarded via `x-nr-trace-id` for caller sub-agent
+    /// propagation only. The gateway strips and never adopts inbound `x-nr-trace-id`, always
+    /// emitting its own root trace ID on responses.
     pub fn with_trace_id(mut self, trace_id: impl Into<String>) -> Result<Self, NRouterError> {
         let tid = trace_id.into();
         if tid.contains('\r') || tid.contains('\n') {
@@ -291,7 +299,8 @@ impl Client {
         Ok(self)
     }
 
-    /// Configure an upstream session ID to forward on outgoing requests.
+    /// Configure a multi-turn session ID forwarded via `x-nr-session-id` (any string up to
+    /// 256 bytes; powers the Sessions tab, never refused, forwarded upstream, echoed, or used as identity).
     pub fn with_session_id(mut self, session_id: impl Into<String>) -> Result<Self, NRouterError> {
         let sid = session_id.into();
         if sid.contains('\r') || sid.contains('\n') {
@@ -335,6 +344,27 @@ impl Client {
         Ok(self)
     }
 
+    /// Configure the per-request trace detail cap forwarded via `x-nr-trace`
+    /// (`"off"`, `"stages"`, or `"verbose"`). May lower, never raise, the organization's trace level.
+    pub fn with_trace(mut self, trace: impl Into<String>) -> Result<Self, NRouterError> {
+        let raw = trace.into();
+        let validated = crate::options::validate_trace_value(&raw, "trace")?;
+        self.trace = Some(validated);
+        Ok(self)
+    }
+
+    /// Configure the per-request stage-level trace emission cap forwarded via `x-nr-trace-stages`
+    /// (`"off"`, `"stages"`, or `"verbose"`). May lower, never raise, the organization's trace level.
+    pub fn with_trace_stages(
+        mut self,
+        trace_stages: impl Into<String>,
+    ) -> Result<Self, NRouterError> {
+        let raw = trace_stages.into();
+        let validated = crate::options::validate_trace_value(&raw, "trace_stages")?;
+        self.trace_stages = Some(validated);
+        Ok(self)
+    }
+
     pub fn trace_id(&self) -> Option<&str> {
         self.trace_id.as_deref()
     }
@@ -353,6 +383,14 @@ impl Client {
 
     pub fn host(&self) -> Option<&str> {
         self.host.as_deref()
+    }
+
+    pub fn trace(&self) -> Option<&str> {
+        self.trace.as_deref()
+    }
+
+    pub fn trace_stages(&self) -> Option<&str> {
+        self.trace_stages.as_deref()
     }
 
     /// Override the underlying HTTP client — proxy, timeout, connection pool.
@@ -777,6 +815,12 @@ impl Client {
         if let Some(ref host) = self.host {
             req = req.header("x-nr-host", host);
         }
+        if let Some(ref trace) = self.trace {
+            req = req.header(crate::options::TRACE_HEADER, trace);
+        }
+        if let Some(ref trace_stages) = self.trace_stages {
+            req = req.header(crate::options::TRACE_STAGES_HEADER, trace_stages);
+        }
         req
     }
 
@@ -1018,6 +1062,18 @@ fn is_known_error_code(code: &str) -> bool {
             | "waf_body_too_large"
             | "waf_body_too_complex"
             | "waf_body_read_timeout"
+            | "body_too_large"
+            | "company_sign_in_required"
+            | "context_ceiling_missing"
+            | "key_blocked"
+            | "key_model_not_allowed"
+            | "max_output_tokens_too_small"
+            | "not_found"
+            | "org_web_search_disabled"
+            | "payload_too_large"
+            | "platform_maintenance"
+            | "timeout"
+            | "upstream_error"
     )
 }
 

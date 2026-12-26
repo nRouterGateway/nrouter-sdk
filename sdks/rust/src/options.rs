@@ -14,7 +14,8 @@ pub const GUARDRAILS_FIELD: &str = "nrouter_guardrails";
 pub const OPTIMIZE_FIELD: &str = "nrouter_optimize";
 pub const COST_BAND_FIELD: &str = "nrouter_cost_band";
 pub const HOST_FIELD: &str = "nrouter_host";
-pub const EXTRA_BODY_FIELDS: [&str; 10] = [
+pub const TAGS_FIELD: &str = "nrouter_tags";
+pub const EXTRA_BODY_FIELDS: [&str; 11] = [
     PROMPT_TEMPLATE_ID_FIELD,
     PROMPT_VERSION_ID_FIELD,
     PROMPT_VARIABLES_FIELD,
@@ -25,11 +26,69 @@ pub const EXTRA_BODY_FIELDS: [&str; 10] = [
     COST_BAND_FIELD,
     GUARDRAILS_FIELD,
     HOST_FIELD,
+    TAGS_FIELD,
 ];
 
 pub const MAX_FALLBACKS: usize = 4;
 pub const MAX_GUARDRAILS: usize = 8;
+pub const MAX_TAGS: usize = 16;
+pub const MAX_TAG_KEY_BYTES: usize = 64;
+pub const MAX_TAG_VALUE_BYTES: usize = 256;
+/// Wire header name for per-request trace detail cap (`off` | `stages` | `verbose`).
+pub const TRACE_HEADER: &str = "x-nr-trace";
+/// Wire header name for per-request stage-level trace emission cap (`off` | `stages` | `verbose`).
+pub const TRACE_STAGES_HEADER: &str = "x-nr-trace-stages";
+/// Canonical per-request trace detail cap tokens for `x-nr-trace` and `x-nr-trace-stages`.
+pub const TRACE_LEVEL_VALUES: [&str; 3] = ["off", "stages", "verbose"];
 pub const OPTIMIZE_VALUES: [&str; 3] = ["quality", "balanced", "cost"];
+
+/// Canonical per-request trace detail cap for `x-nr-trace` and `x-nr-trace-stages`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TraceLevel {
+    Off,
+    Stages,
+    Verbose,
+}
+
+impl TraceLevel {
+    pub const ALL: [Self; 3] = [Self::Off, Self::Stages, Self::Verbose];
+
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Stages => "stages",
+            Self::Verbose => "verbose",
+        }
+    }
+}
+
+impl std::fmt::Display for TraceLevel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl From<TraceLevel> for String {
+    fn from(level: TraceLevel) -> Self {
+        level.as_str().to_string()
+    }
+}
+
+/// Validate a per-request trace detail cap value for `x-nr-trace` or `x-nr-trace-stages`.
+pub fn validate_trace_value(value: &str, option_name: &str) -> Result<String, NRouterError> {
+    if value.contains('\r') || value.contains('\n') {
+        return Err(NRouterError::Configuration(format!(
+            "{option_name} must not contain CRLF characters"
+        )));
+    }
+    let trimmed = value.trim();
+    match trimmed {
+        "off" | "stages" | "verbose" | "0" | "1" | "true" | "false" => Ok(trimmed.to_string()),
+        _ => Err(NRouterError::Configuration(format!(
+            "{option_name} must be one of \"off\", \"stages\", or \"verbose\" (aliases: \"0\", \"1\", \"true\", \"false\"); got {trimmed:?}"
+        ))),
+    }
+}
 pub const COST_BAND_VALUES: &[&str] = &["low", "mid", "high"];
 /// Example canonical upstream host keys accepted by `nrouter_host` and `x-nr-host`.
 /// The host set is open — `validate_host` checks shape (`^[a-z0-9][a-z0-9_-]*$`)
@@ -83,6 +142,9 @@ pub struct FeatureOptions {
     /// `"deepinfra"`, `"meta"`, `"typesafe"`, `"deepseek"`, `"mistral"`,
     /// `"groq"`, or `"together"`).
     pub host: Option<String>,
+    /// Custom spend tags sent as `nrouter_tags` (up to 16 pairs, key <= 64 UTF-8
+    /// bytes, value <= 256 UTF-8 bytes). Empty map is omitted.
+    pub tags: Option<std::collections::BTreeMap<String, String>>,
 }
 
 fn is_valid_host_key(host: &str) -> bool {
@@ -227,6 +289,47 @@ pub fn build_extra_body(opts: &FeatureOptions) -> Result<Map<String, Value>, NRo
     if let Some(host) = opts.host.as_deref() {
         validate_host(host)?;
         out.insert(HOST_FIELD.into(), Value::String(host.into()));
+    }
+    if let Some(tags) = &opts.tags {
+        if !tags.is_empty() {
+            if tags.len() > MAX_TAGS {
+                return Err(NRouterError::Configuration(format!(
+                    "tags carries {} entries; the gateway accepts at most {MAX_TAGS} tag pairs for nrouter_tags.",
+                    tags.len()
+                )));
+            }
+            let mut tag_map = Map::with_capacity(tags.len());
+            for (raw_key, val) in tags {
+                let key = raw_key.trim();
+                if key.is_empty() {
+                    return Err(NRouterError::Configuration(
+                        "tags contains an empty key; every key must be non-empty for nrouter_tags."
+                            .into(),
+                    ));
+                }
+                if key.contains('\r')
+                    || key.contains('\n')
+                    || val.contains('\r')
+                    || val.contains('\n')
+                {
+                    return Err(NRouterError::Configuration(
+                        "tags must not contain carriage return or line feed characters.".into(),
+                    ));
+                }
+                if key.len() > MAX_TAG_KEY_BYTES {
+                    return Err(NRouterError::Configuration(format!(
+                        "tags key \"{key}\" exceeds the {MAX_TAG_KEY_BYTES}-byte limit for nrouter_tags."
+                    )));
+                }
+                if val.len() > MAX_TAG_VALUE_BYTES {
+                    return Err(NRouterError::Configuration(format!(
+                        "tags[\"{key}\"] value exceeds the {MAX_TAG_VALUE_BYTES}-byte limit for nrouter_tags."
+                    )));
+                }
+                tag_map.insert(key.to_string(), Value::String(val.clone()));
+            }
+            out.insert(TAGS_FIELD.into(), Value::Object(tag_map));
+        }
     }
     Ok(out)
 }

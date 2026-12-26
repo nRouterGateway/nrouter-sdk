@@ -81,6 +81,39 @@ class NRouter {
   /// Request-body field for pinning the serving host (`nrouter_host`).
   static const String hostField = 'nrouter_host';
 
+  /// Wire header name for per-request trace detail cap (`off`, `stages`, or `verbose`).
+  static const String traceHeader = 'x-nr-trace';
+
+  /// Wire header name for per-request stage-level trace emission cap (`off`, `stages`, or `verbose`).
+  static const String traceStagesHeader = 'x-nr-trace-stages';
+
+  static const Set<String> _validTraceWireValues = {
+    'off',
+    'stages',
+    'verbose',
+    '0',
+    '1',
+    'true',
+    'false',
+  };
+
+  /// Validates a per-request trace detail cap for `x-nr-trace` or `x-nr-trace-stages`.
+  static String formatTrace(String value, {String optionName = 'trace'}) {
+    if (value.contains('\r') || value.contains('\n')) {
+      throw NRouterConfigurationError(
+        '$optionName must not contain CRLF characters',
+      );
+    }
+    final trimmed = value.trim();
+    if (!_validTraceWireValues.contains(trimmed)) {
+      throw NRouterConfigurationError(
+        '$optionName must be one of "off", "stages", or "verbose" '
+        '(aliases: "0", "1", "true", "false"); got "$trimmed".',
+      );
+    }
+    return trimmed;
+  }
+
   static final RegExp _hostKeyRegex = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
 
   /// Validates a lowercase host key for `nrouter_host` / `x-nr-host`
@@ -209,11 +242,17 @@ class NRouter {
     this.tags,
     this.compress,
     String? host,
+    String? trace,
+    String? traceStages,
   })  : _apiKey = validateApiKey(apiKey),
         baseUrl = _normalizeBaseUrl(baseUrl),
         _http = httpClient ?? http.Client(),
         _ownsClient = httpClient == null,
-        host = host == null ? null : formatHost(host) {
+        host = host == null ? null : formatHost(host),
+        trace = trace == null ? null : formatTrace(trace, optionName: 'trace'),
+        traceStages = traceStages == null
+            ? null
+            : formatTrace(traceStages, optionName: 'traceStages') {
     if (traceId != null && (traceId!.contains('\r') || traceId!.contains('\n'))) {
       throw NRouterConfigurationError('traceId must not contain CRLF characters');
     }
@@ -232,10 +271,12 @@ class NRouter {
   final http.Client _http;
   final bool _ownsClient;
 
-  /// Optional distributed trace ID forwarding to gateway.
+  /// Optional client-side trace ID for caller sub-agent propagation only.
+  /// The gateway strips and never adopts inbound `x-nr-trace-id`, always emitting its own root trace ID.
   final String? traceId;
 
-  /// Optional multi-turn session ID forwarding to gateway.
+  /// Optional multi-turn session ID forwarded via `x-nr-session-id` (any string up to 256 bytes;
+  /// powers Sessions tab, never refused, forwarded upstream, echoed, or used as identity).
   final String? sessionId;
 
   /// Optional request tags forwarding to gateway.
@@ -246,6 +287,12 @@ class NRouter {
 
   /// Optional host pin forwarded via `x-nr-host`.
   final String? host;
+
+  /// Optional per-request trace detail cap forwarded via `x-nr-trace` (`off`, `stages`, or `verbose`).
+  final String? trace;
+
+  /// Optional per-request stage-level trace cap forwarded via `x-nr-trace-stages` (`off`, `stages`, or `verbose`).
+  final String? traceStages;
 
   /// Whole-request ceiling applied to buffered JSON and multipart calls.
   final Duration timeout;
@@ -265,6 +312,8 @@ class NRouter {
       if (tags != null) 'x-nr-tags': tags!,
       if (compress != null) 'x-nr-compress': compress!,
       if (host != null) 'x-nr-host': host!,
+      if (trace != null) traceHeader: trace!,
+      if (traceStages != null) traceStagesHeader: traceStages!,
       if (extra != null) ...extra,
     };
   }
@@ -1046,18 +1095,28 @@ bool _knownErrorCode(String code) => const {
       'invalid_request',
       'guardrail_blocked',
       'invalid_api_key',
+      'company_sign_in_required',
+      'key_blocked',
       'insufficient_credits',
       'budget_exceeded',
       'plan_allowance_exhausted',
       'plan_required',
       'model_not_found',
+      'not_found',
       'rate_limit_exceeded',
       'tpm_limit_exceeded',
       'credit_check_failed',
       'service_unavailable',
       'rate_limit_unavailable',
+      'platform_maintenance',
+      'upstream_error',
+      'body_too_large',
+      'timeout',
       'input_too_large',
       'max_output_tokens_too_large',
+      'max_output_tokens_too_small',
+      'context_ceiling_missing',
+      'payload_too_large',
       'fallback_not_allowed',
       'guardrail_not_found',
       'guardrail_misconfigured',
@@ -1072,6 +1131,8 @@ bool _knownErrorCode(String code) => const {
       'model_denied_by_key',
       'model_not_on_key_host',
       'host_not_allowed_for_key',
+      'key_model_not_allowed',
+      'org_web_search_disabled',
       'byok_plan_required',
       'card_required',
       'byok_fair_use_exceeded',
