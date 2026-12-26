@@ -43,13 +43,10 @@ const SPEC = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8')) as {
 // Case 3 — the nine spec codes, asserted against the spec file.
 // ---------------------------------------------------------------------------
 
-test('the spec declares forty-four error codes including budget_exceeded, card_required, edge WAF, BYOK, key default host, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
-  // Thirty-two through budget_exceeded, card_required, cost_band_unsatisfiable
-  // and guardrail_misconfigured, the ten pre-authentication edge WAF
-  // request-shape refusal codes (waf_*), and the two key-default-host 403s.
+test('the spec declares fifty-six error codes including OWED_TO_SPEC, budget_exceeded, card_required, edge WAF, BYOK, key default host, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
   assert.strictEqual(
     Object.keys(SPEC.errors).length,
-    44,
+    56,
     'The gateway shipped a new code. Map it in ERROR_CLASS_BY_CODE and add it here.',
   );
   assert.strictEqual(ERROR_STATUS_BY_CODE.budget_exceeded, 402);
@@ -66,6 +63,24 @@ test('the spec declares forty-four error codes including budget_exceeded, card_r
   assert.strictEqual(ERROR_STATUS_BY_CODE.host_not_allowed_for_key, 403);
   assert.strictEqual(ERROR_CLASS_BY_CODE.model_not_on_key_host, nRouterError);
   assert.strictEqual(ERROR_CLASS_BY_CODE.host_not_allowed_for_key, nRouterError);
+  // 12 promoted OWED_TO_SPEC codes + P0 non-retryable double-bill guards:
+  assert.strictEqual(ERROR_STATUS_BY_CODE.body_too_large, 502);
+  assert.strictEqual(ERROR_CLASS_BY_CODE.body_too_large, nRouterError);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.company_sign_in_required, 401);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.context_ceiling_missing, 400);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.key_blocked, 401);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.key_model_not_allowed, 403);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.max_output_tokens_too_small, 400);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.not_found, 404);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.org_web_search_disabled, 403);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.payload_too_large, 413);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.platform_maintenance, 503);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.timeout, 504);
+  assert.strictEqual(ERROR_STATUS_BY_CODE.upstream_error, 502);
+  assert.strictEqual(isRetryable(createError('deadline', { code: 'timeout', status: 504 })), false);
+  assert.strictEqual(isRetryable(createError('upload timeout', { code: 'waf_body_read_timeout', status: 408 })), false);
+  assert.strictEqual(isRetryable(createError('oversized', { code: 'body_too_large', status: 502 })), false);
+  assert.strictEqual(isRetryable(createError('maintenance', { code: 'platform_maintenance', status: 503 })), true);
 });
 
 test('a 402 card_required (no card on file) classifies as non-retryable nRouterCreditError', () => {

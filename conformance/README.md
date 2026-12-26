@@ -7,7 +7,7 @@ gateway serving ten clients is only as correct as the one that drifted.
 This gate closes that gap. It reads `spec/nrouter-sdk-spec.json` — the source of
 truth under Rule #14 — and asserts every SDK's source encodes the same base URL,
 environment variable, key prefix, every `x-nr-*` header and every error code.
-It reports and enforces all **150 route-ownership cells** (15 routes × 10 SDKs):
+It reports and enforces all **160 route-ownership cells** (16 `/v1/*` routes × 10 SDKs), plus 3 non-`/v1` service routes (`GET /capabilities`, `GET|POST|DELETE /mcp`, `GET|POST|DELETE /mcp/{server_id}`) for **19 total customer serving routes**:
 seven first-party transports must carry a native helper with the spec's exact
 path and HTTP verb; Android must prove its endpoint-specific Kotlin delegation;
 and the JS/Python hybrid clients must prove each route's native helper or their
@@ -30,7 +30,7 @@ No toolchains needed — it reads source text, so it runs anywhere.
 
 ## Why source text and not imports
 
-Importing each SDK would need nine toolchains installed, and the ones that were
+Importing each SDK would need ten toolchains installed, and the ones that were
 missing would be **skipped**. A skipped check reads as a pass, which is the
 exact failure mode this gate exists to prevent. A missing source file is
 therefore an error here, not a skip — the self-test asserts that.
@@ -55,7 +55,7 @@ wrong field.
 
 Both gaps are covered per SDK by that SDK's own suite — `each gateway code maps
 to its type`, the codeless-status tests, and the metadata parsing tests, every
-one mutation-checked. This gate covers what those cannot: that all nine agree
+one mutation-checked. This gate covers what those cannot: that all ten agree
 with each other. Neither replaces the other.
 
 ## Delegation, stated rather than silent

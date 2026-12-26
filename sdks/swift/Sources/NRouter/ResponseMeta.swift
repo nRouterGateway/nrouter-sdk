@@ -138,6 +138,24 @@ public struct NRouterResponseMeta: Equatable, Sendable {
 
     public init() {}
 
+    private static func parseMoney(_ raw: String?) -> Double? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              trimmed.range(of: #"^[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$"#, options: .regularExpression) != nil,
+              let parsed = Double(trimmed),
+              parsed.isFinite,
+              parsed >= 0.0 else {
+            return nil
+        }
+        if parsed == 0.0 {
+            let significand = trimmed.split(whereSeparator: { $0 == "e" || $0 == "E" }).first.map(String.init) ?? trimmed
+            if significand.contains(where: { $0 >= "1" && $0 <= "9" }) {
+                return nil
+            }
+        }
+        return parsed
+    }
+
     /// Parse from anything that looks a header up by lowercase name.
     ///
     /// An unparseable numeric header stays `nil` rather than defaulting: a zero
@@ -157,7 +175,7 @@ public struct NRouterResponseMeta: Equatable, Sendable {
         // latency a caller should chart.
         latencyMs = int("x-nr-latency-ms")
         traceID = lookup("x-nr-trace-id")
-        cost = lookup("x-nr-request-cost").flatMap(Double.init)
+        cost = Self.parseMoney(lookup("x-nr-request-cost"))
         costStatus = lookup("x-nr-cost-status")
         model = lookup("x-nr-model")
         host = lookup("x-nr-host")
@@ -203,7 +221,12 @@ public struct NRouterResponseMeta: Equatable, Sendable {
     }
 
     /// True when the gateway priced this request exactly.
-    public var isPriced: Bool { costStatus == "exact" && cost != nil }
+    public var isPriced: Bool {
+        guard costStatus == "exact", let cost, cost.isFinite, cost >= 0.0 else {
+            return false
+        }
+        return true
+    }
 
     /// Exact case-sensitive parsed value of `x-nr-guardrails`, or `nil` when absent or unknown.
     public var guardrailStatus: GuardrailStatus? {

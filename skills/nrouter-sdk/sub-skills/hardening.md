@@ -71,18 +71,7 @@ calls (see `testing.md`), and only surfaces the posture so the caller can choose
 content block sends callers to change content nothing objected to. That header is the only thing
 separating a guardrail-capacity 503 from any other.
 
-⚠️ **The spec'd codes are well aligned. The UNDOCUMENTED statuses are not.** 502 and 504 are
-ordinary gateway outcomes — the gateway maps upstream and sandbox failures to 502 — and the spec
-documents neither, so the gate cannot see them. Whenever you touch classification, check your SDK's
-dispatch for an explicit 502/504 arm and decide deliberately between these three, because all three
-exist across the ten today:
-
-- **Service + a "response too large" carve-out** — retryable, *except* when the message says the
-  upstream response was too large, which is permanent and must not be retried. This is the correct
-  target shape.
-- **Service, always** — retries a permanent failure forever.
-- **No arm at all** — falls through to a non-retryable generic class, so a genuinely transient
-  upstream blip is never retried.
+⚠️ **502, 504, and 408 retryability is a double-bill hazard.** All 56 live gateway error codes are now published in `spec/nrouter-sdk-spec.json` (zero `OWED_TO_SPEC` debt), including `upstream_error` (502, `nRouterServiceError`), `body_too_large` (502, `nRouterError`, permanent/non-retryable by `code`), `timeout` (504, `nRouterError`, **never retryable on billed POST** because the gateway may already have reserved/settled upstream work), and `waf_body_read_timeout` (408, `nRouterRequestError`, non-retryable). Always classify non-retryability on explicit `code` (`body_too_large`, `timeout`, `waf_body_read_timeout`) rather than brittle message substring matches, and never auto-retry a billed `POST` call inside any SDK.
 
 And the worst case: an SDK with no branch at all may return the **raw vendor exception**, so a
 caller writing `except nRouterError:` catches nothing. Any SDK wrapping a vendor client must

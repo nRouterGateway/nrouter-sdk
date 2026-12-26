@@ -1067,22 +1067,32 @@ private fun streamDelta(raw: JSONObject): String {
     return choice.optJSONObject("delta")?.optString("content").orEmpty()
 }
 
-private fun isKnownStreamErrorCode(code: String): Boolean = code in setOf(
+private val KNOWN_ERROR_CODES: Set<String> = setOf(
     "invalid_request",
     "guardrail_blocked",
     "invalid_api_key",
+    "company_sign_in_required",
+    "key_blocked",
     "insufficient_credits",
     "budget_exceeded",
     "plan_allowance_exhausted",
     "plan_required",
     "model_not_found",
+    "not_found",
     "rate_limit_exceeded",
     "tpm_limit_exceeded",
     "credit_check_failed",
     "service_unavailable",
     "rate_limit_unavailable",
+    "platform_maintenance",
+    "upstream_error",
+    "body_too_large",
+    "timeout",
     "input_too_large",
     "max_output_tokens_too_large",
+    "max_output_tokens_too_small",
+    "context_ceiling_missing",
+    "payload_too_large",
     "fallback_not_allowed",
     "guardrail_not_found",
     "guardrail_misconfigured",
@@ -1097,6 +1107,8 @@ private fun isKnownStreamErrorCode(code: String): Boolean = code in setOf(
     "model_denied_by_key",
     "model_not_on_key_host",
     "host_not_allowed_for_key",
+    "key_model_not_allowed",
+    "org_web_search_disabled",
     "byok_plan_required",
     "card_required",
     "byok_fair_use_exceeded",
@@ -1113,6 +1125,8 @@ private fun isKnownStreamErrorCode(code: String): Boolean = code in setOf(
     "waf_body_too_complex",
     "waf_body_read_timeout",
 )
+
+private fun isKnownStreamErrorCode(code: String): Boolean = code in KNOWN_ERROR_CODES
 
 // Android's platform org.json does not normalize Kotlin collections the same
 // way as the JVM artifact: JSONObject.put("messages", listOf(...)) can encode

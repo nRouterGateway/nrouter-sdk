@@ -1018,6 +1018,18 @@ fn is_known_error_code(code: &str) -> bool {
             | "waf_body_too_large"
             | "waf_body_too_complex"
             | "waf_body_read_timeout"
+            | "body_too_large"
+            | "company_sign_in_required"
+            | "context_ceiling_missing"
+            | "key_blocked"
+            | "key_model_not_allowed"
+            | "max_output_tokens_too_small"
+            | "not_found"
+            | "org_web_search_disabled"
+            | "payload_too_large"
+            | "platform_maintenance"
+            | "timeout"
+            | "upstream_error"
     )
 }
 

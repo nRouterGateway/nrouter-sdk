@@ -466,19 +466,31 @@ class nRouterServiceError(nRouterError):
 def is_retryable(err: Exception | Any) -> bool:
     """Whether retrying could plausibly succeed.
 
-    True for rate limits, service errors, transport/timeout errors, and transient HTTP status codes (408, 425, 429, 502, 503, 504),
-    except when cancelled/aborted, configuration errors, or when response was too large.
+    True for rate limits, transient service errors (502/503), transport errors, and 425 Too Early.
+    Never retries cancelled/aborted errors, configuration errors, 504 timeout (double-bill hazard),
+    408 waf_body_read_timeout, or body_too_large.
     """
     err_cls = getattr(err, "__class__", None)
     cls_name = err_cls.__name__ if err_cls else ""
     if "cancel" in cls_name.lower() or "abort" in cls_name.lower():
         return False
 
-    msg = getattr(err, "message", None) or str(err)
-    if "too large" in str(msg).lower():
+    if isinstance(err, nRouterConfigurationError):
         return False
 
-    if isinstance(err, (nRouterRateLimitError, nRouterServiceError, ConnectionError, TimeoutError)):
+    code = getattr(err, "code", None)
+    status = getattr(err, "status_code", None)
+    if code in ("timeout", "waf_body_read_timeout", "body_too_large") or status in (408, 504):
+        return False
+
+    if isinstance(err, nRouterError):
+        if isinstance(err, (nRouterRateLimitError, nRouterServiceError)):
+            return True
+        if status == 425:
+            return True
+        return False
+
+    if isinstance(err, (ConnectionError, TimeoutError)):
         return True
     if err_cls is not None and any(
         base.__name__
@@ -497,8 +509,7 @@ def is_retryable(err: Exception | Any) -> bool:
         for base in getattr(err_cls, "__mro__", ())
     ):
         return True
-    status = getattr(err, "status_code", None)
-    if status in (408, 425, 429, 502, 503, 504):
+    if status in (425, 429, 502, 503):
         return True
     return False
 

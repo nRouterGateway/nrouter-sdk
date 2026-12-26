@@ -61,7 +61,19 @@ NROUTER_ERROR_CLASSES <- c(
   waf_unsupported_media_type = "nrouter_request_error",
   waf_body_too_large       = "nrouter_request_error",
   waf_body_too_complex     = "nrouter_request_error",
-  waf_body_read_timeout    = "nrouter_request_error"
+  waf_body_read_timeout    = "nrouter_request_error",
+  body_too_large           = "nrouter_other_error",
+  company_sign_in_required = "nrouter_authentication_error",
+  context_ceiling_missing  = "nrouter_request_error",
+  key_blocked              = "nrouter_authentication_error",
+  key_model_not_allowed    = "nrouter_other_error",
+  max_output_tokens_too_small = "nrouter_request_error",
+  not_found                = "nrouter_other_error",
+  org_web_search_disabled  = "nrouter_other_error",
+  payload_too_large        = "nrouter_request_error",
+  platform_maintenance     = "nrouter_service_error",
+  timeout                  = "nrouter_other_error",
+  upstream_error           = "nrouter_service_error"
 )
 
 NROUTER_STATUS_CLASSES <- c(
@@ -71,7 +83,7 @@ NROUTER_STATUS_CLASSES <- c(
   "403" = "nrouter_other_error",
   "404" = "nrouter_not_found_error",
   "405" = "nrouter_request_error",
-  "408" = "nrouter_transport_error",
+  "408" = "nrouter_request_error",
   "409" = "nrouter_other_error",
   "413" = "nrouter_request_error",
   "414" = "nrouter_request_error",
@@ -82,7 +94,7 @@ NROUTER_STATUS_CLASSES <- c(
   "431" = "nrouter_request_error",
   "502" = "nrouter_service_error",
   "503" = "nrouter_service_error",
-  "504" = "nrouter_service_error"
+  "504" = "nrouter_other_error"
 )
 
 # Classes a retry could plausibly clear. Every other 4xx names something
@@ -155,7 +167,7 @@ nrouter_condition <- function(message, code = NULL, status = NULL,
       # A 404 is also a missing video job, MCP server or agent run; calling
       # those model_not_found is a wrong answer with a confident code on it.
       "nrouter_other_error"
-    } else if (as.character(status) %in% c("502", "504") &&
+    } else if (identical(as.character(status), "502") &&
                grepl("too large", message, ignore.case = TRUE)) {
       # UpstreamBodyTooLarge is permanent and must not be retried.
       "nrouter_other_error"
@@ -227,7 +239,15 @@ nrouter_transport_condition <- function(message) {
 #' @return \code{TRUE} when retrying the identical request could succeed.
 #' @export
 nrouter_is_retryable <- function(cond) {
-  if (!is.null(cond$status) && cond$status %in% c(408, 425)) {
+  # Never retry 504 timeout (double-bill hazard on POST), 408 waf_body_read_timeout,
+  # or body_too_large (deterministic oversized upstream response).
+  if (!is.null(cond$code) && cond$code %in% c("timeout", "waf_body_read_timeout", "body_too_large")) {
+    return(FALSE)
+  }
+  if (!is.null(cond$status) && cond$status %in% c(408, 504)) {
+    return(FALSE)
+  }
+  if (!is.null(cond$status) && cond$status %in% c(425)) {
     return(TRUE)
   }
   any(class(cond) %in% NROUTER_RETRYABLE)
@@ -260,14 +280,25 @@ nrouter_parse_retry_after <- function(raw, now = Sys.time()) {
     val <- max(0, min(val, NROUTER_MAX_RETRY_AFTER_SECONDS))
     return(as.integer(val))
   }
-  parsed_date <- tryCatch(
-    as.POSIXct(trimmed, format = "%a, %d %b %Y %H:%M:%S GMT", tz = "GMT"),
-    error = function(e) NA
-  )
-  if (is.na(parsed_date)) {
+  # Strict RFC 9110 HTTP-date forms only (IMF-fixdate, RFC 850, asctime).
+  # Never fall back to lenient as.POSIXct(trimmed), which can parse malformed
+  # strings like "12.5" or "2020" as past dates and return 0L (hot-loop hazard).
+  parsed_date <- as.POSIXct(NA)
+  if (grepl("^[A-Za-z]{3},\\s+[0-9]{2}\\s+[A-Za-z]{3}\\s+[0-9]{4}\\s+[0-9]{2}:[0-9]{2}:[0-9]{2}\\s+(GMT|UTC)$", trimmed)) {
+    normalized <- sub("\\s+UTC$", " GMT", trimmed)
     parsed_date <- tryCatch(
-      as.POSIXct(trimmed, tz = "GMT"),
-      error = function(e) NA
+      as.POSIXct(normalized, format = "%a, %d %b %Y %H:%M:%S GMT", tz = "GMT"),
+      error = function(e) as.POSIXct(NA)
+    )
+  } else if (grepl("^[A-Za-z]{6,9},\\s+[0-9]{2}-[A-Za-z]{3}-[0-9]{2}\\s+[0-9]{2}:[0-9]{2}:[0-9]{2}\\s+GMT$", trimmed)) {
+    parsed_date <- tryCatch(
+      as.POSIXct(trimmed, format = "%A, %d-%b-%y %H:%M:%S GMT", tz = "GMT"),
+      error = function(e) as.POSIXct(NA)
+    )
+  } else if (grepl("^[A-Za-z]{3}\\s+[A-Za-z]{3}\\s+[ 0-9][0-9]\\s+[0-9]{2}:[0-9]{2}:[0-9]{2}\\s+[0-9]{4}$", trimmed)) {
+    parsed_date <- tryCatch(
+      as.POSIXct(trimmed, format = "%a %b %d %H:%M:%S %Y", tz = "GMT"),
+      error = function(e) as.POSIXct(NA)
     )
   }
   if (is.na(parsed_date)) {
@@ -327,7 +358,7 @@ nrouter_redact_keys <- function(s) {
   masked <- gsub("\\bBearer\\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", masked, ignore.case = TRUE, perl = TRUE)
   masked <- gsub("\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]+", "[REDACTED_JWT]", masked, perl = TRUE)
   masked <- gsub("\\bsk-nrouter-[A-Za-z0-9._-]{4,}", "sk-nrouter-***", masked)
-  gsub("\\bsk-(?!nrouter)[A-Za-z0-9._-]{5,}\\b", "sk-***", masked, perl = TRUE)
+  gsub("\\bsk-(?!nrouter)[A-Za-z0-9._-]{5,}", "sk-***", masked, perl = TRUE)
 }
 
 #' Format an nRouter condition into a log-safe diagnostic string

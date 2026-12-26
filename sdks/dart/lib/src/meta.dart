@@ -229,7 +229,7 @@ class NRouterResponseMeta {
       // a caller should chart.
       latencyMs: asInt('x-nr-latency-ms'),
       traceId: get('x-nr-trace-id'),
-      cost: rawCost == null ? null : double.tryParse(rawCost),
+      cost: _parseMoney(rawCost),
       costStatus: get('x-nr-cost-status'),
       model: get('x-nr-model'),
       host: get('x-nr-host'),
@@ -258,7 +258,8 @@ class NRouterResponseMeta {
   }
 
   /// True when the gateway priced this request (`costStatus == 'exact'`).
-  bool get isPriced => cost != null && costStatus == 'exact';
+  bool get isPriced =>
+      cost != null && cost!.isFinite && cost! >= 0 && costStatus == 'exact';
 
   bool get isCacheHit => responseCache == 'hit';
   bool get isCacheMiss => responseCache == 'miss';
@@ -283,6 +284,24 @@ class NRouterResponseMeta {
     }
     return BudgetWarningInfo(scope: scope, spend: spend, ceiling: ceiling);
   }
+}
+
+final _unsignedDecimalRegex =
+    RegExp(r'^[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$');
+final _nonZeroDigitRegex = RegExp(r'[1-9]');
+
+double? _parseMoney(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || !_unsignedDecimalRegex.hasMatch(trimmed)) return null;
+  final parsed = double.tryParse(trimmed);
+  if (parsed == null || !parsed.isFinite || parsed < 0) return null;
+  if (parsed == 0) {
+    final expIdx = trimmed.indexOf(RegExp(r'[eE]'));
+    final significand = expIdx >= 0 ? trimmed.substring(0, expIdx) : trimmed;
+    if (_nonZeroDigitRegex.hasMatch(significand)) return null;
+  }
+  return parsed;
 }
 
 class BudgetWarningInfo {

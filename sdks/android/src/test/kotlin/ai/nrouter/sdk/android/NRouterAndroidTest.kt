@@ -646,4 +646,30 @@ class NRouterAndroidTest {
         assertNull(CompressionStatus.parse("Applied"))
         assertNull(CompressionStatus.parse("unknown"))
     }
+
+    @Test
+    fun `Android formatUserMessage handles new OWED_TO_SPEC codes and buildExtraBody maps nrouter_tags`() {
+        val sso = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("sso required", code = "company_sign_in_required", status = 401),
+        )
+        assertTrue(sso is NRouterError.Authentication)
+        assertTrue(NRouterAndroid.formatUserMessage(sso).contains("SSO", ignoreCase = true))
+
+        val timeout = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("timed out", code = "timeout", status = 504),
+        )
+        assertFalse(timeout.isRetryable)
+        assertTrue(NRouterAndroid.formatUserMessage(timeout).contains("timed out", ignoreCase = true))
+
+        val maint = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody("maintenance", code = "platform_maintenance", status = 503),
+        )
+        assertTrue(maint.isRetryable)
+        assertTrue(NRouterAndroid.formatUserMessage(maint).contains("maintenance", ignoreCase = true))
+
+        val extra = NRouterAndroid.buildExtraBody(
+            NRouterFeatureOptions(tags = mapOf("env" to "prod")),
+        )
+        assertEquals(mapOf("env" to "prod"), extra["nrouter_tags"])
+    }
 }

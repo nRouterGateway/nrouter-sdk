@@ -265,6 +265,7 @@ test('NO invented nrouter_ key can reach the wire', () => {
     optimize: 'quality',
     costBand: 'mid',
     host: 'azure',
+    tags: { env: 'prod' },
     cache: false,
   });
   for (const key of Object.keys(extra)) {
@@ -409,6 +410,7 @@ test('the emittable fields and the SPEC agree in BOTH directions', () => {
       optimize: 'cost',
       costBand: 'mid',
       host: 'azure',
+      tags: { env: 'prod' },
     }),
   ).sort();
   assert.deepEqual(

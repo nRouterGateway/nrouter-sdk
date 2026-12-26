@@ -904,3 +904,80 @@ fn error_debug_never_prints_raw_secrets() {
     assert!(config_dbg.contains("[REDACTED_JWT]"), "{config_dbg}");
     assert!(auth_dbg.contains("sk-***"), "{auth_dbg}");
 }
+
+#[test]
+fn q22_spec_codes_retry_safety_cost_guards_calendar_dates_and_tags() {
+    use nrouter::errors::{parse_retry_after_at, ErrorBody, NRouterError};
+    use nrouter::options::{build_extra_body, FeatureOptions};
+    use std::collections::BTreeMap;
+
+    let cases: &[(&str, u16, bool)] = &[
+        ("body_too_large", 502, false),
+        ("company_sign_in_required", 401, false),
+        ("context_ceiling_missing", 400, false),
+        ("key_blocked", 401, false),
+        ("key_model_not_allowed", 403, false),
+        ("max_output_tokens_too_small", 400, false),
+        ("not_found", 404, false),
+        ("org_web_search_disabled", 403, false),
+        ("payload_too_large", 413, false),
+        ("platform_maintenance", 503, true),
+        ("timeout", 504, false),
+        ("upstream_error", 502, true),
+        ("waf_body_read_timeout", 408, false),
+    ];
+    for &(code, status, retryable) in cases {
+        let err = NRouterError::from_code(ErrorBody {
+            message: format!("msg for {code}"),
+            code: Some(code.into()),
+            status: Some(status),
+            ..Default::default()
+        });
+        assert_eq!(
+            err.is_retryable(),
+            retryable,
+            "code={code} retryable mismatch"
+        );
+    }
+
+    // Rule #28 cost guards: NaN, inf, -inf, negative, 1e-999 underflow
+    for bad in ["NaN", "inf", "-inf", "-0.01", "1e-999"] {
+        let meta = ResponseMeta::from_lookup(|n| match n {
+            "x-nr-request-cost" => Some(bad.into()),
+            "x-nr-cost-status" => Some("exact".into()),
+            _ => None,
+        });
+        assert_eq!(meta.cost, None, "cost={bad} must be rejected");
+        assert!(!meta.is_priced(), "cost={bad} must not be priced");
+    }
+
+    // Calendar date validation in parse_http_date
+    assert_eq!(
+        parse_retry_after_at(Some("Fri, 31 Feb 2027 00:00:00 GMT"), 1_700_000_000),
+        None
+    );
+    assert_eq!(
+        parse_retry_after_at(Some("Mon, 29 Feb 2027 00:00:00 GMT"), 1_700_000_000),
+        None
+    );
+    assert!(parse_retry_after_at(Some("Tue, 29 Feb 2028 00:00:00 GMT"), 1_700_000_000).is_some());
+
+    // nrouter_tags option builder
+    let mut tags = BTreeMap::new();
+    tags.insert("env".to_string(), "prod".to_string());
+    let extra = build_extra_body(&FeatureOptions {
+        tags: Some(tags),
+        ..Default::default()
+    })
+    .expect("valid tags");
+    assert_eq!(extra["nrouter_tags"]["env"], "prod");
+    let mut too_many = BTreeMap::new();
+    for i in 0..17 {
+        too_many.insert(format!("k{i}"), "v".into());
+    }
+    assert!(build_extra_body(&FeatureOptions {
+        tags: Some(too_many),
+        ..Default::default()
+    })
+    .is_err());
+}

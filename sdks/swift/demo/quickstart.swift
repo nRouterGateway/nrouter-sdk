@@ -8,7 +8,7 @@
 // 4. Custom base URL & configuration
 //
 // Swift Package Manager:
-// .package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.2")
+// .package(url: "https://github.com/nRouterGateway/nrouter-sdk.git", from: "3.1.9")
 
 import Foundation
 import NRouter

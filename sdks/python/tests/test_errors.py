@@ -86,7 +86,7 @@ def status_error(
         (502, "upstream provider error", nRouterServiceError),
         (502, "the upstream response was too large to process", nRouterError),
         (503, "authentication is temporarily unavailable", nRouterServiceError),
-        (504, "gateway timeout", nRouterServiceError),
+        (504, "gateway timeout", nRouterError),
     ],
 )
 def test_each_status_maps_to_its_typed_error(status, message, expected):
@@ -1047,7 +1047,7 @@ def test_redact_keys_masks_bearer_and_jwt_idempotently():
     [
         (400, "<html>400 Bad Request: Bearer secret sk-nrouter-secret123456</html>", False),
         (405, "Method Not Allowed for Bearer secret sk-nrouter-secret123456", False),
-        (408, "<html>408 Request Timeout: Bearer secret sk-nrouter-secret123456</html>", True),
+        (408, "<html>408 Request Timeout: Bearer secret sk-nrouter-secret123456</html>", False),
         (413, "<html>413 Payload Too Large: Bearer secret sk-nrouter-secret123456</html>", False),
         (414, "URI Too Long: Bearer secret sk-nrouter-secret123456", False),
         (415, "Unsupported Media Type: Bearer secret sk-nrouter-secret123456", False),
@@ -1098,7 +1098,7 @@ def test_sync_client_non_json_waf_responses_raise_typed_request_error(
     [
         (400, "<html>400 Bad Request: Bearer secret sk-nrouter-secret123456</html>", False),
         (405, "Method Not Allowed for Bearer secret sk-nrouter-secret123456", False),
-        (408, "<html>408 Request Timeout: Bearer secret sk-nrouter-secret123456</html>", True),
+        (408, "<html>408 Request Timeout: Bearer secret sk-nrouter-secret123456</html>", False),
         (413, "<html>413 Payload Too Large: Bearer secret sk-nrouter-secret123456</html>", False),
         (414, "URI Too Long: Bearer secret sk-nrouter-secret123456", False),
         (415, "Unsupported Media Type: Bearer secret sk-nrouter-secret123456", False),
@@ -1435,3 +1435,59 @@ async def test_python_client_api_key_rotation_and_explicit_auth_override():
         override_client.nrouter_models.list()
 
     assert override_seen == ["Bearer caller-custom-token"]
+
+
+def test_q22_twelve_new_spec_codes_sse_and_cost_safety():
+    import json
+    from nroutersdk import is_retryable, nRouterConfigurationError, nRouterResponseMeta
+    from nroutersdk.client import parse_stream_frame
+    from nroutersdk._options import build_extra_body
+
+    cases = [
+        ("body_too_large", 502, nRouterError, False),
+        ("company_sign_in_required", 401, nRouterAuthenticationError, False),
+        ("context_ceiling_missing", 400, nRouterRequestError, False),
+        ("key_blocked", 401, nRouterAuthenticationError, False),
+        ("key_model_not_allowed", 403, nRouterError, False),
+        ("max_output_tokens_too_small", 400, nRouterRequestError, False),
+        ("not_found", 404, nRouterError, False),
+        ("org_web_search_disabled", 403, nRouterError, False),
+        ("payload_too_large", 413, nRouterRequestError, False),
+        ("platform_maintenance", 503, nRouterServiceError, True),
+        ("timeout", 504, nRouterError, False),
+        ("upstream_error", 502, nRouterServiceError, True),
+    ]
+    for code, status, expected_cls, expected_retry in cases:
+        with pytest.raises(expected_cls) as exc_info:
+            _maybe_raise_nrouter_error(status_error(status, f"msg for {code}", code=code))
+        assert type(exc_info.value) is expected_cls
+        assert exc_info.value.code == code
+        assert is_retryable(exc_info.value) is expected_retry
+
+    # Consolidated SSE error frame classifier handles model_not_found -> nRouterNotFoundError
+    with pytest.raises(nRouterNotFoundError) as sse_exc:
+        parse_stream_frame(
+            "error",
+            json.dumps({"error": {"code": "model_not_found", "message": "unknown model"}}),
+            nRouterResponseMeta(request_id="req-sse-404"),
+        )
+    assert sse_exc.value.code == "model_not_found"
+
+    # Rule #28 cost & integer safety: NaN, Infinity, -Infinity, negative, 1e-999 underflow
+    for bad in ("NaN", "Infinity", "-Infinity", "-1.0", "1e-999"):
+        meta = nRouterResponseMeta.from_headers(
+            {"x-nr-request-cost": bad, "x-nr-cost-status": "exact", "x-nr-input-tokens": "-5"}
+        )
+        assert meta.cost is None
+        assert meta.is_priced is False
+        assert meta.input_tokens is None
+
+    # nrouter_tags option builder validation
+    assert build_extra_body(tags={"env": "prod"}) == {"nrouter_tags": {"env": "prod"}}
+    assert build_extra_body(tags={}) == {}
+    with pytest.raises(nRouterConfigurationError):
+        build_extra_body(tags={f"k{i}": "v" for i in range(17)})
+    with pytest.raises(nRouterConfigurationError):
+        build_extra_body(tags={"k" * 65: "v"})
+    with pytest.raises(nRouterConfigurationError):
+        build_extra_body(tags={"k": "v" * 257})

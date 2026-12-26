@@ -234,7 +234,7 @@ def check_version_parity(root: Path = ROOT) -> list[str]:
 def check_readme_parity(root: Path = ROOT) -> list[str]:
     errors = []
     spec_path = root / "spec" / "nrouter-sdk-spec.json"
-    canonical_version = "3.1.2"
+    canonical_version = "3.1.9"
     if spec_path.is_file():
         try:
             canonical_version = json.loads(spec_path.read_text(encoding="utf-8")).get("version", canonical_version)
@@ -260,7 +260,7 @@ def check_readme_parity(root: Path = ROOT) -> list[str]:
             errors.append(f"sdks/{sdk}/README.md does not link to validation playbook")
 
         # Check for stale versions
-        for stale in ("3.0.0", "3.1.0"):
+        for stale in ("3.0.0", "3.1.0", "3.1.1", "3.1.2", "3.1.3", "3.1.4", "3.1.5", "3.1.6", "3.1.7", "3.1.8"):
             if stale != canonical_version and stale in text:
                 errors.append(f"sdks/{sdk}/README.md contains stale version {stale!r} (expected {canonical_version!r})")
 
@@ -288,8 +288,9 @@ def check_readme_parity(root: Path = ROOT) -> list[str]:
         root_text = root_readme.read_text(encoding="utf-8")
         if canonical_version not in root_text:
             errors.append(f"Root README.md does not reference canonical version {canonical_version!r}")
-        if "3.1.0 |" in root_text or "3.0.0 |" in root_text:
-            errors.append("Root README.md table contains stale version reference")
+        for stale in ("3.0.0", "3.1.0", "3.1.1", "3.1.2", "3.1.3", "3.1.4", "3.1.5", "3.1.6", "3.1.7", "3.1.8"):
+            if stale != canonical_version and f"{stale} |" in root_text:
+                errors.append(f"Root README.md table contains stale version reference {stale!r}")
 
     return errors
 
@@ -358,26 +359,26 @@ def self_test() -> int:
 
         # 4. Test version check bites
         (fake_root / "spec").mkdir()
-        (fake_root / "spec" / "nrouter-sdk-spec.json").write_text(json.dumps({"version": "3.1.2"}), encoding="utf-8")
+        (fake_root / "spec" / "nrouter-sdk-spec.json").write_text(json.dumps({"version": "3.1.9"}), encoding="utf-8")
         (fake_root / "sdks" / "go" / "VERSION").write_text("3.1.0", encoding="utf-8")
         assert check_version_parity(fake_root), "check_version_parity must fail on mismatched version"
-        (fake_root / "sdks" / "go" / "VERSION").write_text("3.1.2", encoding="utf-8")
+        (fake_root / "sdks" / "go" / "VERSION").write_text("3.1.9", encoding="utf-8")
 
         # 5. Test readme parity bites
         valid_readme = (
             "# nRouter SDK\n"
             + "x" * 250
             + "\n[demo/](demo/)\n[validation-playbook](docs/validation-playbook.md)\n"
-            + f"version 3.1.2\n{ROUTING_HEADING}\n{ROUTING_LINK}\nLicense: MIT\n"
+            + f"version 3.1.9\n{ROUTING_HEADING}\n{ROUTING_LINK}\nLicense: MIT\n"
         )
         for sdk in ALL_SDKS:
             r = fake_root / "sdks" / sdk / "README.md"
             r.write_text(valid_readme, encoding="utf-8")
-        (fake_root / "README.md").write_text("# Root\n3.1.2\n", encoding="utf-8")
+        (fake_root / "README.md").write_text("# Root\n3.1.9\n", encoding="utf-8")
         assert not check_readme_parity(fake_root), "check_readme_parity must pass on valid readmes"
 
         # Stale version in README must fail
-        (fake_root / "sdks" / "python" / "README.md").write_text(valid_readme + "version 3.1.0\n", encoding="utf-8")
+        (fake_root / "sdks" / "python" / "README.md").write_text(valid_readme + "version 3.1.2\n", encoding="utf-8")
         assert check_readme_parity(fake_root), "check_readme_parity must fail on stale version"
 
     print("[OK] check_sdk_parity self-test passed")

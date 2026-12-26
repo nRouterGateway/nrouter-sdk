@@ -113,11 +113,15 @@ impl NRouterError {
             | Some("waf_unsupported_media_type")
             | Some("waf_body_too_large")
             | Some("waf_body_too_complex")
-            | Some("waf_body_read_timeout") => Self::Request(body),
+            | Some("waf_body_read_timeout")
+            | Some("context_ceiling_missing")
+            | Some("max_output_tokens_too_small")
+            | Some("payload_too_large") => Self::Request(body),
             Some("guardrail_blocked") => Self::GuardrailBlocked(body),
-            Some("invalid_api_key") | Some("byok_credential_rejected") => {
-                Self::Authentication(body)
-            }
+            Some("invalid_api_key")
+            | Some("company_sign_in_required")
+            | Some("key_blocked")
+            | Some("byok_credential_rejected") => Self::Authentication(body),
             Some("insufficient_credits")
             | Some("plan_allowance_exhausted")
             | Some("plan_required")
@@ -133,16 +137,22 @@ impl NRouterError {
             | Some("byok_fair_use_exceeded") => Self::RateLimit(body),
             Some("credit_check_failed")
             | Some("service_unavailable")
-            | Some("rate_limit_unavailable") => Self::Service(body),
-            // 403 model deny lists, 403 key default host (`only` mode) refusals
-            // and 409 BYOK credential unavailable: no dedicated variant, so
-            // `Other` carries the code and the status.
+            | Some("rate_limit_unavailable")
+            | Some("platform_maintenance")
+            | Some("upstream_error") => Self::Service(body),
+            // 403/404/409/502/504 codes intentionally kept on Other (non-retryable;
+            // preserves exact code and status).
             Some("model_denied_by_org")
             | Some("model_denied_by_team")
             | Some("model_denied_by_key")
             | Some("model_not_on_key_host")
             | Some("host_not_allowed_for_key")
-            | Some("byok_credential_unavailable") => Self::Other(body),
+            | Some("byok_credential_unavailable")
+            | Some("body_too_large")
+            | Some("key_model_not_allowed")
+            | Some("not_found")
+            | Some("org_web_search_disabled")
+            | Some("timeout") => Self::Other(body),
             Some(_) => Self::Other(body),
             None => match body.status {
                 Some(400) => {
@@ -155,9 +165,8 @@ impl NRouterError {
                         Self::Request(body)
                     }
                 }
-                Some(405) | Some(413) | Some(414) | Some(415) | Some(422) | Some(431) => {
-                    Self::Request(body)
-                }
+                Some(405) | Some(408) | Some(413) | Some(414) | Some(415) | Some(422)
+                | Some(431) => Self::Request(body),
                 Some(401) => Self::Authentication(body),
                 // A permission or credential-state refusal with no code: no
                 // dedicated variant, so the base `Other` keeps the status.
@@ -189,13 +198,16 @@ impl NRouterError {
                     }
                 }
                 Some(429) => Self::RateLimit(body),
-                Some(502) | Some(504) => {
+                Some(502) => {
                     if body.message.to_lowercase().contains("too large") {
                         Self::Other(body)
                     } else {
                         Self::Service(body)
                     }
                 }
+                // Gateway deadline expired: never classify as retryable Service
+                // because a timed-out POST may already have executed and billed upstream.
+                Some(504) => Self::Other(body),
                 Some(503) => Self::Service(body),
                 _ => Self::Other(body),
             },
@@ -259,7 +271,16 @@ impl NRouterError {
     /// retry there burns quota and cannot change the answer.
     pub fn is_retryable(&self) -> bool {
         if let Some(body) = self.body() {
-            if matches!(body.status, Some(408) | Some(425)) {
+            // Never retry 504 timeout (double-bill hazard on POST), 408 waf_body_read_timeout,
+            // or body_too_large (deterministic oversized upstream response).
+            if matches!(
+                body.code.as_deref(),
+                Some("timeout" | "waf_body_read_timeout" | "body_too_large")
+            ) || matches!(body.status, Some(408 | 504))
+            {
+                return false;
+            }
+            if matches!(body.status, Some(425)) {
                 return true;
             }
         }
@@ -627,6 +648,15 @@ pub fn parse_retry_after_at(raw: Option<&str>, now_epoch: u64) -> Option<u64> {
 /// Honors `retry_after_seconds` as a server-mandated floor when present and > 0
 /// (bounded only by `MAX_RETRY_AFTER_SECONDS`, never clamped to `max_delay`, and jittered upward).
 /// Clamps `attempt` to 30 to prevent arithmetic overflow on `2^attempt`.
+fn random_unit_f64() -> f64 {
+    use std::collections::hash_map::RandomState;
+    use std::hash::BuildHasher;
+    // RandomState::new() draws fresh OS CSPRNG entropy per call, avoiding
+    // wall-clock subsec_nanos correlation across concurrent burst retries.
+    let bits = RandomState::new().hash_one(0u8);
+    ((bits >> 11) as f64) / ((1u64 << 53) as f64)
+}
+
 pub fn compute_jittered_backoff(
     attempt: u32,
     base_delay: std::time::Duration,
@@ -638,11 +668,7 @@ pub fn compute_jittered_backoff(
         if ra > 0 {
             let bounded_secs = ra.min(MAX_RETRY_AFTER_SECONDS);
             let retry_dur = std::time::Duration::from_secs(bounded_secs);
-            let nanos = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.subsec_nanos())
-                .unwrap_or(0);
-            let factor = 1.0 + 0.5 * ((nanos % 1000) as f64 / 1000.0);
+            let factor = 1.0 + 0.5 * random_unit_f64();
             return std::time::Duration::from_secs_f64(retry_dur.as_secs_f64() * factor);
         }
     }
@@ -650,12 +676,23 @@ pub fn compute_jittered_backoff(
     let mult = 1u64 << attempt;
     let raw = base_delay.saturating_mul(mult as u32);
     let capped = raw.min(max_delay);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.subsec_nanos())
-        .unwrap_or(0);
-    let factor = 0.5 + 0.5 * ((nanos % 1000) as f64 / 1000.0);
+    let factor = 0.5 + 0.5 * random_unit_f64();
     std::time::Duration::from_secs_f64(capped.as_secs_f64() * factor)
+}
+
+fn days_in_month(year: i64, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
 }
 
 fn parse_http_date(s: &str) -> Option<u64> {
@@ -693,7 +730,8 @@ fn parse_http_date(s: &str) -> Option<u64> {
     let hour: u32 = time_parts[0].parse().ok()?;
     let min: u32 = time_parts[1].parse().ok()?;
     let sec: u32 = time_parts[2].parse().ok()?;
-    if hour > 23 || min > 59 || sec > 60 || day == 0 || day > 31 {
+    let max_day = days_in_month(year, month);
+    if hour > 23 || min > 59 || sec > 60 || day == 0 || day > max_day {
         return None;
     }
     let days = days_from_civil(year, month, day)?;

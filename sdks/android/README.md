@@ -144,18 +144,18 @@ try {
 
 | Class | Code(s) | HTTP |
 |---|---|---|
-| `NRouterError.Request` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
+| `NRouterError.Request` | `invalid_request`, `input_too_large`, `max_output_tokens_too_large`, `max_output_tokens_too_small`, `context_ceiling_missing`, `payload_too_large`, `fallback_not_allowed`, `guardrail_not_found`, `guardrail_misconfigured`, `image_input_unsupported`, `pot_route_feature_unsupported`, `cost_band_unsatisfiable`, `waf_method_not_allowed`, `waf_uri_too_long`, `waf_malformed_path`, `waf_malformed_headers`, `waf_ambiguous_length`, `waf_headers_too_large`, `waf_unsupported_media_type`, `waf_body_too_large`, `waf_body_too_complex`, `waf_body_read_timeout` | 400 / 405 / 408 / 413 / 414 / 415 / 422 / 431 |
 | `NRouterError.GuardrailBlocked` | `guardrail_blocked` | 400 |
-| `NRouterError.Authentication` | `invalid_api_key`, `byok_credential_rejected` | 401 |
+| `NRouterError.Authentication` | `invalid_api_key`, `company_sign_in_required`, `key_blocked`, `byok_credential_rejected` | 401 |
 | `NRouterError.Credit` | `insufficient_credits`, `plan_allowance_exhausted`, `plan_required`, `insufficient_promo_credit`, `insufficient_hack_credit`, `byok_plan_required`, `card_required` | 402 |
 | `NRouterError.BudgetExceeded` | `budget_exceeded` | 402 |
 | `NRouterError.NotFound` | `model_not_found` | 404 |
 | `NRouterError.RateLimit` | `rate_limit_exceeded`, `tpm_limit_exceeded`, `pot_spend_limit_exceeded`, `byok_fair_use_exceeded` | 429 |
-| `NRouterError.Service` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable` | 503 |
-| `NRouterError.Other` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `byok_credential_unavailable`, anything newer than this SDK | 403 / 409 / — |
+| `NRouterError.Service` | `credit_check_failed`, `service_unavailable`, `rate_limit_unavailable`, `platform_maintenance`, `upstream_error` | 502 / 503 |
+| `NRouterError.Other` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `key_model_not_allowed`, `org_web_search_disabled`, `not_found`, `byok_credential_unavailable`, `body_too_large`, `timeout`, anything newer than this SDK | 403 / 404 / 409 / 502 / 504 / — |
 | `NRouterError.Transport` | never reached the gateway | — |
 
-`isRetryable` is true only for `RateLimit`, `Service` and `Transport`. Every
+`isRetryable` is true only for `RateLimit`, `Service` and `Transport` (never for HTTP `408` / `waf_body_read_timeout`, HTTP `504` / `timeout`, or `body_too_large`). Every
 other case names something permanent, where a retry burns quota and cannot
 change the answer.
 

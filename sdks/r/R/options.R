@@ -12,6 +12,7 @@ OPTIMIZE_FIELD <- "nrouter_optimize"
 COST_BAND_FIELD <- "nrouter_cost_band"
 GUARDRAILS_FIELD <- "nrouter_guardrails"
 HOST_FIELD <- "nrouter_host"
+TAGS_FIELD <- "nrouter_tags"
 
 #' Every gateway request-body field supported by this SDK
 #' @export
@@ -25,11 +26,15 @@ NROUTER_EXTRA_BODY_FIELDS <- c(
   OPTIMIZE_FIELD,
   COST_BAND_FIELD,
   GUARDRAILS_FIELD,
-  HOST_FIELD
+  HOST_FIELD,
+  TAGS_FIELD
 )
 
 NROUTER_MAX_FALLBACKS <- 4L
 NROUTER_MAX_GUARDRAILS <- 8L
+NROUTER_MAX_TAGS <- 16L
+NROUTER_MAX_TAG_KEY_BYTES <- 64L
+NROUTER_MAX_TAG_VALUE_BYTES <- 256L
 NROUTER_OPTIMIZE_VALUES <- c("quality", "balanced", "cost")
 NROUTER_COST_BAND_VALUES <- c("low", "mid", "high")
 NROUTER_TENANCY_KEYS <- c("organizationid", "orgid", "teamid", "userid", "nrouterorg")
@@ -56,6 +61,64 @@ nrouter_normalize_option_names <- function(entries, field, ceiling) {
   as.list(out)
 }
 
+nrouter_normalize_body_tags <- function(tags) {
+  if (!is.list(tags) && !is.character(tags)) {
+    stop(nrouter_configuration_condition(
+      "tags must be a named list or named character vector of string key/value pairs for nrouter_tags."
+    ))
+  }
+  if (length(tags) == 0L) {
+    return(NULL)
+  }
+  nms <- names(tags)
+  if (is.null(nms) || length(nms) != length(tags)) {
+    stop(nrouter_configuration_condition(
+      "tags must be a named list or named character vector for nrouter_tags."
+    ))
+  }
+  if (length(tags) > NROUTER_MAX_TAGS) {
+    stop(nrouter_configuration_condition(paste0(
+      "tags carries ", length(tags), " entries; the gateway accepts at most ",
+      NROUTER_MAX_TAGS, " tag pairs for nrouter_tags."
+    )))
+  }
+  out <- list()
+  for (i in seq_along(tags)) {
+    raw_key <- nms[[i]]
+    raw_val <- tags[[i]]
+    if (is.na(raw_key) || !nzchar(trimws(raw_key))) {
+      stop(nrouter_configuration_condition(
+        "tags keys must be non-empty strings for nrouter_tags."
+      ))
+    }
+    if (!is.character(raw_val) || length(raw_val) != 1L || is.na(raw_val)) {
+      stop(nrouter_configuration_condition(paste0(
+        "tags[[\"", raw_key, "\"]] must be a single string value for nrouter_tags."
+      )))
+    }
+    key <- trimws(raw_key)
+    if (grepl("[\r\n]", key) || grepl("[\r\n]", raw_val)) {
+      stop(nrouter_configuration_condition(
+        "tags must not contain carriage return or line feed characters."
+      ))
+    }
+    if (nchar(key, type = "bytes") > NROUTER_MAX_TAG_KEY_BYTES) {
+      stop(nrouter_configuration_condition(paste0(
+        "tags key \"", key, "\" exceeds the ", NROUTER_MAX_TAG_KEY_BYTES,
+        "-byte limit for nrouter_tags."
+      )))
+    }
+    if (nchar(raw_val, type = "bytes") > NROUTER_MAX_TAG_VALUE_BYTES) {
+      stop(nrouter_configuration_condition(paste0(
+        "tags[[\"", key, "\"]] value exceeds the ", NROUTER_MAX_TAG_VALUE_BYTES,
+        "-byte limit for nrouter_tags."
+      )))
+    }
+    out[[key]] <- raw_val
+  }
+  out
+}
+
 #' Build an nRouter extra-body list from typed feature options
 #'
 #' @param prompt_template_id Optional prompt template UUID string.
@@ -68,6 +131,7 @@ nrouter_normalize_option_names <- function(entries, field, ceiling) {
 #' @param cost_band Optional cost band for cost-mode \code{nrouter/auto}: \code{"low"}, \code{"mid"}, or \code{"high"}.
 #' @param guardrails Optional character vector of up to 8 add-only guardrail IDs or names.
 #' @param host Optional lowercase host key (e.g. \code{"openai"}, \code{"azure"}, \code{"bedrock"}).
+#' @param tags Optional named list or named character vector of up to 16 spend tags (\code{nrouter_tags}).
 #' @return A named list containing the corresponding gateway \code{extra_body_fields}.
 #' @export
 nrouter_build_extra_body <- function(
@@ -80,7 +144,8 @@ nrouter_build_extra_body <- function(
   optimize = NULL,
   cost_band = NULL,
   guardrails = NULL,
-  host = NULL
+  host = NULL,
+  tags = NULL
 ) {
   out <- list()
 
@@ -158,6 +223,13 @@ nrouter_build_extra_body <- function(
 
   if (!is.null(host)) {
     out[[HOST_FIELD]] <- nrouter_format_host(host)
+  }
+
+  if (!is.null(tags)) {
+    normalized_tags <- nrouter_normalize_body_tags(tags)
+    if (!is.null(normalized_tags)) {
+      out[[TAGS_FIELD]] <- normalized_tags
+    }
   }
 
   out

@@ -1026,3 +1026,54 @@ test_that("NROUTER_COMPRESSION_STATUS closed 4 tokens parse case-sensitively", {
   expect_null(nrouter_parse_compression_status(NULL))
   expect_null(nrouter_meta(list())$compression)
 })
+
+test_that("Q22 12 new spec codes, retry safety, cost guards, strict HTTP-date, redaction, and nrouter_tags", {
+  cases <- list(
+    list(code = "body_too_large", status = 502L, cls = "nrouter_other_error", retry = FALSE),
+    list(code = "company_sign_in_required", status = 401L, cls = "nrouter_authentication_error", retry = FALSE),
+    list(code = "context_ceiling_missing", status = 400L, cls = "nrouter_request_error", retry = FALSE),
+    list(code = "key_blocked", status = 401L, cls = "nrouter_authentication_error", retry = FALSE),
+    list(code = "key_model_not_allowed", status = 403L, cls = "nrouter_other_error", retry = FALSE),
+    list(code = "max_output_tokens_too_small", status = 400L, cls = "nrouter_request_error", retry = FALSE),
+    list(code = "not_found", status = 404L, cls = "nrouter_other_error", retry = FALSE),
+    list(code = "org_web_search_disabled", status = 403L, cls = "nrouter_other_error", retry = FALSE),
+    list(code = "payload_too_large", status = 413L, cls = "nrouter_request_error", retry = FALSE),
+    list(code = "platform_maintenance", status = 503L, cls = "nrouter_service_error", retry = TRUE),
+    list(code = "timeout", status = 504L, cls = "nrouter_other_error", retry = FALSE),
+    list(code = "upstream_error", status = 502L, cls = "nrouter_service_error", retry = TRUE),
+    list(code = "waf_body_read_timeout", status = 408L, cls = "nrouter_request_error", retry = FALSE)
+  )
+  for (tc in cases) {
+    cond <- nrouter_condition("msg", code = tc$code, status = tc$status)
+    expect_s3_class(cond, tc$cls)
+    expect_identical(nrouter_is_retryable(cond), tc$retry, info = tc$code)
+  }
+
+  # Cost safety (Rule #28) & integer token/cache-age parsing
+  for (bad in c("NaN", "Inf", "-Inf", "-0.01", "1e-999")) {
+    meta <- nrouter_meta(list(
+      "x-nr-request-cost" = bad,
+      "x-nr-cost-status" = "exact",
+      "x-nr-input-tokens" = "12.5",
+      "x-nr-response-cache-age" = "3.7"
+    ))
+    expect_null(meta$cost, info = bad)
+    expect_false(meta$is_priced, info = bad)
+    expect_null(meta$input_tokens)
+    expect_null(meta$response_cache_age)
+  }
+
+  # Strict Retry-After HTTP-date parsing (no lenient fallback hot-loop)
+  expect_null(nrouter_parse_retry_after("12.5"))
+  expect_null(nrouter_parse_retry_after("2020-01-01"))
+  expect_null(nrouter_parse_retry_after("not-a-date"))
+
+  # Redaction without trailing \b misses trailing _ / -
+  expect_equal(nrouter_redact_keys("bad key sk-abcdef_!"), "bad key sk-***!")
+  expect_equal(nrouter_redact_keys("bad key sk-123456-!"), "bad key sk-***!")
+
+  # nrouter_tags option builder
+  extra <- nrouter_build_extra_body(tags = list(env = "prod"))
+  expect_equal(extra$nrouter_tags, list(env = "prod"))
+  expect_error(nrouter_build_extra_body(tags = setNames(as.list(rep("v", 17)), paste0("k", 1:17))))
+})

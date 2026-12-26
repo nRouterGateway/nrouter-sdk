@@ -288,6 +288,11 @@ export interface NRouterExtraBody {
    * price; a pinned host that is down fails the call.
    */
   nrouter_host?: NRouterHost;
+  /**
+   * Custom spend tags as a string-to-string key/value map (up to 16 pairs,
+   * key <= 64 bytes, value <= 256 bytes). Stripped before provider egress.
+   */
+  nrouter_tags?: Record<string, string>;
 }
 
 /**

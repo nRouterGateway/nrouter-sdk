@@ -3,27 +3,27 @@ name: nrouter-sdk
 description: >-
   Use when developing, testing, or auditing official nRouter multi-language SDKs: generated model constants, request/response types, conformance suites, wire serialization, error classification, retries, @nrouter_ai/support-agent. Not for registry publishing (deploy, references/sdk.md).
 metadata:
-  version: 1.4.0
+  version: 1.5.0
 ---
 
 # nRouter SDKs (router)
 
 ## When to use / not for
 
-- **What:** Client SDK development across 10 languages, generated model constants from spec/model-catalog-snapshot.json (scripts/generate-model-constants.mjs), conformance testing, wire serialization, error classification, and retry semantics.
-- **When:** Adding SDK features, regenerating or checking SDK model constants, updating request/response types, running conformance test suites, or testing the @nrouter_ai/support-agent library.
-- **Not for:** Publishing packages to external package registries (use deploy, references/sdk.md) or gateway wire implementation (use nrouter-rust-modalities).
+- **What:** Client SDK development across 10 languages at coordinated release `3.1.9`, generated model constants from `spec/model-catalog-snapshot.json` (`scripts/generate-model-constants.mjs`), conformance testing, wire serialization across all 19 serving routes (16 `/v1/*` routes + 3 service routes), 28 response headers, 9 request headers, 56 published error codes (zero unpublished gateway error-code debt), error classification, and retry semantics.
+- **When:** Adding SDK features, regenerating or checking SDK model constants, updating request/response types, running conformance test suites, or testing the `@nrouter_ai/support-agent` library.
+- **Not for:** Publishing packages to external package registries (use `deploy`, `references/sdk.md`) or gateway wire implementation (use `nrouter-rust-modalities`).
 
-Ten SDKs, one gateway contract. Shared invariants here; open the sub-skill for the change.
+Ten SDKs, one gateway contract (`3.1.9`). Shared invariants here; open the sub-skill for the change.
 
 ## Sub-skills
 
 | Sub-skill | When to open |
 |---|---|
-| sub-skill `parity` | Any wire, endpoint, header, error code, body option, example, README or version change — propagation, sync matrix, README standard, coordinated version. |
-| sub-skill `request-options` | The closed `extra_body_fields` set (`nrouter_fallbacks`, `nrouter_guardrails`, `nrouter_cache`) and which SDKs have typed option builders. |
-| sub-skill `response-headers` | Reading `x-nr-*` response headers and refusal codes (routing, guardrails, cache, limit source, BYOK, `card_required`). |
-| sub-skill `hardening` | Error classification (incl. undocumented 502/504), streaming, cancellation, secret redaction, retries, timeouts. |
+| sub-skill `parity` | Any wire, endpoint (16 `/v1/*` + 3 service routes = 19 serving routes), header (28 resp / 9 req), error code (56 codes), body option, example, README or version change — propagation, sync matrix, README standard, coordinated version. |
+| sub-skill `request-options` | The closed 11-field `extra_body_fields` set (incl. `nrouter_tags`, `nrouter_host`, `nrouter_optimize`, `nrouter_cost_band`, `nrouter_fallbacks`, `nrouter_guardrails` across all 12 guardrail-bearing POST routes, `nrouter_cache`, `nrouter_web_search`, `nrouter_prompt_*`) and which SDKs have typed option builders. |
+| sub-skill `response-headers` | Reading all 28 `x-nr-*` response headers and all 56 refusal codes across all 10 SDKs (routing, guardrails, cache, compression, limit source, BYOK, `card_required`, `company_sign_in_required`, unpriced cost honesty). |
+| sub-skill `hardening` | Error classification across all 56 spec codes (incl. non-retryable `504 timeout`, `408 waf_body_read_timeout`, `502 body_too_large`, and `502 upstream_error`), streaming, cancellation, secret redaction, retries, timeouts. |
 | sub-skill `conformance` | The offline cross-SDK conformance gate and the live curl proof harness. |
 | sub-skill `testing` | Per-language runners, offline suites, the `NROUTER_LIVE` billed probe, in-process fakes, required coverage, registry contents. |
 | sub-skill `model-constants` | Regenerating or checking the generated `MODEL_*` constants from `spec/model-catalog-snapshot.json`. |
@@ -33,14 +33,14 @@ A new wire is `parity` (all SDKs) + `testing` (a contract test per SDK); a class
 
 ## Invariants
 
-- **SDKs live under `sdks/<tech>/`** (`js python java go rust kotlin android swift dart r`); derive: `ls -d sdks/*/ | wc -l`.
-- **The spec is canonical.** `spec/nrouter-sdk-spec.json` (derived from the gateway) is the sole source of truth for base URL, `NROUTER_API_KEY`, `sk-nrouter-` prefix, headers and value enums, error codes, body fields, version. **Read values from it; never retype.** SDK ≠ spec → the SDK is wrong; a contract change is never single-language.
+- **SDKs live under `sdks/<tech>/`** (`js python java go rust kotlin android swift dart r`); derive: `ls -d sdks/*/ | wc -l` (`10`).
+- **The spec is canonical.** `spec/nrouter-sdk-spec.json` (derived from the gateway, currently `3.1.9`: 16 `/v1/*` `supported_endpoints` + 3 `service_endpoints` = 19 serving routes, 28 `response_headers`, 9 `request_headers`, 56 `errors` with zero unpublished gateway debt, 11 `extra_body_fields`) is the sole source of truth for base URL, `NROUTER_API_KEY`, `sk-nrouter-` prefix, headers and value enums, error codes, body fields, and version. **Read values from it; never retype.** SDK ≠ spec → the SDK is wrong; a contract change is never single-language.
 - **Branching & release workflow:** Active SDK changes and coordinated version bumps are authored and verified on `development` (`origin/development`), merged into locked-down `main` **only via Pull Request (`development` → `main`)**, and published/tagged from `main`.
 - **Conformance green is necessary, never sufficient** — behaviour needs a test in the SDK's own suite (sub-skill `conformance`, sub-skill `testing`).
 
 ### Zero client retries on billed calls
 
-Every SDK pins automatic client retries to zero on billed calls: the gateway reserves once and owns retry/failover, so a client retry is a second bill. SDKs wrapping a vendor client override its non-zero default — re-assert the pin with a test on any swap or upgrade.
+Every SDK pins automatic client retries to zero on billed calls: the gateway reserves once and owns retry/failover, so a client retry is a second bill. Never mark `504 timeout`, `408 waf_body_read_timeout`, or `502 body_too_large` as retryable. SDKs wrapping a vendor client override its non-zero default — re-assert the pin with a test on any swap or upgrade.
 
 ### `@nrouter_ai/support-agent`
 

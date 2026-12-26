@@ -201,12 +201,16 @@ def test_the_typed_error_translation_still_fires_with_retries_off():
 
 def test_is_retryable_respects_abort_and_too_large():
     import asyncio
-    from nroutersdk import is_retryable, nRouterServiceError, nRouterError
+    from nroutersdk import is_retryable, nRouterServiceError, nRouterRequestError, nRouterError
 
     assert not is_retryable(asyncio.CancelledError("cancelled"))
     assert not is_retryable(nRouterError("the upstream response was too large to process", status_code=502))
+    assert not is_retryable(nRouterError("upstream response exceeded cap", code="body_too_large", status_code=502))
+    assert not is_retryable(nRouterError("gateway timeout", code="timeout", status_code=504))
+    assert not is_retryable(nRouterServiceError("gateway timeout", status_code=504))
+    assert not is_retryable(nRouterRequestError("upload timeout", code="waf_body_read_timeout", status_code=408))
     assert is_retryable(nRouterServiceError("upstream exploded", status_code=502))
-    assert is_retryable(nRouterServiceError("gateway timeout", status_code=504))
+    assert is_retryable(nRouterServiceError("platform maintenance", code="platform_maintenance", status_code=503))
 
 
 def test_is_retryable_accepts_transport_errors_and_service_error_preserves_retry_after():

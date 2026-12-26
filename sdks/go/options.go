@@ -22,6 +22,7 @@ var ExtraBodyFields = []string{
 	"nrouter_cost_band",
 	"nrouter_guardrails",
 	"nrouter_host",
+	"nrouter_tags",
 }
 
 // Published ceilings, from the spec's extra_body_fields entries.
@@ -30,8 +31,11 @@ var ExtraBodyFields = []string{
 // over-long list with a 400 the caller pays a round trip for, and that refusal
 // names the wire field rather than the Go field they set.
 const (
-	MaxFallbacks  = 4
-	MaxGuardrails = 8
+	MaxFallbacks     = 4
+	MaxGuardrails    = 8
+	MaxTags          = 16
+	MaxTagKeyBytes   = 64
+	MaxTagValueBytes = 256
 
 	// OptimizeQuality, OptimizeBalanced, and OptimizeCost are the selection
 	// strategies accepted by FeatureOptions.Optimize on nrouter/auto requests.
@@ -135,6 +139,9 @@ type FeatureOptions struct {
 	// Empty omits it.
 	Host  string
 	Cache *bool
+	// Tags is a custom spend-tag map sent as nrouter_tags (up to 16 pairs,
+	// key <= 64 UTF-8 bytes, value <= 256 UTF-8 bytes). Empty map is omitted.
+	Tags map[string]string
 }
 
 // FormatHost validates the shape of a lowercase upstream host key for
@@ -210,7 +217,38 @@ func BuildExtraBody(opts FeatureOptions) (map[string]any, error) {
 		}
 		extra["nrouter_host"] = h
 	}
+	if len(opts.Tags) > 0 {
+		tags, err := normalizeBodyTags(opts.Tags)
+		if err != nil {
+			return nil, err
+		}
+		extra["nrouter_tags"] = tags
+	}
 	return extra, nil
+}
+
+func normalizeBodyTags(tags map[string]string) (map[string]string, error) {
+	if len(tags) > MaxTags {
+		return nil, configErr("Tags carries %d entries; the gateway accepts at most %d tag pairs for nrouter_tags", len(tags), MaxTags)
+	}
+	out := make(map[string]string, len(tags))
+	for rawKey, val := range tags {
+		key := strings.TrimSpace(rawKey)
+		if key == "" {
+			return nil, configErr("Tags contains an empty key; every key must be non-empty for nrouter_tags")
+		}
+		if strings.ContainsAny(key, "\r\n") || strings.ContainsAny(val, "\r\n") {
+			return nil, configErr("Tags must not contain CRLF characters")
+		}
+		if len(key) > MaxTagKeyBytes {
+			return nil, configErr("Tags key %q exceeds %d bytes for nrouter_tags", key, MaxTagKeyBytes)
+		}
+		if len(val) > MaxTagValueBytes {
+			return nil, configErr("Tags[%q] value exceeds %d bytes for nrouter_tags", key, MaxTagValueBytes)
+		}
+		out[key] = val
+	}
+	return out, nil
 }
 
 // overrideNames normalizes one override list, or refuses it.

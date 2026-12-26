@@ -932,7 +932,7 @@ func gatewayError(res *http.Response, meta ResponseMeta, raw []byte) *Error {
 	}
 
 	err := &Error{
-		Kind:        classify(code, message, res.StatusCode),
+		Kind:        classify(code, errType, meta.Guardrails, message, res.StatusCode),
 		Message:     RedactKeys(message),
 		Code:        code,
 		Param:       param,

@@ -240,6 +240,7 @@ func TestExtraBodyFieldsCoversEveryEmittableField(t *testing.T) {
 		CostBand:         "mid",
 		Host:             HostAzure,
 		Cache:            &cacheOff,
+		Tags:             map[string]string{"env": "prod"},
 	})
 	if err != nil {
 		t.Fatalf("BuildExtraBody failed: %v", err)

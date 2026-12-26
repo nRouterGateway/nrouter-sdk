@@ -52,7 +52,7 @@ public final class NRouterException extends RuntimeException {
         if (code == null && status == 400 && meta != null && "blocked".equals(meta.guardrails())) {
             code = "guardrail_blocked";
         }
-        return new NRouterException(classify(code, message, status, meta), message, code, param, type, status, meta, retryAfter);
+        return new NRouterException(classify(code, type, message, status, meta), message, code, param, type, status, meta, retryAfter);
     }
 
     static NRouterException transport(String message) {
@@ -64,15 +64,18 @@ public final class NRouterException extends RuntimeException {
     }
 
     static NRouterException configuration(String message) {
-        return new NRouterException(Kind.CONFIGURATION, redactKeys(message), "configuration_error", null, null, 400, null, null);
+        return new NRouterException(Kind.CONFIGURATION, redactKeys(message), "configuration_error", null, null, 0, null, null);
     }
 
-    private static Kind classify(String code, String message, int status, NRouterResponseMeta meta) {
+    private static Kind classify(String code, String type, String message, int status, NRouterResponseMeta meta) {
         if (code != null) {
             switch (code) {
                 case "invalid_request":
                 case "input_too_large":
                 case "max_output_tokens_too_large":
+                case "max_output_tokens_too_small":
+                case "context_ceiling_missing":
+                case "payload_too_large":
                 case "fallback_not_allowed":
                 case "guardrail_not_found":
                 case "guardrail_misconfigured":
@@ -91,6 +94,8 @@ public final class NRouterException extends RuntimeException {
                 case "waf_body_read_timeout": return Kind.REQUEST;
                 case "guardrail_blocked": return Kind.GUARDRAIL_BLOCKED;
                 case "invalid_api_key":
+                case "company_sign_in_required":
+                case "key_blocked":
                 case "byok_credential_rejected": return Kind.AUTHENTICATION;
                 case "insufficient_credits":
                 case "plan_allowance_exhausted":
@@ -107,17 +112,32 @@ public final class NRouterException extends RuntimeException {
                 case "byok_fair_use_exceeded": return Kind.RATE_LIMIT;
                 case "credit_check_failed":
                 case "service_unavailable":
-                case "rate_limit_unavailable": return Kind.SERVICE;
-                // 403 model deny lists, 403 key-only-host refusals ($0 charged)
-                // and 409 BYOK credential unavailable: no dedicated kind, so
-                // OTHER carries the code and the status.
+                case "rate_limit_unavailable":
+                case "platform_maintenance":
+                case "upstream_error": return Kind.SERVICE;
+                // 403 permission/policy refusals, 404 non-model not_found,
+                // 409 BYOK credential unavailable, 502 body_too_large and
+                // 504 timeout: no dedicated kind, so OTHER carries code + status.
                 case "model_denied_by_org":
                 case "model_denied_by_team":
                 case "model_denied_by_key":
                 case "model_not_on_key_host":
                 case "host_not_allowed_for_key":
+                case "key_model_not_allowed":
+                case "org_web_search_disabled":
+                case "not_found":
+                case "body_too_large":
+                case "timeout":
                 case "byok_credential_unavailable": return Kind.OTHER;
                 default: return Kind.OTHER;
+            }
+        }
+        if (type != null) {
+            if ("guardrail_blocked".equals(type)) {
+                return Kind.GUARDRAIL_BLOCKED;
+            }
+            if ("service_unavailable".equals(type)) {
+                return Kind.SERVICE;
             }
         }
         String lower = message == null ? "" : message.trim().toLowerCase(java.util.Locale.ROOT);
@@ -128,6 +148,7 @@ public final class NRouterException extends RuntimeException {
                 }
                 return Kind.REQUEST;
             case 405:
+            case 408:
             case 413:
             case 414:
             case 415:
@@ -139,13 +160,11 @@ public final class NRouterException extends RuntimeException {
             case 403:
             case 409: return Kind.OTHER; // permission or credential-state refusal: the base kind keeps the status
             case 404: return lower.contains("model") ? Kind.NOT_FOUND : Kind.OTHER;
-            case 408: return Kind.TRANSPORT;
             case 425: return Kind.SERVICE;
             case 429: return Kind.RATE_LIMIT;
             case 502:
-            case 504:
-                return lower.contains("too large") ? Kind.OTHER : Kind.SERVICE;
             case 503: return Kind.SERVICE;
+            case 504: return Kind.OTHER;
             default: return Kind.OTHER;
         }
     }
@@ -162,13 +181,30 @@ public final class NRouterException extends RuntimeException {
     public String authReason() { return meta != null ? meta.authReason() : null; }
     public String guardrails() { return meta != null ? meta.guardrails() : null; }
     public boolean isRetryable() {
-        if (status == 408 || status == 425) {
+        if (status == 408 || status == 504
+                || "body_too_large".equals(code)
+                || "timeout".equals(code)
+                || "waf_body_read_timeout".equals(code)) {
+            return false;
+        }
+        if (status == 425) {
             return true;
         }
         return kind == Kind.RATE_LIMIT || kind == Kind.SERVICE || kind == Kind.TRANSPORT;
     }
 
     public static final long MAX_RETRY_AFTER_SECONDS = 86400L;
+
+    private static final java.util.regex.Pattern RFC850_DATE_PATTERN =
+            java.util.regex.Pattern.compile("^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\\s+(\\d{2}-[A-Za-z]{3}-\\d{2}\\s+\\d{2}:\\d{2}:\\d{2})\\s+(?:GMT|UTC)$");
+    private static final java.util.regex.Pattern ASCTIME_DATE_PATTERN =
+            java.util.regex.Pattern.compile("^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\\s+([A-Za-z]{3})\\s+(\\d{1,2})\\s+(\\d{2}:\\d{2}:\\d{2})\\s+(\\d{4})$");
+    private static final java.time.format.DateTimeFormatter RFC850_FORMATTER =
+            java.time.format.DateTimeFormatter.ofPattern("dd-MMM-uu HH:mm:ss", java.util.Locale.US)
+                    .withResolverStyle(java.time.format.ResolverStyle.STRICT);
+    private static final java.time.format.DateTimeFormatter ASCTIME_FORMATTER =
+            java.time.format.DateTimeFormatter.ofPattern("MMM d HH:mm:ss uuuu", java.util.Locale.US)
+                    .withResolverStyle(java.time.format.ResolverStyle.STRICT);
 
     public static Long parseRetryAfter(String raw) {
         return parseRetryAfter(raw, java.time.Instant.now());
@@ -185,15 +221,49 @@ public final class NRouterException extends RuntimeException {
             return Math.min(delta, MAX_RETRY_AFTER_SECONDS);
         } catch (NumberFormatException ignored) {}
 
+        java.time.Instant parsedInstant = parseHttpDate(trimmed, now);
+        if (parsedInstant == null) return null;
+        long diffMs = parsedInstant.toEpochMilli() - now.toEpochMilli();
+        if (diffMs <= 0L) return 0L;
+        long seconds = (diffMs + 999L) / 1000L;
+        return Math.min(seconds, MAX_RETRY_AFTER_SECONDS);
+    }
+
+    private static java.time.Instant parseHttpDate(String trimmed, java.time.Instant now) {
         try {
-            java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
-            java.time.ZonedDateTime parsed = java.time.ZonedDateTime.parse(trimmed, formatter);
-            long diff = parsed.toEpochSecond() - now.getEpochSecond();
-            if (diff <= 0) return 0L;
-            return Math.min(diff, MAX_RETRY_AFTER_SECONDS);
-        } catch (Exception ignored) {
-            return null;
+            String candidate = trimmed.endsWith(" UTC")
+                    ? trimmed.substring(0, trimmed.length() - 3) + "GMT"
+                    : trimmed;
+            return java.time.ZonedDateTime.parse(candidate, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+                    .toInstant();
+        } catch (Exception ignored) {}
+
+        java.util.regex.Matcher rfc850 = RFC850_DATE_PATTERN.matcher(trimmed);
+        if (rfc850.matches()) {
+            try {
+                java.time.LocalDateTime dt = java.time.LocalDateTime.parse(rfc850.group(1), RFC850_FORMATTER);
+                int nowYear = now.atZone(java.time.ZoneOffset.UTC).getYear();
+                if (dt.getYear() - nowYear > 50) {
+                    dt = dt.minusYears(100);
+                }
+                return dt.toInstant(java.time.ZoneOffset.UTC);
+            } catch (Exception ignored) {
+                return null;
+            }
         }
+
+        java.util.regex.Matcher asctime = ASCTIME_DATE_PATTERN.matcher(trimmed);
+        if (asctime.matches()) {
+            try {
+                String normalized = asctime.group(1) + " " + asctime.group(2) + " "
+                        + asctime.group(3) + " " + asctime.group(4);
+                java.time.LocalDateTime dt = java.time.LocalDateTime.parse(normalized, ASCTIME_FORMATTER);
+                return dt.toInstant(java.time.ZoneOffset.UTC);
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     public static java.time.Duration computeJitteredBackoff(int attempt, java.time.Duration baseDelay, java.time.Duration maxDelay, Long retryAfterSeconds) {
@@ -226,7 +296,7 @@ public final class NRouterException extends RuntimeException {
     private static final java.util.regex.Pattern NROUTER_KEY_PATTERN =
             java.util.regex.Pattern.compile("\\bsk-nrouter-[A-Za-z0-9._-]{4,}");
     private static final java.util.regex.Pattern GENERIC_KEY_PATTERN =
-            java.util.regex.Pattern.compile("\\bsk-[A-Za-z0-9._-]{6,}\\b");
+            java.util.regex.Pattern.compile("\\bsk-[A-Za-z0-9._-]{6,}");
 
     public static String redactKeys(String input) {
         if (input == null) return null;
@@ -298,13 +368,15 @@ public final class NRouterException extends RuntimeException {
         public String type() { return type; }
     }
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper SHARED_MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
     public static NRouterErrorEnvelope parseGatewayErrorEnvelope(String jsonString) {
         if (jsonString == null || jsonString.isBlank()) {
             return new NRouterErrorEnvelope(null, null, null, null);
         }
         try {
-            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            com.fasterxml.jackson.databind.JsonNode parsed = mapper.readTree(jsonString);
+            com.fasterxml.jackson.databind.JsonNode parsed = SHARED_MAPPER.readTree(jsonString);
             com.fasterxml.jackson.databind.JsonNode node = parsed != null && parsed.has("error") ? parsed.get("error") : parsed;
             if (node == null) {
                 return new NRouterErrorEnvelope(null, null, null, null);

@@ -287,6 +287,7 @@ func streamDelta(raw map[string]any) string {
 func streamError(event string, raw map[string]any, fallback string, status int, meta ResponseMeta) *Error {
 	message := fallback
 	code := ""
+	errType := ""
 	if raw != nil {
 		node := raw
 		if nested, ok := raw["error"].(map[string]any); ok {
@@ -295,22 +296,26 @@ func streamError(event string, raw map[string]any, fallback string, status int, 
 		if value, ok := node["message"].(string); ok && strings.TrimSpace(value) != "" {
 			message = value
 		}
+		if value, ok := node["type"].(string); ok {
+			errType = value
+		}
 		if value, ok := node["code"].(string); ok {
 			code = value
-		} else if value, ok := node["type"].(string); ok && knownErrorCode(value) {
-			code = value
+		} else if errType != "" && knownErrorCode(errType) {
+			code = errType
 		}
 	}
-	if code == "" && status == 400 && (meta.Guardrails == "blocked" || strings.Contains(strings.ToLower(message), "guardrail")) {
+	if code == "" && status == 400 && (meta.Guardrails == "blocked" || errType == "guardrail_blocked" || strings.Contains(strings.ToLower(message), "guardrail")) {
 		code = "guardrail_blocked"
 	}
 	if message == "" {
 		message = fmt.Sprintf("gateway sent an unreadable %s stream event", event)
 	}
 	return &Error{
-		Kind:        classify(code, message, status),
+		Kind:        classify(code, errType, meta.Guardrails, message, status),
 		Message:     message,
 		Code:        code,
+		Type:        errType,
 		Status:      status,
 		RequestID:   meta.RequestID,
 		LimitSource: meta.LimitSource,
@@ -326,7 +331,8 @@ func knownErrorCode(code string) bool {
 		"budget_exceeded", "plan_allowance_exhausted", "plan_required",
 		"model_not_found", "rate_limit_exceeded", "tpm_limit_exceeded",
 		"credit_check_failed", "service_unavailable", "rate_limit_unavailable",
-		"input_too_large", "max_output_tokens_too_large", "fallback_not_allowed", "guardrail_not_found",
+		"input_too_large", "max_output_tokens_too_large", "max_output_tokens_too_small",
+		"context_ceiling_missing", "fallback_not_allowed", "guardrail_not_found",
 		"guardrail_misconfigured", "image_input_unsupported", "cost_band_unsatisfiable",
 		"insufficient_promo_credit", "insufficient_hack_credit",
 		"pot_spend_limit_exceeded", "pot_route_feature_unsupported",
@@ -337,7 +343,10 @@ func knownErrorCode(code string) bool {
 		"waf_method_not_allowed", "waf_uri_too_long", "waf_malformed_path",
 		"waf_malformed_headers", "waf_ambiguous_length", "waf_headers_too_large",
 		"waf_unsupported_media_type", "waf_body_too_large", "waf_body_too_complex",
-		"waf_body_read_timeout":
+		"waf_body_read_timeout",
+		"body_too_large", "company_sign_in_required", "key_blocked",
+		"key_model_not_allowed", "not_found", "org_web_search_disabled",
+		"payload_too_large", "platform_maintenance", "timeout", "upstream_error":
 		return true
 	default:
 		return false

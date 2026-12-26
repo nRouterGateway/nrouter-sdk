@@ -11,7 +11,7 @@ Skills: `nrouter-sdk`, `deploy` (`/deploy <plane> sdk`), `sdk-upkeep`, `release-
   - `x-nr-request-cost` is omitted when a model is unpriced (Rule #28; `x-nr-cost-status: unpriced`) or funded by a customer's saved provider key (`x-nr-funding-source: byok` / `x-nr-cost-status: byok`); credit fallback reports `x-nr-byok-fallback`.
   - Redact `sk-nrouter-*` API keys across logs, debug output, and error messages; use explicit connect/header timeouts without severing active SSE streams, and perform zero automatic client retries on billed `POST` requests.
 - **Coordinated versioning & branching (Rule #20):** `spec/nrouter-sdk-spec.json` pins the single synchronized release version across all ten SDK manifests and lockfiles; develop on `development` and merge to `main` via PR.
-- **Dev endpoint & local checks:** Test against `https://api.dev.nrouter.ai/v1/*` with `Authorization: Bearer sk-nrouter-...`; run `python3 conformance/check_conformance.py`, `python3 scripts/check_sdk_parity.py`, `python3 -m pytest -q tests`, and `scripts/test-all.sh`.
+- **Local checks:** Test against your gateway (`NROUTER_BASE_URL`, default `https://api.nrouter.ai/v1`) with `Authorization: Bearer sk-nrouter-...`; run `python3 conformance/check_conformance.py`, `python3 scripts/check_sdk_parity.py`, `python3 -m pytest -q tests`, and `scripts/test-all.sh`.
 
 ## Maintainer Workspace & Releases
 External contributors can ignore this section; maintainers coordinate releases, conformance checks, and drift audits via the `nrouter-platform-tier` contract below and skills `sdk-upkeep`, `release-deploy`, `feature-tests`, and `commit-tests`.

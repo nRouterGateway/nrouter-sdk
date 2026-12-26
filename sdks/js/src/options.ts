@@ -36,6 +36,47 @@ import {
  */
 const MAX_FALLBACKS = 4;
 const MAX_GUARDRAILS = 8;
+const MAX_TAGS = 16;
+const MAX_TAG_KEY_BYTES = 64;
+const MAX_TAG_VALUE_BYTES = 256;
+
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+function normalizeBodyTags(tags: Record<string, string>): Record<string, string> {
+  const entries = Object.entries(tags);
+  if (entries.length > MAX_TAGS) {
+    throw configurationError(
+      `tags carries ${entries.length} entries; the gateway accepts at most ${MAX_TAGS} tag pairs for nrouter_tags.`,
+    );
+  }
+  const out: Record<string, string> = {};
+  for (const [k, v] of entries) {
+    const key = k.trim();
+    if (!key) {
+      throw configurationError('tags keys must be non-empty strings for nrouter_tags.');
+    }
+    if (typeof v !== 'string') {
+      throw configurationError(`tags["${key}"] must be a string for nrouter_tags.`);
+    }
+    if (/[\r\n]/.test(key) || /[\r\n]/.test(v)) {
+      throw configurationError('tags must not contain carriage return or line feed.');
+    }
+    if (utf8ByteLength(key) > MAX_TAG_KEY_BYTES) {
+      throw configurationError(
+        `tags key "${key}" exceeds the ${MAX_TAG_KEY_BYTES}-byte limit for nrouter_tags.`,
+      );
+    }
+    if (utf8ByteLength(v) > MAX_TAG_VALUE_BYTES) {
+      throw configurationError(
+        `tags["${key}"] value exceeds the ${MAX_TAG_VALUE_BYTES}-byte limit for nrouter_tags.`,
+      );
+    }
+    out[key] = v;
+  }
+  return out;
+}
 
 /**
  * Normalize one override list, or refuse it.
@@ -236,6 +277,16 @@ export function buildExtraBody(opts: NRouterFeatureOptions): NRouterExtraBody {
 
   if (opts.host !== undefined) {
     extra.nrouter_host = formatHost(opts.host);
+  }
+
+  if (
+    opts.tags !== undefined &&
+    typeof opts.tags === 'object' &&
+    opts.tags !== null &&
+    !Array.isArray(opts.tags) &&
+    Object.keys(opts.tags).length > 0
+  ) {
+    extra.nrouter_tags = normalizeBodyTags(opts.tags);
   }
 
   return extra;

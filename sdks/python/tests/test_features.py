@@ -361,6 +361,7 @@ def test_every_spec_extra_body_field_is_reachable_from_the_builder():
         optimize="cost",
         cost_band="mid",
         host="azure",
+        tags={"env": "prod"},
         # `cache=True` is the gateway default and is deliberately OMITTED, so
         # only `False` can put `nrouter_cache` on the wire. Populating this
         # with `True` would make the "every field is emittable" half of this

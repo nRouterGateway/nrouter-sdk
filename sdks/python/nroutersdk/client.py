@@ -375,8 +375,13 @@ _ERROR_CLASS_BY_CODE: dict[str, type[nRouterError]] = {
     "waf_body_too_large": nRouterRequestError,
     "waf_body_too_complex": nRouterRequestError,
     "waf_body_read_timeout": nRouterRequestError,
+    "context_ceiling_missing": nRouterRequestError,
+    "max_output_tokens_too_small": nRouterRequestError,
+    "payload_too_large": nRouterRequestError,
     "guardrail_blocked": nRouterGuardrailBlockedError,
     "invalid_api_key": nRouterAuthenticationError,
+    "company_sign_in_required": nRouterAuthenticationError,
+    "key_blocked": nRouterAuthenticationError,
     "byok_credential_rejected": nRouterAuthenticationError,
     "insufficient_credits": nRouterCreditError,
     "plan_allowance_exhausted": nRouterCreditError,
@@ -390,6 +395,8 @@ _ERROR_CLASS_BY_CODE: dict[str, type[nRouterError]] = {
     "credit_check_failed": nRouterServiceError,
     "service_unavailable": nRouterServiceError,
     "rate_limit_unavailable": nRouterServiceError,
+    "platform_maintenance": nRouterServiceError,
+    "upstream_error": nRouterServiceError,
 }
 
 _RATE_LIMIT_CODES = frozenset(
@@ -398,6 +405,22 @@ _RATE_LIMIT_CODES = frozenset(
         "tpm_limit_exceeded",
         "pot_spend_limit_exceeded",
         "byok_fair_use_exceeded",
+    }
+)
+
+_BASE_CLASS_CODES = frozenset(
+    {
+        "model_denied_by_org",
+        "model_denied_by_team",
+        "model_denied_by_key",
+        "model_not_on_key_host",
+        "host_not_allowed_for_key",
+        "byok_credential_unavailable",
+        "body_too_large",
+        "key_model_not_allowed",
+        "not_found",
+        "org_web_search_disabled",
+        "timeout",
     }
 )
 
@@ -452,6 +475,14 @@ def _maybe_raise_non_json_error(err: APIStatusError) -> None:
             request_id=request_id,
             limit_source=headers.get("x-nr-limit-source"),
             retry_after=parse_retry_after(headers.get("retry-after")),
+            guardrails=guardrails,
+            meta=meta,
+        ) from err
+    if status == 504:
+        raise nRouterError(
+            message,
+            request_id=request_id,
+            status_code=status,
             guardrails=guardrails,
             meta=meta,
         ) from err
@@ -533,6 +564,11 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
     # unrecognized code is deliberately NOT allowed to fall through to status
     # classification below — it raises the base ``nRouterError`` instead — so an
     # unmapped code here is a real misclassification, not merely a missing name.
+    if gateway_code is None and error_type in (
+        _ERROR_CLASS_BY_CODE.keys() | _RATE_LIMIT_CODES | _BASE_CLASS_CODES
+    ):
+        gateway_code = error_type
+
     if gateway_code in _ERROR_CLASS_BY_CODE:
         cls = _ERROR_CLASS_BY_CODE[gateway_code]
         if cls is nRouterAuthenticationError:
@@ -594,17 +630,9 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
             guardrails=guardrails,
             meta=meta,
         ) from err
-    if gateway_code in (
-        "model_denied_by_org",
-        "model_denied_by_team",
-        "model_denied_by_key",
-        "model_not_on_key_host",
-        "host_not_allowed_for_key",
-        "byok_credential_unavailable",
-    ):
-        # 403 model deny lists and key default host (only mode) refusals. No
-        # permission class exists, so the base class carries the code and the
-        # status.
+    if gateway_code in _BASE_CLASS_CODES:
+        # 403/404/409/502/504 codes intentionally classified as the base nRouterError
+        # (non-retryable; preserves exact code and HTTP status).
         raise nRouterError(
             message,
             request_id=request_id,
@@ -763,9 +791,22 @@ def _maybe_raise_nrouter_error(err: APIStatusError) -> None:
             meta=meta,
         ) from err
 
-    if status in (502, 504):
-        # 502 & 504 are ordinary gateway outcomes for upstream/sandbox timeouts.
-        # "upstream response was too large to process" is permanent and stays base class.
+    if status == 504:
+        # 504 gateway deadline expired: never classify as retryable nRouterServiceError
+        # because a timed-out POST may already have been executed and billed upstream.
+        raise nRouterError(
+            message,
+            request_id=request_id,
+            status_code=504,
+            param=param,
+            type=error_type,
+            guardrails=guardrails,
+            meta=meta,
+        ) from err
+
+    if status == 502:
+        # 502 is an ordinary transient upstream failure; legacy codeless "too large"
+        # responses stay on the base class (non-retryable).
         if "too large" in message.lower():
             raise nRouterError(
                 message,
@@ -2088,7 +2129,9 @@ def parse_stream_frame(
         # counts too. The header and message arms apply only to a frame that
         # names no stable code.
         named = bool(explicit_code) or (
-            error_type in _ERROR_CLASS_BY_CODE or error_type in _RATE_LIMIT_CODES
+            error_type in _ERROR_CLASS_BY_CODE
+            or error_type in _RATE_LIMIT_CODES
+            or error_type in _BASE_CLASS_CODES
         )
         if (
             code == "guardrail_blocked"
@@ -2114,80 +2157,9 @@ def parse_stream_frame(
                 guardrails=guardrails,
                 meta=meta,
             )
-        if code in (
-            "insufficient_credits",
-            "plan_allowance_exhausted",
-            "plan_required",
-            "insufficient_promo_credit",
-            "insufficient_hack_credit",
-            "byok_plan_required",
-            "card_required",
-        ):
-            raise nRouterCreditError(
-                str(message),
-                request_id=request_id,
-                code=code,
-                param=param,
-                type=error_type,
-                guardrails=guardrails,
-                meta=meta,
-            )
-        if code == "budget_exceeded":
-            raise nRouterBudgetExceededError(
-                str(message),
-                request_id=request_id,
-                code=code,
-                param=param,
-                type=error_type,
-                guardrails=guardrails,
-                meta=meta,
-            )
-        if code in ("invalid_api_key", "byok_credential_rejected"):
-            raise nRouterAuthenticationError(
-                str(message),
-                request_id=request_id,
-                code=code,
-                param=param,
-                type=error_type,
-                guardrails=guardrails,
-                meta=meta,
-            )
-        if code in (
-            "invalid_request",
-            "input_too_large",
-            "max_output_tokens_too_large",
-            "fallback_not_allowed",
-            "guardrail_not_found",
-            "guardrail_misconfigured",
-            "image_input_unsupported",
-            "pot_route_feature_unsupported",
-            "cost_band_unsatisfiable",
-            "waf_method_not_allowed",
-            "waf_uri_too_long",
-            "waf_malformed_path",
-            "waf_malformed_headers",
-            "waf_ambiguous_length",
-            "waf_headers_too_large",
-            "waf_unsupported_media_type",
-            "waf_body_too_large",
-            "waf_body_too_complex",
-            "waf_body_read_timeout",
-        ):
-            raise nRouterRequestError(
-                str(message),
-                request_id=request_id,
-                code=code,
-                param=param,
-                type=error_type,
-                guardrails=guardrails,
-                meta=meta,
-            )
-        if code in (
-            "credit_check_failed",
-            "service_unavailable",
-            "rate_limit_unavailable",
-        ):
-            raise nRouterServiceError(
+        if code in _ERROR_CLASS_BY_CODE:
+            cls = _ERROR_CLASS_BY_CODE[code]
+            raise cls(
                 str(message),
                 request_id=request_id,
                 code=code,

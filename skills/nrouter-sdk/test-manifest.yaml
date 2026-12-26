@@ -15,6 +15,7 @@ assertions:
     tier: contract
     invariant: true
     links:
+      flow: sub-skills/hardening.md
       code: sdks/python/nroutersdk/client.py
       test: sdks/python/tests/test_error_wiring.py
   - id: SDK_STREAM_GUARDRAIL_TYPED_02
@@ -28,6 +29,7 @@ assertions:
     tier: contract
     invariant: true
     links:
+      flow: sub-skills/hardening.md
       code: sdks/python/nroutersdk/client.py
       test: sdks/python/tests/test_error_wiring.py
   - id: SDK_STREAM_GUARDRAIL_TYPED_03
@@ -45,6 +47,7 @@ assertions:
     tier: contract
     invariant: true
     links:
+      flow: sub-skills/hardening.md
       code: sdks/python/nroutersdk/client.py
       test: sdks/python/tests/test_stream_raw_wrappers.py
   - id: SDK_STREAM_GUARDRAIL_TYPED_04
@@ -62,6 +65,7 @@ assertions:
     tier: contract
     invariant: true
     links:
+      flow: sub-skills/hardening.md
       code: sdks/js/src/client.ts
       test: sdks/js/test/inherited-stream.test.ts
   - id: SDK_README_ATTRS_01
@@ -74,6 +78,7 @@ assertions:
     tier: contract
     invariant: true
     links:
+      flow: sub-skills/parity.md
       code: sdks/python/README.md
       test: sdks/python/tests/test_client_surface.py
   - id: SDK_JAVA_REQUEST_GUARDRAILS_01
@@ -87,6 +92,7 @@ assertions:
     tier: unit
     invariant: true
     links:
+      flow: sub-skills/request-options.md
       code: sdks/java/src/main/java/ai/nrouter/sdk/NRouter.java
       test: sdks/java/src/test/java/ai/nrouter/sdk/NRouterTest.java
   - id: SDK_ANDROID_GUARDRAIL_NOT_FOUND_MSG_01
@@ -99,6 +105,7 @@ assertions:
     tier: unit
     invariant: false
     links:
+      flow: sub-skills/hardening.md
       code: sdks/android/src/main/kotlin/ai/nrouter/sdk/android/NRouterAndroid.kt
       test: sdks/android/src/test/kotlin/ai/nrouter/sdk/android/NRouterAndroidTest.kt
   - id: SDK_GUARDRAIL_MISCONFIGURED_SPEC_01
@@ -112,6 +119,7 @@ assertions:
     tier: contract
     invariant: true
     links:
+      flow: sub-skills/conformance.md
       code: spec/nrouter-sdk-spec.json
       test: tests/test_sdk_contract.py
   - id: SDK_GUARDRAIL_MISCONFIGURED_MAP_01
@@ -132,6 +140,7 @@ assertions:
     tier: contract
     invariant: true
     links:
+      flow: sub-skills/hardening.md
       code: sdks/python/nroutersdk/client.py
       test: sdks/python/tests/test_errors.py
   - id: SDK_GUARDRAIL_MISCONFIGURED_ANDROID_MSG_01
@@ -145,5 +154,148 @@ assertions:
     tier: unit
     invariant: false
     links:
+      flow: sub-skills/hardening.md
       code: sdks/android/src/main/kotlin/ai/nrouter/sdk/android/NRouterAndroid.kt
       test: sdks/android/src/test/kotlin/ai/nrouter/sdk/android/NRouterAndroidTest.kt
+  - id: SDK_SPEC_ERROR_PARITY_01
+    requirements: [SDK-1, SDK-4, SDK-10, SDK-18]
+    description: >-
+      All 56 live gateway error codes are published in spec/nrouter-sdk-spec.json
+      with zero OWED_TO_SPEC debt, mapped across all 10 SDKs (including type-only
+      stream/HTTP promotion allowlists), documented in every SDK README, and
+      enforced by the cross-SDK conformance gate and gateway errors_contract.rs.
+    severity: critical
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/conformance.md
+      code: spec/nrouter-sdk-spec.json
+      test:
+        - tests/test_sdk_contract.py
+        - conformance/check_conformance.py
+        - tests/readme-spec-parity.test.sh
+  - id: SDK_ZERO_RETRY_POST_01
+    requirements: [SDK-14]
+    description: >-
+      All 10 SDKs pin automatic client retries to 0 on billed POST calls and
+      classify `504 timeout`, `408 waf_body_read_timeout`, and `502 body_too_large`
+      as non-retryable by explicit error code (preventing double-billing on
+      gateway/upload timeouts and oversized responses).
+    severity: critical
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/hardening.md
+      code:
+        - sdks/python/nroutersdk/_errors.py
+        - sdks/js/src/errors.ts
+        - sdks/go/errors.go
+      test:
+        - sdks/python/tests/test_retry_policy.py
+        - sdks/python/tests/test_errors.py
+        - sdks/js/test/retries.test.ts
+        - sdks/js/test/errors.test.ts
+        - sdks/go/errors_test.go
+  - id: SDK_UNPRICED_COST_HONESTY_01
+    requirements: [SDK-8, SDK-13]
+    description: >-
+      An unpriced, missing, non-finite (NaN/Infinity), negative, or
+      underflowing (e.g. 1e-999) x-nr-request-cost header parses as absent
+      (None/null) across all 10 SDKs, never as 0.0, preserving Rule #28 cost
+      honesty alongside x-nr-cost-status (exact|unpriced|byok|pending).
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/response-headers.md
+      code:
+        - sdks/python/nroutersdk/_response.py
+        - sdks/js/src/meta.ts
+        - sdks/go/meta.go
+      test:
+        - sdks/python/tests/test_errors.py
+        - sdks/js/test/meta.test.ts
+        - sdks/go/client_test.go
+        - sdks/rust/tests/contract.rs
+  - id: SDK_DECISIONS_WIRE_01
+    requirements: [SDK-5, SDK-11]
+    description: >-
+      POST /v1/decisions is supported across all 10 SDKs with pre-egress
+      validation (input vs state mutual exclusion, noul/choice/rubric question
+      schema, non-streaming refusal) and typed answer decoding, aligned with
+      the 19-route serving surface (16 /v1/* + 3 service_endpoints).
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/parity.md
+      code:
+        - spec/nrouter-sdk-spec.json
+        - sdks/go/decisions.go
+      test:
+        - sdks/python/tests/test_decisions.py
+        - sdks/js/test/decisions.test.ts
+        - sdks/go/client_test.go
+        - tests/test_sdk_contract.py
+  - id: SDK_AUDIO_TRANSLATIONS_01
+    requirements: [SDK-5, SDK-11]
+    description: >-
+      POST /v1/audio/translations is owned across all 10 SDKs in the
+      conformance route-coverage matrix with multipart audio upload handling,
+      per-request guardrail support (one of the 12 guardrail-bearing POST
+      routes), and x-nr-guardrails: partial tolerance.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/parity.md
+      code: spec/nrouter-sdk-spec.json
+      test:
+        - conformance/check_conformance.py
+        - sdks/python/tests/test_audio_request_path.py
+        - sdks/js/test/audio-exports.test.ts
+        - tests/test_sdk_contract.py
+  - id: SDK_SECRET_REDACTION_01
+    requirements: [SDK-16]
+    description: >-
+      No SDK prints, formats, or serializes customer virtual keys
+      (sk-nrouter-*), Bearer/JWT authorization tokens, or provider credentials
+      (incl. Meta LLM|* keys and Java toString() masking, without trailing
+      word-boundary bypass), and public-repo privacy checks forbid local home
+      paths, operator accounts, private dev hostnames, and internal container names.
+    severity: critical
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/hardening.md
+      code:
+        - sdks/python/nroutersdk/_errors.py
+        - sdks/js/src/errors.ts
+        - sdks/go/errors.go
+      test:
+        - sdks/python/tests/test_byok_redaction.py
+        - sdks/js/test/byok_redaction.test.ts
+        - sdks/go/byok_host_test.go
+        - sdks/rust/tests/byok_host.rs
+        - sdks/dart/test/redaction_test.dart
+        - sdks/r/tests/testthat/test-redaction.R
+        - tests/test_sdk_contract.py
+  - id: SDK_REQUEST_OPTIONS_AND_TAGS_01
+    requirements: [SDK-1, SDK-7, SDK-17]
+    description: >-
+      All 11 closed spec.extra_body_fields (including nrouter_tags up to 16
+      pairs, nrouter_host open host key, nrouter_cost_band, nrouter_cache, and
+      nrouter_guardrails across all 12 guardrail-bearing POST routes) are
+      enforced across SDK option builders with coordinated 3.1.9 version
+      lockstep.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/request-options.md
+      code: spec/nrouter-sdk-spec.json
+      test:
+        - conformance/check_conformance.py
+        - tests/test_release_versions.py
+        - sdks/js/test/options.test.ts
+        - sdks/go/options_test.go

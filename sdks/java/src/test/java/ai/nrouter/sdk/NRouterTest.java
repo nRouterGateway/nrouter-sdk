@@ -463,5 +463,107 @@ class NRouterTest {
         HttpHeaders empty = HttpHeaders.of(Map.of(), (a, b) -> true);
         assertNull(NRouterResponseMeta.fromHeaders(empty).compression());
     }
+
+    @Test
+    void q22OwedToSpecErrorCodesNonRetryableAndTypeClassification() {
+        HttpHeaders empty = HttpHeaders.of(Map.of(), (a, b) -> true);
+        NRouterResponseMeta meta = NRouterResponseMeta.fromHeaders(empty);
+
+        // 12 OWED_TO_SPEC codes -> exact kind and retryability
+        Map<String, NRouterException.Kind> expectedKinds = new LinkedHashMap<>();
+        expectedKinds.put("body_too_large", NRouterException.Kind.OTHER);
+        expectedKinds.put("company_sign_in_required", NRouterException.Kind.AUTHENTICATION);
+        expectedKinds.put("context_ceiling_missing", NRouterException.Kind.REQUEST);
+        expectedKinds.put("key_blocked", NRouterException.Kind.AUTHENTICATION);
+        expectedKinds.put("key_model_not_allowed", NRouterException.Kind.OTHER);
+        expectedKinds.put("max_output_tokens_too_small", NRouterException.Kind.REQUEST);
+        expectedKinds.put("not_found", NRouterException.Kind.OTHER);
+        expectedKinds.put("org_web_search_disabled", NRouterException.Kind.OTHER);
+        expectedKinds.put("payload_too_large", NRouterException.Kind.REQUEST);
+        expectedKinds.put("platform_maintenance", NRouterException.Kind.SERVICE);
+        expectedKinds.put("timeout", NRouterException.Kind.OTHER);
+        expectedKinds.put("upstream_error", NRouterException.Kind.SERVICE);
+
+        Map<String, Integer> statuses = Map.ofEntries(
+                Map.entry("body_too_large", 502),
+                Map.entry("company_sign_in_required", 401),
+                Map.entry("context_ceiling_missing", 400),
+                Map.entry("key_blocked", 401),
+                Map.entry("key_model_not_allowed", 403),
+                Map.entry("max_output_tokens_too_small", 400),
+                Map.entry("not_found", 404),
+                Map.entry("org_web_search_disabled", 403),
+                Map.entry("payload_too_large", 413),
+                Map.entry("platform_maintenance", 503),
+                Map.entry("timeout", 504),
+                Map.entry("upstream_error", 502));
+
+        for (Map.Entry<String, NRouterException.Kind> entry : expectedKinds.entrySet()) {
+            String code = entry.getKey();
+            NRouterException ex = NRouterException.gateway("refused", code, statuses.get(code), meta);
+            assertEquals(entry.getValue(), ex.kind(), code);
+        }
+
+        // 408, 504, timeout, waf_body_read_timeout, and body_too_large are NEVER retryable
+        assertFalse(NRouterException.gateway("timeout", "timeout", 504, meta).isRetryable());
+        assertFalse(NRouterException.gateway("codeless 504", null, 504, meta).isRetryable());
+        assertFalse(NRouterException.gateway("upload timeout", "waf_body_read_timeout", 408, meta).isRetryable());
+        assertFalse(NRouterException.gateway("codeless 408", null, 408, meta).isRetryable());
+        assertFalse(NRouterException.gateway("too big", "body_too_large", 502, meta).isRetryable());
+        assertTrue(NRouterException.gateway("maint", "platform_maintenance", 503, meta).isRetryable());
+
+        // Type-based classification when code is absent (code -> type -> status)
+        NRouterException byTypeGuardrail = NRouterException.gateway(
+                "content withheld", null, null, "guardrail_blocked", 200, meta, null);
+        assertEquals(NRouterException.Kind.GUARDRAIL_BLOCKED, byTypeGuardrail.kind());
+        NRouterException byTypeService = NRouterException.gateway(
+                "dependency down", null, null, "service_unavailable", 503, meta, null);
+        assertEquals(NRouterException.Kind.SERVICE, byTypeService.kind());
+
+        // Local configuration error uses HTTP status 0
+        NRouterException cfg = NRouterException.configuration("missing key");
+        assertEquals(0, cfg.status());
+        assertFalse(cfg.isRetryable());
+    }
+
+    @Test
+    void q22CostSafetyTagsRetryAfterAndRedaction() {
+        // Rule #28 cost parsing safety: reject NaN, Infinity, negative, and underflow 1e-999
+        for (String bad : List.of("NaN", "Infinity", "-Infinity", "-0.01", "1e-999", "0.0001e-999", "abc")) {
+            HttpHeaders h = HttpHeaders.of(
+                    Map.of("x-nr-request-cost", List.of(bad), "x-nr-cost-status", List.of("exact")),
+                    (a, b) -> true);
+            NRouterResponseMeta m = NRouterResponseMeta.fromHeaders(h);
+            assertNull(m.cost(), "must reject " + bad);
+            assertFalse(m.isPriced(), "must not mark priced for " + bad);
+        }
+        HttpHeaders good = HttpHeaders.of(
+                Map.of("x-nr-request-cost", List.of("0.00125"), "x-nr-cost-status", List.of("exact")),
+                (a, b) -> true);
+        NRouterResponseMeta goodMeta = NRouterResponseMeta.fromHeaders(good);
+        assertEquals(0.00125, goodMeta.cost());
+        assertTrue(goodMeta.isPriced());
+
+        // nrouter_tags builder & validation
+        assertTrue(NRouter.EXTRA_BODY_FIELDS.contains("nrouter_tags"));
+        Map<String, Object> extra = NRouter.buildExtraBody(
+                NRouter.FeatureOptions.builder().tags(Map.of("env", "prod", "team", "core")).build());
+        assertEquals(Map.of("env", "prod", "team", "core"), extra.get("nrouter_tags"));
+        Map<String, String> tooMany = new LinkedHashMap<>();
+        for (int i = 0; i < 17; i++) tooMany.put("k" + i, "v");
+        assertThrows(IllegalArgumentException.class, () -> NRouter.buildExtraBody(
+                NRouter.FeatureOptions.builder().tags(tooMany).build()));
+
+        // Retry-After: ceil rounding + RFC 850 + asctime
+        java.time.Instant now = java.time.Instant.parse("2030-01-01T00:00:00.200Z");
+        assertEquals(2L, NRouterException.parseRetryAfter("Tue, 01 Jan 2030 00:00:02 GMT", now));
+        assertEquals(5L, NRouterException.parseRetryAfter("Tuesday, 01-Jan-30 00:00:05 GMT", now));
+        assertEquals(5L, NRouterException.parseRetryAfter("Tue Jan  1 00:00:05 2030", now));
+        assertNull(NRouterException.parseRetryAfter("Tue Feb 31 00:00:05 2030", now));
+
+        // Redaction without trailing \b catches keys ending in _ or -
+        assertEquals("token sk-***!", NRouterException.redactKeys("token sk-abcdef123_!"));
+        assertEquals("token sk-***", NRouterException.redactKeys("token sk-abcdef123-"));
+    }
 }
 

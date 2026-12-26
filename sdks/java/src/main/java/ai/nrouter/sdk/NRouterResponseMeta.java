@@ -159,8 +159,39 @@ public final class NRouterResponseMeta {
         return null;
     }
 
+    private static final java.util.regex.Pattern UNSIGNED_DECIMAL =
+            java.util.regex.Pattern.compile("^[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$");
+    private static final java.util.regex.Pattern NON_ZERO_DIGIT =
+            java.util.regex.Pattern.compile("[1-9]");
+
     private static Double decimal(HttpHeaders headers, String name) {
-        try { return Double.valueOf(value(headers, name)); } catch (RuntimeException ignored) { return null; }
+        String raw = value(headers, name);
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || !UNSIGNED_DECIMAL.matcher(trimmed).matches()) {
+            return null;
+        }
+        try {
+            double parsed = Double.parseDouble(trimmed);
+            if (!Double.isFinite(parsed) || parsed < 0.0) {
+                return null;
+            }
+            if (parsed == 0.0) {
+                int expIdx = trimmed.indexOf('e');
+                if (expIdx < 0) {
+                    expIdx = trimmed.indexOf('E');
+                }
+                String significand = expIdx >= 0 ? trimmed.substring(0, expIdx) : trimmed;
+                if (NON_ZERO_DIGIT.matcher(significand).find()) {
+                    return null;
+                }
+            }
+            return parsed;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     private static Long integer(HttpHeaders headers, String name) {
@@ -237,7 +268,7 @@ public final class NRouterResponseMeta {
     public Long allowanceReset() { return allowanceReset; }
     public Boolean modelDeprecated() { return modelDeprecated; }
     public String deprecationNotice() { return deprecationNotice; }
-    public boolean isPriced() { return cost != null && "exact".equals(costStatus); }
+    public boolean isPriced() { return cost != null && Double.isFinite(cost) && cost >= 0.0 && "exact".equals(costStatus); }
     public boolean isCacheHit() { return "hit".equals(responseCache); }
     public boolean isCacheMiss() { return "miss".equals(responseCache); }
     public boolean isCacheBypass() { return "bypass".equals(responseCache); }

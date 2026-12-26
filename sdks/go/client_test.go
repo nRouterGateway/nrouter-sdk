@@ -2056,7 +2056,7 @@ func TestGuardrailMisconfigured422IsNotRetried(t *testing.T) {
 }
 
 func TestCodeless422IsARequestError(t *testing.T) {
-	if got := classify("", "x", 422); got != KindRequest {
+	if got := classify("", "", "", "x", 422); got != KindRequest {
 		t.Errorf("classify codeless 422 = %v; want %v", got, KindRequest)
 	}
 }
