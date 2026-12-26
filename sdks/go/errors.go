@@ -58,6 +58,9 @@ const (
 	KindRateLimit Kind = "rate_limit"
 	// KindService is credit_check_failed or service_unavailable (503).
 	KindService Kind = "service"
+	// KindRegionUnavailable is a 403 about where a model, or nRouter itself, may
+	// be used. Error.Code names which of the four; never retryable.
+	KindRegionUnavailable Kind = "region_unavailable"
 	// KindOther is a code this SDK version does not know. Never reclassified.
 	KindOther Kind = "other"
 	// KindTransport means the request left this process and got no answer —
@@ -76,31 +79,33 @@ const (
 //
 //	if errors.Is(err, nrouter.ErrRateLimit) { backOff() }
 var (
-	ErrRequest          = errors.New("nrouter: invalid request")
-	ErrGuardrailBlocked = errors.New("nrouter: guardrail blocked")
-	ErrAuthentication   = errors.New("nrouter: authentication failed")
-	ErrCredit           = errors.New("nrouter: insufficient credits")
-	ErrBudgetExceeded   = errors.New("nrouter: budget exceeded")
-	ErrNotFound         = errors.New("nrouter: model not found")
-	ErrRateLimit        = errors.New("nrouter: rate limit exceeded")
-	ErrService          = errors.New("nrouter: service unavailable")
-	ErrOther            = errors.New("nrouter: unrecognized gateway error")
-	ErrTransport        = errors.New("nrouter: transport failure")
-	ErrConfiguration    = errors.New("nrouter: configuration error")
+	ErrRequest           = errors.New("nrouter: invalid request")
+	ErrGuardrailBlocked  = errors.New("nrouter: guardrail blocked")
+	ErrAuthentication    = errors.New("nrouter: authentication failed")
+	ErrCredit            = errors.New("nrouter: insufficient credits")
+	ErrBudgetExceeded    = errors.New("nrouter: budget exceeded")
+	ErrNotFound          = errors.New("nrouter: model not found")
+	ErrRateLimit         = errors.New("nrouter: rate limit exceeded")
+	ErrService           = errors.New("nrouter: service unavailable")
+	ErrRegionUnavailable = errors.New("nrouter: not available for this location or organization")
+	ErrOther             = errors.New("nrouter: unrecognized gateway error")
+	ErrTransport         = errors.New("nrouter: transport failure")
+	ErrConfiguration     = errors.New("nrouter: configuration error")
 )
 
 var sentinels = map[Kind]error{
-	KindRequest:          ErrRequest,
-	KindGuardrailBlocked: ErrGuardrailBlocked,
-	KindAuthentication:   ErrAuthentication,
-	KindCredit:           ErrCredit,
-	KindBudgetExceeded:   ErrBudgetExceeded,
-	KindNotFound:         ErrNotFound,
-	KindRateLimit:        ErrRateLimit,
-	KindService:          ErrService,
-	KindOther:            ErrOther,
-	KindTransport:        ErrTransport,
-	KindConfiguration:    ErrConfiguration,
+	KindRequest:           ErrRequest,
+	KindGuardrailBlocked:  ErrGuardrailBlocked,
+	KindAuthentication:    ErrAuthentication,
+	KindCredit:            ErrCredit,
+	KindBudgetExceeded:    ErrBudgetExceeded,
+	KindNotFound:          ErrNotFound,
+	KindRateLimit:         ErrRateLimit,
+	KindService:           ErrService,
+	KindRegionUnavailable: ErrRegionUnavailable,
+	KindOther:             ErrOther,
+	KindTransport:         ErrTransport,
+	KindConfiguration:     ErrConfiguration,
 }
 
 // Error is every failure this SDK returns. Inspect it with errors.As.
@@ -332,6 +337,9 @@ func classify(code, errType, guardrails, message string, status int) Kind {
 	case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
 		"platform_maintenance", "upstream_error":
 		return KindService
+	case "model_unavailable_in_region", "model_unavailable_for_organization",
+		"organization_details_required", "nrouter_unavailable_in_region":
+		return KindRegionUnavailable
 	case "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
 		"model_not_on_key_host", "host_not_allowed_for_key",
 		"byok_credential_unavailable", "body_too_large", "key_model_not_allowed",

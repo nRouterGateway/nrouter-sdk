@@ -1074,6 +1074,10 @@ fn is_known_error_code(code: &str) -> bool {
             | "platform_maintenance"
             | "timeout"
             | "upstream_error"
+            | "model_unavailable_in_region"
+            | "model_unavailable_for_organization"
+            | "organization_details_required"
+            | "nrouter_unavailable_in_region"
     )
 }
 

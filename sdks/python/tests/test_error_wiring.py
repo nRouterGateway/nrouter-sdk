@@ -188,6 +188,36 @@ def test_a_403_model_deny_code_keeps_its_code_and_status(code):
     assert caught.value.status_code == 403
 
 
+def _region_refusals():
+    import json
+    from pathlib import Path
+
+    fixture = Path(__file__).resolve().parents[3] / "conformance" / "fixtures" / "region-refusals.json"
+    return json.loads(fixture.read_text(encoding="utf-8"))["refusals"]
+
+
+@pytest.mark.parametrize("refusal", _region_refusals(), ids=lambda r: r["body"]["error"]["code"])
+def test_a_region_refusal_raises_its_own_error(refusal):
+    from nroutersdk import is_retryable, nRouterRegionUnavailableError
+
+    code = refusal["body"]["error"]["code"]
+    c = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(refusal["status"], headers=refusal["headers"], json=refusal["body"])
+            )
+        ),
+        max_retries=0,
+    )
+    with c, pytest.raises(nRouterRegionUnavailableError) as caught:
+        chat(c)
+    assert (caught.value.code, caught.value.status_code) == (code, 403)
+    assert caught.value.request_id == refusal["headers"]["x-nr-request-id"]
+    assert not is_retryable(caught.value)
+
+
 def test_nrouter_auto_wire_forwards_options_parses_headers_and_raises_cost_band_unsatisfiable():
     import json
     from nroutersdk import is_retryable, nRouterRequestError

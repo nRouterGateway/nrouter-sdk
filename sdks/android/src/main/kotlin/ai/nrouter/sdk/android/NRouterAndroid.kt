@@ -242,6 +242,7 @@ public object NRouterAndroid {
                 "Service temporarily unavailable. Please retry shortly."
             }
             is NRouterError.Transport -> "Network connection error. Please check your connection."
+            is NRouterError.RegionUnavailable -> "This is not available for your location or organization."
             is NRouterError.NotFound -> "Requested resource or model was not found."
             else -> "Request failed. Please try again."
         }

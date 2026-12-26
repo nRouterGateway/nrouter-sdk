@@ -36,6 +36,11 @@ pub enum NRouterError {
     RateLimit(Box<ErrorBody>),
     /// `credit_check_failed` / `service_unavailable` (503).
     Service(Box<ErrorBody>),
+    /// A 403 about where a model, or nRouter itself, may be used:
+    /// `model_unavailable_in_region`, `model_unavailable_for_organization`,
+    /// `organization_details_required`, `nrouter_unavailable_in_region`.
+    /// Never retryable; `code` names which.
+    RegionUnavailable(Box<ErrorBody>),
     /// A code this SDK version does not know. Never re-classified.
     Other(Box<ErrorBody>),
     /// The request left this process and did not get an answer — DNS, TLS, a
@@ -140,6 +145,10 @@ impl NRouterError {
             | Some("rate_limit_unavailable")
             | Some("platform_maintenance")
             | Some("upstream_error") => Self::Service(body),
+            Some("model_unavailable_in_region")
+            | Some("model_unavailable_for_organization")
+            | Some("organization_details_required")
+            | Some("nrouter_unavailable_in_region") => Self::RegionUnavailable(body),
             // 403/404/409/502/504 codes intentionally kept on Other (non-retryable;
             // preserves exact code and status).
             Some("model_denied_by_org")
@@ -225,6 +234,7 @@ impl NRouterError {
             | Self::NotFound(b)
             | Self::RateLimit(b)
             | Self::Service(b)
+            | Self::RegionUnavailable(b)
             | Self::Other(b) => Some(b),
             Self::Transport(_) | Self::Configuration(_) => None,
         }
@@ -489,6 +499,7 @@ pub fn format_error(err: &NRouterError) -> String {
         NRouterError::NotFound(_) => "[not_found]".to_string(),
         NRouterError::RateLimit(_) => "[rate_limit]".to_string(),
         NRouterError::Service(_) => "[service]".to_string(),
+        NRouterError::RegionUnavailable(_) => "[region_unavailable]".to_string(),
         NRouterError::Other(_) => "[other]".to_string(),
         NRouterError::Transport(_) => "[transport]".to_string(),
         NRouterError::Configuration(_) => "[configuration]".to_string(),
@@ -584,6 +595,7 @@ impl fmt::Debug for NRouterError {
             Self::NotFound(b) => f.debug_tuple("NotFound").field(b).finish(),
             Self::RateLimit(b) => f.debug_tuple("RateLimit").field(b).finish(),
             Self::Service(b) => f.debug_tuple("Service").field(b).finish(),
+            Self::RegionUnavailable(b) => f.debug_tuple("RegionUnavailable").field(b).finish(),
             Self::Other(b) => f.debug_tuple("Other").field(b).finish(),
             Self::Transport(m) => f.debug_tuple("Transport").field(&redact_keys(m)).finish(),
             Self::Configuration(m) => f

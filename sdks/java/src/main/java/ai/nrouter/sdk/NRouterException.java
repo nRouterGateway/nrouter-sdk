@@ -4,7 +4,9 @@ package ai.nrouter.sdk;
 public final class NRouterException extends RuntimeException {
     public enum Kind {
         REQUEST, GUARDRAIL_BLOCKED, AUTHENTICATION, CREDIT, BUDGET_EXCEEDED,
-        NOT_FOUND, RATE_LIMIT, SERVICE, OTHER, TRANSPORT, CONFIGURATION
+        NOT_FOUND, RATE_LIMIT, SERVICE, OTHER, TRANSPORT, CONFIGURATION,
+        /** A 403 about where a model, or nRouter itself, may be used; {@code code()} names which. Never retryable. */
+        REGION_UNAVAILABLE
     }
 
     private final Kind kind;
@@ -115,6 +117,10 @@ public final class NRouterException extends RuntimeException {
                 case "rate_limit_unavailable":
                 case "platform_maintenance":
                 case "upstream_error": return Kind.SERVICE;
+                case "model_unavailable_in_region":
+                case "model_unavailable_for_organization":
+                case "organization_details_required":
+                case "nrouter_unavailable_in_region": return Kind.REGION_UNAVAILABLE;
                 // 403 permission/policy refusals, 404 non-model not_found,
                 // 409 BYOK credential unavailable, 502 body_too_large and
                 // 504 timeout: no dedicated kind, so OTHER carries code + status.

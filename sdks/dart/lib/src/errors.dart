@@ -112,6 +112,11 @@ sealed class NRouterError implements Exception {
       case 'platform_maintenance':
       case 'upstream_error':
         return NRouterServiceError(body);
+      case 'model_unavailable_in_region':
+      case 'model_unavailable_for_organization':
+      case 'organization_details_required':
+      case 'nrouter_unavailable_in_region':
+        return NRouterRegionUnavailableError(body);
       case 'model_denied_by_org':
       case 'model_denied_by_team':
       case 'model_denied_by_key':
@@ -244,6 +249,13 @@ final class NRouterCreditError extends NRouterError {
 /// OPPOSITE of a shortfall's: raise the budget, not top up.
 final class NRouterBudgetExceededError extends NRouterError {
   NRouterBudgetExceededError(NRouterErrorBody body)
+      : super(_describe(body), body);
+}
+
+/// A 403 about where a model, or nRouter itself, may be used. `body.code` names
+/// which of the four. Never retryable.
+final class NRouterRegionUnavailableError extends NRouterError {
+  NRouterRegionUnavailableError(NRouterErrorBody body)
       : super(_describe(body), body);
 }
 

@@ -346,7 +346,9 @@ func knownErrorCode(code string) bool {
 		"waf_body_read_timeout",
 		"body_too_large", "company_sign_in_required", "key_blocked",
 		"key_model_not_allowed", "not_found", "org_web_search_disabled",
-		"payload_too_large", "platform_maintenance", "timeout", "upstream_error":
+		"payload_too_large", "platform_maintenance", "timeout", "upstream_error",
+		"model_unavailable_in_region", "model_unavailable_for_organization",
+		"organization_details_required", "nrouter_unavailable_in_region":
 		return true
 	default:
 		return false

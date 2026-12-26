@@ -55,6 +55,10 @@ a caller ends up handling the wrong failure forever.
 | `credit` | 402 | `nRouterCreditError` | reserve failed; **nothing was spent** |
 | `budget_exceeded` | 402 | `nRouterBudgetExceededError` | a configured budget ceiling, not an empty balance |
 | `not_found` | 404 | `nRouterNotFoundError` | the model alias is absent, or not visible to this key |
+| `model_unavailable_in_region` | 403 | `nRouterRegionUnavailableError` | the model is not available from the location of this request |
+| `model_unavailable_for_organization` | 403 | `nRouterRegionUnavailableError` | the model is not available for this organization |
+| `organization_details_required` | 403 | `nRouterRegionUnavailableError` | the Owner has a question to answer in Settings |
+| `nrouter_unavailable_in_region` | 403 | `nRouterRegionUnavailableError` | nRouter is not available from the location of this request |
 | `rate_limit` | 429 | `nRouterRateLimitError` | see `err.limitSource` and `err.retryAfter` |
 | `service` | 502 / 503 / 504 | `nRouterServiceError` | a gateway dependency or the upstream is unavailable |
 | `transport` | — | `nRouterTransportError` | the request never got a usable answer |

@@ -60,7 +60,9 @@ public final class NRouterHttpClient {
             "byok_plan_required", "card_required", "byok_fair_use_exceeded", "byok_credential_rejected", "byok_credential_unavailable",
             "waf_method_not_allowed", "waf_uri_too_long", "waf_malformed_path", "waf_malformed_headers",
             "waf_ambiguous_length", "waf_headers_too_large", "waf_unsupported_media_type",
-            "waf_body_too_large", "waf_body_too_complex", "waf_body_read_timeout");
+            "waf_body_too_large", "waf_body_too_complex", "waf_body_read_timeout",
+            "model_unavailable_in_region", "model_unavailable_for_organization",
+            "organization_details_required", "nrouter_unavailable_in_region");
     private static final Pattern KEY = Pattern.compile("sk-nrouter-[A-Za-z0-9._-]+");
 
     /**

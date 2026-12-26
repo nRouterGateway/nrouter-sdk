@@ -27,6 +27,7 @@ export type nRouterErrorKind =
   | 'not_found'
   | 'rate_limit'
   | 'service'
+  | 'region_unavailable'
   | 'other'
   | 'transport'
   | 'configuration';
@@ -305,6 +306,20 @@ export class nRouterServiceError extends nRouterError {
 }
 
 /**
+ * A 403 about where a model, or nRouter itself, may be used: `model_unavailable_in_region`,
+ * `model_unavailable_for_organization`, `organization_details_required` and
+ * `nrouter_unavailable_in_region`. Read `code` to tell them apart. Permanent for
+ * this request: sending it again gives the same answer, and nothing was spent.
+ */
+export class nRouterRegionUnavailableError extends nRouterError {
+  static readonly kind: nRouterErrorKind = 'region_unavailable';
+  constructor(message: string, options: nRouterErrorOptions = {}) {
+    super(message, options);
+    Object.setPrototypeOf(this, new.target.prototype); // see the base constructor
+  }
+}
+
+/**
  * The request left this process and got no usable answer — DNS, TLS, a dropped
  * connection, a timeout. Retryable: the same request may well succeed.
  */
@@ -401,7 +416,7 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   waf_body_too_large: nRouterRequestError,
   waf_body_too_complex: nRouterRequestError,
   waf_body_read_timeout: nRouterRequestError,
-  // Gateway refusal and upstream codes promoted to the canonical 56-code spec.
+  // Gateway refusal and upstream codes promoted to the canonical spec.
   body_too_large: nRouterError,
   company_sign_in_required: nRouterAuthenticationError,
   context_ceiling_missing: nRouterRequestError,
@@ -414,6 +429,11 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   platform_maintenance: nRouterServiceError,
   timeout: nRouterError,
   upstream_error: nRouterServiceError,
+  // 403: where a model, or nRouter itself, may be used.
+  model_unavailable_in_region: nRouterRegionUnavailableError,
+  model_unavailable_for_organization: nRouterRegionUnavailableError,
+  organization_details_required: nRouterRegionUnavailableError,
+  nrouter_unavailable_in_region: nRouterRegionUnavailableError,
 });
 
 /** The HTTP status the spec pairs with each code. */
@@ -474,6 +494,10 @@ export const ERROR_STATUS_BY_CODE: Readonly<Record<string, number>> = Object.fre
   platform_maintenance: 503,
   timeout: 504,
   upstream_error: 502,
+  model_unavailable_in_region: 403,
+  model_unavailable_for_organization: 403,
+  organization_details_required: 403,
+  nrouter_unavailable_in_region: 403,
 });
 
 /**

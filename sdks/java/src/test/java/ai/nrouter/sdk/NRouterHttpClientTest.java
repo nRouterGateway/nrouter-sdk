@@ -1067,6 +1067,18 @@ class NRouterHttpClientTest {
     }
 
     @Test
+    void regionRefusalsHaveTheirOwnKind() {
+        for (String code : new String[] {"model_unavailable_in_region", "model_unavailable_for_organization",
+                "organization_details_required", "nrouter_unavailable_in_region"}) {
+            NRouterException ex = NRouterException.gateway("not available", code, null, null, 403, null, null);
+            assertEquals(NRouterException.Kind.REGION_UNAVAILABLE, ex.kind(), code);
+            assertEquals(code, ex.code());
+            assertEquals(403, ex.status());
+            assertFalse(ex.isRetryable(), code);
+        }
+    }
+
+    @Test
     void keyOnlyHostRefusalsKeepCodeAndStatusAsOtherKind() {
         // 403, $0 charged: the key's default host is in "only" mode and either the
         // model is not served there or the request pinned a different host.
