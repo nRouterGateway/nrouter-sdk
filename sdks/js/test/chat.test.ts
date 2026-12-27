@@ -665,6 +665,48 @@ test('nrouter/auto routing and model-ACL refusals map to non-retryable nRouterEr
   }
 });
 
+// The four recorded 403 regional refusals every SDK shares, through the public
+// client: the typed class, code, status and request id survive, and the billed
+// POST is sent exactly once. covers: INV-RETRY-TIMEOUT-FAILOVER
+test('the shared region refusals raise nRouterRegionUnavailableError once, never retried', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { nRouterRegionUnavailableError } = require('../dist/errors');
+  const { nRouterRegionUnavailableError: exported } = require('../dist/index');
+  assert.equal(exported, nRouterRegionUnavailableError);
+
+  const fixture = JSON.parse(
+    fs.readFileSync(
+      path.resolve(__dirname, '..', '..', '..', 'conformance', 'fixtures', 'region-refusals.json'),
+      'utf8',
+    ),
+  );
+  assert.equal(fixture.refusals.length, 4);
+  for (const refusal of fixture.refusals) {
+    const code = refusal.body.error.code;
+    let calls = 0;
+    const client = new nRouter({
+      apiKey: 'sk-nrouter-test',
+      fetch: async () => {
+        calls += 1;
+        return new Response(JSON.stringify(refusal.body), {
+          status: refusal.status,
+          headers: refusal.headers,
+        });
+      },
+    });
+    const err = await rejection(client.nr.chat({ model: 'gpt-4o-mini', prompt: 'hi' }));
+    assert.ok(err instanceof nRouterRegionUnavailableError, `${code}: ${err?.name}`);
+    assert.equal(err.name, 'nRouterRegionUnavailableError');
+    assert.equal(err.kind, 'region_unavailable');
+    assert.equal(err.code, code);
+    assert.equal(err.status, 403);
+    assert.equal(err.requestId, refusal.headers['x-nr-request-id']);
+    assert.equal(isRetryable(err), false);
+    assert.equal(calls, 1, `${code} was sent ${calls} times`);
+  }
+});
+
 // AUTO-55, COST-16, COST-50, ARS-41..44, AUTO-70
 test('nrouter/auto /v1/responses and /v1/messages forward nrouter_optimize and nrouter_cost_band and extract metadata', async () => {
   const seen: Array<{ url: string; body: Record<string, unknown> }> = [];

@@ -244,6 +244,62 @@ async fn stream_type_only_key_host_frames_keep_the_code() {
     }
 }
 
+// covers: spec errors.model_unavailable_in_region and its three siblings — a
+// type-only stream error frame keeps the code and types as RegionUnavailable,
+// never retryable. `is_known_error_code` must list all four, or the frame
+// loses its code and falls to Other.
+#[tokio::test]
+async fn stream_type_only_region_frames_keep_their_variant() {
+    for code in [
+        "model_unavailable_in_region",
+        "model_unavailable_for_organization",
+        "organization_details_required",
+        "nrouter_unavailable_in_region",
+    ] {
+        let body = format!(
+            "event: error\ndata: {{\"error\":{{\"type\":\"{code}\",\"message\":\"not available here\"}}}}\n\n"
+        );
+        let (base, _rx) = serve_once(200, "text/event-stream", &body);
+        let mut stream = client(&base)
+            .chat_completions_stream(&json!({"model": "m", "messages": []}))
+            .await
+            .expect("open stream");
+        let err = stream.next().await.expect_err("must refuse");
+        assert!(matches!(err, NRouterError::RegionUnavailable(_)), "{code}: {err:?}");
+        assert_eq!(err.body().and_then(|b| b.code.as_deref()), Some(code));
+        assert!(!err.is_retryable(), "{code} must not be retryable");
+    }
+}
+
+// The four recorded 403 refusals every SDK shares, over the real HTTP path.
+#[tokio::test]
+async fn region_refusals_from_the_shared_fixture_keep_code_and_403() {
+    let raw = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../conformance/fixtures/region-refusals.json"
+    ))
+    .expect("shared fixture");
+    let fixture: serde_json::Value = serde_json::from_str(&raw).expect("fixture json");
+    let refusals = fixture["refusals"].as_array().expect("refusals");
+    assert_eq!(refusals.len(), 4);
+    for refusal in refusals {
+        let code = refusal["body"]["error"]["code"].as_str().expect("code");
+        let (base, _rx) = serve_once(403, "application/json", &refusal["body"].to_string());
+        let err = client(&base)
+            .chat_completions(&json!({"model": "m", "messages": []}))
+            .await
+            .expect_err("must refuse");
+        assert!(matches!(err, NRouterError::RegionUnavailable(_)), "{code}: {err:?}");
+        assert_eq!(err.body().and_then(|b| b.code.as_deref()), Some(code));
+        assert_eq!(err.body().and_then(|b| b.status), Some(403));
+        assert!(!err.is_retryable(), "{code} must not be retryable");
+        assert!(
+            nrouter::format_error(&err).contains("[region_unavailable]"),
+            "{code}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn stream_handles_keepalive_cr_boundaries_and_trailing_event() {
     let body = concat!(
