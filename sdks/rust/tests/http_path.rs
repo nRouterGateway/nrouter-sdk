@@ -265,7 +265,10 @@ async fn stream_type_only_region_frames_keep_their_variant() {
             .await
             .expect("open stream");
         let err = stream.next().await.expect_err("must refuse");
-        assert!(matches!(err, NRouterError::RegionUnavailable(_)), "{code}: {err:?}");
+        assert!(
+            matches!(err, NRouterError::RegionUnavailable(_)),
+            "{code}: {err:?}"
+        );
         assert_eq!(err.body().and_then(|b| b.code.as_deref()), Some(code));
         assert!(!err.is_retryable(), "{code} must not be retryable");
     }
@@ -289,7 +292,10 @@ async fn region_refusals_from_the_shared_fixture_keep_code_and_403() {
             .chat_completions(&json!({"model": "m", "messages": []}))
             .await
             .expect_err("must refuse");
-        assert!(matches!(err, NRouterError::RegionUnavailable(_)), "{code}: {err:?}");
+        assert!(
+            matches!(err, NRouterError::RegionUnavailable(_)),
+            "{code}: {err:?}"
+        );
         assert_eq!(err.body().and_then(|b| b.code.as_deref()), Some(code));
         assert_eq!(err.body().and_then(|b| b.status), Some(403));
         assert!(!err.is_retryable(), "{code} must not be retryable");
