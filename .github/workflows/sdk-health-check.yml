@@ -1,9 +1,9 @@
 # Daily live health check against the public API, with an HTML report, an
-# email alert and a status page on the gh-pages branch.
+# email alert, and a 30-day workflow artifact.
 #
-# The report, the email and the status page run whenever a report was
-# produced, INCLUDING when checks fail: an alert that only goes out on a green
-# run is no alert. The job itself still ends red when any check fails.
+# The report and email run whenever a report was produced, INCLUDING when
+# checks fail: an alert that only goes out on a green run is no alert. The job
+# itself still ends red when any check fails.
 name: SDK — Health Checks
 
 on:
@@ -22,15 +22,13 @@ permissions:
 
 concurrency:
   group: health-check
-  cancel-in-progress: false   # the job pushes to gh-pages; never cut it mid-push
+  cancel-in-progress: false
 
 jobs:
   health-checks:
     name: Curl Health Checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write   # gh-pages status page only
     env:
       NROUTER_API_KEY: ${{ secrets.NROUTER_API_KEY }}
       NROUTER_BASE_URL: https://api.nrouter.ai/v1
@@ -87,25 +85,3 @@ jobs:
             dist/index.html
           if-no-files-found: ignore
           retention-days: 30
-
-      - name: Deploy Status to GitHub Pages (gh-pages branch)
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles('dist/index.html') != '' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-        run: |
-          TMP_DEPLOY=$(mktemp -d)
-          git clone --branch gh-pages --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO}.git" "$TMP_DEPLOY"
-          cp -r dist/* "$TMP_DEPLOY/"
-          cd "$TMP_DEPLOY"
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .
-          if ! git diff --staged --quiet; then
-            git commit -m "deploy: update health check status dashboard [skip ci]"
-            git push origin gh-pages
-            echo "Successfully updated gh-pages branch"
-          else
-            echo "No changes to deploy to gh-pages"
-          fi
-          rm -rf "$TMP_DEPLOY"
