@@ -2791,20 +2791,30 @@ class WorkflowHardeningContractTests(unittest.TestCase):
         wf = _workflow("sdk-health-check")
         self.assertIs(wf["concurrency"]["cancel-in-progress"], False)
         job = wf["jobs"]["health-checks"]
-        self.assertEqual(job["permissions"], {"contents": "write"})
         steps = {s.get("name"): s for s in _steps(job)}
         for name in (
             "Generate HTML Report",
             "Send Daily Health Alert Email",
             "Upload Health Check Artifacts",
-            "Deploy Status to GitHub Pages (gh-pages branch)",
         ):
             with self.subTest(step=name):
                 self.assertIn("!cancelled()", steps[name]["if"])
                 self.assertNotIn("always()", steps[name]["if"])
-        deploy = steps["Deploy Status to GitHub Pages (gh-pages branch)"]
-        self.assertIn("${REPO}.git", deploy["run"])
-        self.assertNotIn("nRouterGateway/nrouter-sdk.git", deploy["run"])
+        upload = steps["Upload Health Check Artifacts"]
+        self.assertEqual(upload["with"]["retention-days"], 30)
+
+    def test_daily_health_check_holds_no_write_token_and_pushes_no_branch(self) -> None:
+        # The gh-pages status page was retired: the job keeps the read-only
+        # top-level token, and no step clones, commits or pushes any branch.
+        job = _workflow("sdk-health-check")["jobs"]["health-checks"]
+        self.assertNotIn("permissions", job)
+        for step in _steps(job):
+            run = step.get("run") or ""
+            with self.subTest(step=step.get("name")):
+                self.assertNotIn("gh-pages", run)
+                self.assertNotIn("git push", run)
+                self.assertNotIn("git commit", run)
+                self.assertNotIn("GITHUB_TOKEN", json.dumps(step.get("env") or {}))
 
     def test_r_release_job_alone_holds_write_and_only_on_main_push(self) -> None:
         jobs = _workflow("r-sdk-publish")["jobs"]
@@ -2828,6 +2838,176 @@ class WorkflowHardeningContractTests(unittest.TestCase):
         for job_name, job in wf["jobs"].items():
             with self.subTest(job=job_name):
                 self.assertIsInstance(job.get("timeout-minutes"), int)
+
+
+class RegionRefusalParityTests(unittest.TestCase):
+    """The four 403 regional refusals: spec, shared fixture and all ten SDKs agree.
+
+    covers: INV-SECURITY-WIRE (classify by code, never by message),
+    INV-RETRY-TIMEOUT-FAILOVER (permanent refusal, never retried)."""
+
+    CODES = {
+        "model_unavailable_in_region",
+        "model_unavailable_for_organization",
+        "organization_details_required",
+        "nrouter_unavailable_in_region",
+    }
+    # Every file that has to name all four codes, and the typed error it maps them to.
+    # The second group is each SDK's "known code" list, which decides whether a code-less
+    # envelope whose `type` is one of these codes is promoted to that code.
+    SITES = {
+        "js": (("sdks/js/src/errors.ts",), "nRouterRegionUnavailableError"),
+        "python": (("sdks/python/nroutersdk/client.py",), "nRouterRegionUnavailableError"),
+        "go": (("sdks/go/errors.go", "sdks/go/stream.go"), "KindRegionUnavailable"),
+        "rust": (("sdks/rust/src/errors.rs", "sdks/rust/src/http.rs"), "RegionUnavailable"),
+        "java": (
+            (
+                "sdks/java/src/main/java/ai/nrouter/sdk/NRouterException.java",
+                "sdks/java/src/main/java/ai/nrouter/sdk/NRouterHttpClient.java",
+            ),
+            "REGION_UNAVAILABLE",
+        ),
+        "kotlin": (
+            (
+                "sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/NRouterError.kt",
+                "sdks/kotlin/src/main/kotlin/ai/nrouter/sdk/NRouter.kt",
+            ),
+            "RegionUnavailable",
+        ),
+        "dart": (
+            ("sdks/dart/lib/src/errors.dart", "sdks/dart/lib/src/client.dart"),
+            "NRouterRegionUnavailableError",
+        ),
+        "swift": (
+            ("sdks/swift/Sources/NRouter/NRouterError.swift", "sdks/swift/Sources/NRouter/NRouter.swift"),
+            "regionUnavailable",
+        ),
+        "r": (("sdks/r/R/errors.R",), "nrouter_region_unavailable_error"),
+    }
+
+    def _spec(self) -> dict:
+        return json.loads((SDK_ROOT / "spec" / "nrouter-sdk-spec.json").read_text(encoding="utf-8"))
+
+    def _fixture(self) -> dict:
+        path = SDK_ROOT / "conformance" / "fixtures" / "region-refusals.json"
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_spec_declares_the_four_codes_as_403_region_errors(self) -> None:
+        spec = self._spec()
+        region = {
+            code for code, entry in spec["errors"].items()
+            if entry["class"] == "nRouterRegionUnavailableError"
+        }
+        self.assertEqual(region, self.CODES)
+        for code in sorted(self.CODES):
+            with self.subTest(code=code):
+                entry = spec["errors"][code]
+                self.assertEqual(entry["http"], 403)
+                self.assertIn("Not retryable", entry["description"])
+                self.assertIn("nothing was spent", entry["description"])
+        reasons = set(spec["response_headers"]["x-nr-auth-reason"]["values"])
+        self.assertTrue(self.CODES <= reasons, sorted(self.CODES - reasons))
+
+    def test_shared_fixture_records_each_code_once_as_a_coded_403(self) -> None:
+        fixture = self._fixture()
+        self.assertEqual(fixture["spec_class"], "nRouterRegionUnavailableError")
+        seen = []
+        request_ids = set()
+        for refusal in fixture["refusals"]:
+            code = refusal["body"]["error"]["code"]
+            seen.append(code)
+            with self.subTest(code=code):
+                self.assertEqual(refusal["status"], 403)
+                self.assertEqual(refusal["headers"]["x-nr-auth-reason"], code)
+                self.assertEqual(refusal["headers"]["cache-control"], "no-store")
+                self.assertTrue(refusal["body"]["error"]["message"])
+                request_ids.add(refusal["headers"]["x-nr-request-id"])
+        self.assertEqual(sorted(seen), sorted(self.CODES))
+        self.assertEqual(len(request_ids), len(seen), "each refusal needs its own request id")
+
+    def test_every_sdk_maps_all_four_codes_to_its_region_error(self) -> None:
+        self.assertEqual(
+            sorted([*self.SITES, "android"]),
+            sorted(p.name for p in (SDK_ROOT / "sdks").iterdir() if p.is_dir()),
+            "a new SDK must join this parity table",
+        )
+        for sdk, (files, typed) in self.SITES.items():
+            blob = ""
+            for rel in files:
+                text = (SDK_ROOT / rel).read_text(encoding="utf-8")
+                blob += text
+                for code in sorted(self.CODES):
+                    with self.subTest(sdk=sdk, file=rel, code=code):
+                        self.assertTrue(
+                            re.search(rf"(?<![A-Za-z0-9_]){code}(?![A-Za-z0-9_])", text),
+                            f"{rel} does not name {code}",
+                        )
+            with self.subTest(sdk=sdk, typed=typed):
+                self.assertIn(typed, blob)
+
+    def test_android_describes_the_region_error_by_type_not_by_message(self) -> None:
+        text = (
+            SDK_ROOT / "sdks/android/src/main/kotlin/ai/nrouter/sdk/android/NRouterAndroid.kt"
+        ).read_text(encoding="utf-8")
+        self.assertIn("is NRouterError.RegionUnavailable ->", text)
+
+
+class TestAllSwiftLanesTests(unittest.TestCase):
+    """scripts/test-all.sh: the strict Swift build always runs where `swift` exists;
+    `swift test` runs only where XCTest is installed (Xcode on macOS)."""
+
+    SCRIPT = SDK_ROOT / "scripts" / "test-all.sh"
+
+    def _have_function(self) -> str:
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        match = re.search(r"^have\(\) \{\n.*?^\}\n", text, re.S | re.M)
+        self.assertIsNotNone(match, "have() not found in test-all.sh")
+        return match.group(0)
+
+    def _probe(self, *, swift: bool, os_name: str, xcrun_ok: bool) -> int:
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            stubs = Path(tmp)
+
+            def stub(name: str, body: str) -> None:
+                path = stubs / name
+                path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                path.chmod(0o755)
+
+            if swift:
+                stub("swift", "exit 0")
+            stub("uname", f"echo {os_name}")
+            stub("xcrun", "exit 0" if xcrun_ok else "exit 1")
+            return subprocess.run(
+                ["/bin/bash", "-c", self._have_function() + "have xctest"],
+                env={"PATH": str(stubs)},
+                check=False,
+            ).returncode
+
+    def test_xctest_probe_needs_swift(self) -> None:
+        self.assertEqual(self._probe(swift=False, os_name="Linux", xcrun_ok=True), 1)
+        self.assertEqual(self._probe(swift=False, os_name="Darwin", xcrun_ok=True), 1)
+
+    def test_xctest_probe_trusts_the_toolchain_off_macos(self) -> None:
+        self.assertEqual(self._probe(swift=True, os_name="Linux", xcrun_ok=False), 0)
+
+    def test_xctest_probe_on_macos_requires_xcode_xctest(self) -> None:
+        self.assertEqual(self._probe(swift=True, os_name="Darwin", xcrun_ok=False), 1)
+        self.assertEqual(self._probe(swift=True, os_name="Darwin", xcrun_ok=True), 0)
+
+    def test_swift_build_and_tests_are_separate_lanes(self) -> None:
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        build = re.search(r'run_lane "Swift build" "swift" \\\n(.*?)"\n', text, re.S)
+        tests = re.search(r'run_lane "Swift tests" "swift xctest" \\\n(.*?)"\n', text, re.S)
+        self.assertIsNotNone(build, "Swift build lane missing or gated on more than swift")
+        self.assertIsNotNone(tests, "Swift tests lane missing or not gated on xctest")
+        self.assertIn("-strict-concurrency=complete", build.group(1))
+        self.assertIn("-warnings-as-errors", build.group(1))
+        self.assertNotIn("swift test", build.group(1))
+        self.assertIn("swift test", tests.group(1))
+        self.assertNotIn('run_lane "Swift" ', text)
 
 
 class ModelCatalogContractTests(unittest.TestCase):

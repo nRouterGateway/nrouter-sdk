@@ -242,6 +242,39 @@ func TestStreamTypeOnlyKeyHostFrameKeepsTheCode(t *testing.T) {
 	}
 }
 
+// A stream error frame that names a regional refusal only in `type` (no `code`)
+// keeps the code and types as the non-retryable region kind: knownErrorCode
+// must list all four, or the frame falls to KindOther with an empty code.
+func TestStreamTypeOnlyRegionFramesKeepTheirKind(t *testing.T) {
+	for _, code := range []string{
+		"model_unavailable_in_region", "model_unavailable_for_organization",
+		"organization_details_required", "nrouter_unavailable_in_region",
+	} {
+		t.Run(code, func(t *testing.T) {
+			c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("x-nr-request-id", "req_region_stream")
+				_, _ = fmt.Fprintf(w, "event: error\ndata: {\"error\":{\"type\":%q,\"message\":\"not available here\"}}\n\n", code)
+			})
+			stream, err := c.ChatCompletionsStream(context.Background(), map[string]any{"model": "gpt-4"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stream.Close()
+			if stream.Next() {
+				t.Fatal("an error frame must never be yielded as a successful chunk")
+			}
+			var e *Error
+			if !errors.As(stream.Err(), &e) || !errors.Is(stream.Err(), ErrRegionUnavailable) {
+				t.Fatalf("got %#v; want ErrRegionUnavailable", stream.Err())
+			}
+			if e.Kind != KindRegionUnavailable || e.Code != code || e.RequestID != "req_region_stream" || e.IsRetryable() {
+				t.Fatalf("got kind=%v code=%q request_id=%q retryable=%v", e.Kind, e.Code, e.RequestID, e.IsRetryable())
+			}
+		})
+	}
+}
+
 func TestStreamHandlesKeepalivesCrBoundariesAndTrailingEvent(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
