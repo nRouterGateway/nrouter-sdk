@@ -386,7 +386,7 @@
     "insufficient_credits": {
       "http": 402,
       "class": "nRouterCreditError",
-      "description": "Reserve failed; nothing was spent"
+      "description": "The credit reservation failed and nothing was spent. The gateway message can describe the active promotional balance and how to choose an eligible model. The HTTP status and error code apply regardless of the wording."
     },
     "budget_exceeded": {
       "http": 402,

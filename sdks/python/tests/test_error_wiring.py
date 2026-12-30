@@ -130,6 +130,58 @@ def test_a_402_budget_exceeded_code_wires_to_budget_exceeded_error():
     assert caught.value.request_id == "req-b402"
 
 
+@pytest.mark.parametrize(
+    ("model", "message"),
+    [
+        (
+            "deepseek/deepseek-v4.1-flash",
+            "This model isn't covered by your promotional credit ($19.95). "
+            "Your paid balance is $0.00. Choose a Promo model or add credit.",
+        ),
+        (
+            "nrouter/auto",
+            "Automatic routing doesn't use promotional credit. You have $19.95 in promotional credit. "
+            "Your paid balance is $0.00. Call openai/gpt-6.3-astra directly or add credit.",
+        ),
+        (
+            "openai/gpt-6.3-astra",
+            "insufficient credits: 0.0000 available, 0.0500 required",
+        ),
+    ],
+    ids=["uncovered-model", "auto", "paid-only"],
+)
+def test_insufficient_credits_preserves_the_gateway_message_without_retrying(model, message):
+    from nroutersdk import is_retryable
+
+    attempts = 0
+    code = "insufficient_credits"
+    request_id = "req-promo-credit-refusal"
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(
+            402,
+            headers={"x-nr-request-id": request_id, "x-nr-limit-source": "budget"},
+            json={"error": {"type": "gateway_error", "code": code, "message": message}},
+        )
+
+    c = nRouter(
+        api_key=KEY,
+        base_url="https://api.nrouter.ai/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    with c, pytest.raises(nRouterCreditError) as caught:
+        c.chat.completions.create(model=model, messages=[{"role": "user", "content": "hi"}])
+
+    error = caught.value
+    assert (error.status_code, error.code, str(error)) == (402, code, message)
+    assert error.request_id == request_id
+    assert error.meta.limit_source == "budget"
+    assert not is_retryable(error)
+    assert attempts == 1
+
+
 def test_an_unclassified_status_still_raises_the_openai_error():
     from openai import APIStatusError
 
