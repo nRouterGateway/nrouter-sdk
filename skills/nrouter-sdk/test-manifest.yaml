@@ -160,7 +160,7 @@ assertions:
   - id: SDK_SPEC_ERROR_PARITY_01
     requirements: [SDK-1, SDK-4, SDK-10, SDK-18]
     description: >-
-      All 56 live gateway error codes are published in spec/nrouter-sdk-spec.json
+      Live gateway error codes are published in spec/nrouter-sdk-spec.json
       with zero OWED_TO_SPEC debt, mapped across all 10 SDKs (including type-only
       stream/HTTP promotion allowlists), documented in every SDK README, and
       enforced by the cross-SDK conformance gate and gateway errors_contract.rs.

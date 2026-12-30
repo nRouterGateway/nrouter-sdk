@@ -99,6 +99,31 @@ def test_a_429_reports_the_measured_limit_source_not_a_guess():
     assert caught.value.limit_source == "budget"
 
 
+def test_repeated_failure_cooldown_exposes_reason_and_wait_without_retrying():
+    attempts = 0
+    message = "This request repeatedly failed: use a supported output format."
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(
+            429,
+            headers={"x-nr-limit-source": "repeated_failure", "retry-after": "60"},
+            json={"error": {"code": "repeated_failed_request", "message": message}},
+        )
+
+    with nRouter(api_key=KEY, http_client=httpx.Client(transport=httpx.MockTransport(handler))) as c:
+        with pytest.raises(nRouterRateLimitError) as caught:
+            chat(c)
+
+    assert attempts == 1
+    assert caught.value.status_code == 429
+    assert caught.value.code == "repeated_failed_request"
+    assert caught.value.limit_source == "repeated_failure"
+    assert caught.value.retry_after == 60
+    assert str(caught.value) == message
+
+
 def test_a_402_budget_exceeded_code_wires_to_budget_exceeded_error():
     from nroutersdk import nRouterBudgetExceededError
 

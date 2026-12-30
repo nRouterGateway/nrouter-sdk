@@ -312,6 +312,25 @@ class NRouterAndroidTest {
     }
 
     @Test
+    fun repeatedFailureCooldownAsksToCheckTheRequestEvenWithAnOlderKotlinCore() {
+        val error = NRouterError.fromCode(
+            ai.nrouter.sdk.NRouterErrorBody(
+                "This request repeatedly failed: use a supported output format.",
+                code = "repeated_failed_request",
+                status = 429,
+                limitSource = "repeated_failure",
+                retryAfter = 60,
+            ),
+        )
+        assertEquals("repeated_failure", error.body?.limitSource)
+        assertEquals(60L, error.body?.retryAfter)
+        assertEquals(
+            "This request has failed repeatedly. Check the request before trying again.",
+            NRouterAndroid.formatUserMessage(error),
+        )
+    }
+
+    @Test
     fun formatUserMessageNamesGuardrailMisconfiguredWithoutRetryAdvice() {
         val err = NRouterError.fromCode(
             ai.nrouter.sdk.NRouterErrorBody(

@@ -109,6 +109,7 @@ void main() {
       expect(build('budget_exceeded'), isA<NRouterBudgetExceededError>());
       expect(build('model_not_found'), isA<NRouterNotFoundError>());
       expect(build('rate_limit_exceeded'), isA<NRouterRateLimitError>());
+      expect(build('repeated_failed_request'), isA<NRouterRateLimitError>());
       expect(build('tpm_limit_exceeded'), isA<NRouterRateLimitError>());
       expect(build('credit_check_failed'), isA<NRouterServiceError>());
       expect(build('service_unavailable'), isA<NRouterServiceError>());

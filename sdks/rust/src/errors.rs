@@ -137,6 +137,7 @@ impl NRouterError {
             Some("budget_exceeded") => Self::BudgetExceeded(body),
             Some("model_not_found") => Self::NotFound(body),
             Some("rate_limit_exceeded")
+            | Some("repeated_failed_request")
             | Some("tpm_limit_exceeded")
             | Some("pot_spend_limit_exceeded")
             | Some("byok_fair_use_exceeded") => Self::RateLimit(body),

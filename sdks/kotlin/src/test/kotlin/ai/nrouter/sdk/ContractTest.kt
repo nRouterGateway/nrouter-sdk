@@ -194,6 +194,7 @@ class ContractTest {
             "insufficient_credits" to NRouterError.Credit::class,
             "model_not_found" to NRouterError.NotFound::class,
             "rate_limit_exceeded" to NRouterError.RateLimit::class,
+            "repeated_failed_request" to NRouterError.RateLimit::class,
             "tpm_limit_exceeded" to NRouterError.RateLimit::class,
             "credit_check_failed" to NRouterError.Service::class,
             "service_unavailable" to NRouterError.Service::class,

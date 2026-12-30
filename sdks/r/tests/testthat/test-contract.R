@@ -91,6 +91,7 @@ test_that("each gateway code maps to its condition class", {
     budget_exceeded          = "nrouter_budget_exceeded_error",
     model_not_found          = "nrouter_not_found_error",
     rate_limit_exceeded      = "nrouter_rate_limit_error",
+    repeated_failed_request  = "nrouter_rate_limit_error",
     tpm_limit_exceeded       = "nrouter_rate_limit_error",
     credit_check_failed      = "nrouter_service_error",
     service_unavailable      = "nrouter_service_error",
@@ -189,6 +190,21 @@ test_that("pot refusals preserve code, status, and x-nr-limit-source pot_window"
   expect_equal(pot_cond$limit_source, "pot_window")
   expect_equal(pot_cond$request_id, "req-pot-win-r")
   expect_true(nrouter_is_retryable(pot_cond))
+})
+
+test_that("repeated failure cooldown exposes its measured source and wait", {
+  meta <- nrouter_meta(list(
+    "x-nr-limit-source" = "repeated_failure",
+    "retry-after" = "60"
+  ))
+  cond <- nrouter_error_from_payload(429L, list(error = list(
+    message = "This request repeatedly failed",
+    code = "repeated_failed_request"
+  )), meta)
+  expect_s3_class(cond, "nrouter_rate_limit_error")
+  expect_equal(cond$code, "repeated_failed_request")
+  expect_equal(cond$limit_source, "repeated_failure")
+  expect_equal(cond$retry_after, 60)
 })
 
 test_that("an unknown code is never reclassified", {

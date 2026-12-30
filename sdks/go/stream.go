@@ -329,7 +329,7 @@ func knownErrorCode(code string) bool {
 	switch code {
 	case "invalid_request", "guardrail_blocked", "invalid_api_key", "insufficient_credits",
 		"budget_exceeded", "plan_allowance_exhausted", "plan_required",
-		"model_not_found", "rate_limit_exceeded", "tpm_limit_exceeded",
+		"model_not_found", "rate_limit_exceeded", "repeated_failed_request", "tpm_limit_exceeded",
 		"credit_check_failed", "service_unavailable", "rate_limit_unavailable",
 		"input_too_large", "max_output_tokens_too_large", "max_output_tokens_too_small",
 		"context_ceiling_missing", "fallback_not_allowed", "guardrail_not_found",

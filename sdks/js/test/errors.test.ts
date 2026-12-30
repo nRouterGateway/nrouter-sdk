@@ -43,10 +43,10 @@ const SPEC = JSON.parse(fs.readFileSync(SPEC_PATH, 'utf8')) as {
 // Case 3 — the nine spec codes, asserted against the spec file.
 // ---------------------------------------------------------------------------
 
-test('the spec declares sixty error codes including OWED_TO_SPEC, budget_exceeded, card_required, edge WAF, BYOK, key default host, rate_limit_unavailable, cost_band_unsatisfiable and guardrail_misconfigured', () => {
+test('the spec declares sixty-one error codes including repeated_failed_request', () => {
   assert.strictEqual(
     Object.keys(SPEC.errors).length,
-    60,
+    61,
     'The gateway shipped a new code. Map it in ERROR_CLASS_BY_CODE and add it here.',
   );
   assert.strictEqual(ERROR_STATUS_BY_CODE.budget_exceeded, 402);

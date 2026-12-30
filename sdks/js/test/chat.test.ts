@@ -228,6 +228,33 @@ test('a 429 carries limit-source and Retry-After onto the error', async () => {
   assert.equal(isRetryable(err), true);
 });
 
+test('a repeated failure cooldown surfaces its reason and retry delay without another POST', async () => {
+  const message = 'This request repeatedly failed: use a supported output format.';
+  let calls = 0;
+  const client = new nRouter({
+    apiKey: 'sk-nrouter-test',
+    fetch: async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ error: { code: 'repeated_failed_request', message } }), {
+        status: 429,
+        headers: {
+          'content-type': 'application/json',
+          'x-nr-limit-source': 'repeated_failure',
+          'retry-after': '60',
+        },
+      });
+    },
+  });
+  const err = await rejection(client.nr.chat({ model: 'gpt-4o-mini', prompt: 'hi' }));
+  assert.equal(calls, 1);
+  assert.equal(err.name, 'nRouterRateLimitError');
+  assert.equal(err.code, 'repeated_failed_request');
+  assert.equal(err.status, 429);
+  assert.equal(err.limitSource, 'repeated_failure');
+  assert.equal(err.retryAfter, 60);
+  assert.equal(err.message, message);
+});
+
 test('an HTTP-date Retry-After reaches the error, not just delta-seconds', async () => {
   const runner = fakeRunner({
     status: 429,

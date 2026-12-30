@@ -1132,7 +1132,7 @@ public struct NRouter: Sendable {
         "invalid_request", "guardrail_blocked", "invalid_api_key",
         "company_sign_in_required", "key_blocked", "insufficient_credits",
         "budget_exceeded", "plan_allowance_exhausted", "plan_required",
-        "model_not_found", "not_found", "rate_limit_exceeded", "tpm_limit_exceeded",
+        "model_not_found", "not_found", "rate_limit_exceeded", "repeated_failed_request", "tpm_limit_exceeded",
         "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
         "platform_maintenance", "upstream_error", "body_too_large", "timeout",
         "input_too_large", "max_output_tokens_too_large", "max_output_tokens_too_small",

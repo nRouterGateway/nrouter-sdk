@@ -102,6 +102,7 @@ sealed class NRouterError implements Exception {
       case 'model_not_found':
         return NRouterNotFoundError(body);
       case 'rate_limit_exceeded':
+      case 'repeated_failed_request':
       case 'tpm_limit_exceeded':
       case 'pot_spend_limit_exceeded':
       case 'byok_fair_use_exceeded':

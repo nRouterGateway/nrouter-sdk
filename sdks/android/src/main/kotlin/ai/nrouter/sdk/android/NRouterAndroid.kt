@@ -231,6 +231,8 @@ public object NRouterAndroid {
             "This request is not permitted by your organization or API key policy."
         "not_found" ->
             "Requested resource was not found."
+        "repeated_failed_request" ->
+            "This request has failed repeatedly. Check the request before trying again."
         else -> when (error) {
             is NRouterError.Authentication -> "Authentication failed. Please verify your API key."
             is NRouterError.RateLimit -> "Rate limit reached. Please wait and try again."

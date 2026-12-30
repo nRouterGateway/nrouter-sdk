@@ -78,7 +78,7 @@
     },
     "x-nr-limit-source": {
       "type": "string",
-      "description": "Limit source on 429 and 402 responses; pot_window names a rolling spend-window limit on promo or hack pots; byok_fair_use names the monthly BYOK token fair-use allowance on 429 byok_fair_use_exceeded",
+      "description": "Limit source on 429 and 402 responses; pot_window names a rolling spend-window limit on promo or hack pots; byok_fair_use names the monthly BYOK token fair-use allowance on 429 byok_fair_use_exceeded; repeated_failure names a cooldown for a request pattern that repeatedly failed under the same key",
       "always": false,
       "values": [
         "key",
@@ -93,7 +93,8 @@
         "plan_allowance_exhausted",
         "plan_required",
         "pot_window",
-        "byok_fair_use"
+        "byok_fair_use",
+        "repeated_failure"
       ]
     },
     "x-nr-budget-warning": {
@@ -402,6 +403,11 @@
       "http": 429,
       "class": "nRouterRateLimitError",
       "description": "A rate limit was exceeded (RPM, TPM, RPS or RPD), a Throttle-mode scoped budget was reached (x-nr-limit-source: budget, no Retry-After), or an 8-hour/daily/weekly nrouter/auto allowance window is used up (x-nr-limit-source: plan_window_h8|plan_window_day|plan_window_week; Retry-After and x-nr-allowance-reset carry the wait in seconds). With extra usage turned on in Billing, allowance overflow is funded from credits instead of refused; see x-nr-limit-source. A used-up promo or hack spend window answers pot_spend_limit_exceeded instead"
+    },
+    "repeated_failed_request": {
+      "http": 429,
+      "class": "nRouterRateLimitError",
+      "description": "This request pattern reached a cooldown after repeated request-caused failures on this API key. Retry-After carries the wait in seconds and x-nr-limit-source is repeated_failure. Use the safe error reason to correct the request. Other request patterns and keys are unaffected. Nothing was reserved or spent. SDKs do not automatically retry the POST by default."
     },
     "tpm_limit_exceeded": {
       "http": 429,

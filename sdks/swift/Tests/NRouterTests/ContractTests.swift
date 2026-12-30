@@ -108,6 +108,7 @@ final class ContractTests: XCTestCase {
             ("budget_exceeded", "budgetExceeded"),
             ("model_not_found", "notFound"),
             ("rate_limit_exceeded", "rateLimit"),
+            ("repeated_failed_request", "rateLimit"),
             ("tpm_limit_exceeded", "rateLimit"),
             ("credit_check_failed", "service"),
             ("service_unavailable", "service"),

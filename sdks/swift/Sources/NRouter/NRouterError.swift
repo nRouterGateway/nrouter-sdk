@@ -92,7 +92,7 @@ public enum NRouterError: Error, Equatable {
             return .credit(body)
         case "budget_exceeded": return .budgetExceeded(body)
         case "model_not_found": return .notFound(body)
-        case "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
+        case "rate_limit_exceeded", "repeated_failed_request", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
              "byok_fair_use_exceeded":
             return .rateLimit(body)
         case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",

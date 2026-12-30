@@ -1104,6 +1104,7 @@ bool _knownErrorCode(String code) => const {
       'model_not_found',
       'not_found',
       'rate_limit_exceeded',
+      'repeated_failed_request',
       'tpm_limit_exceeded',
       'credit_check_failed',
       'service_unavailable',

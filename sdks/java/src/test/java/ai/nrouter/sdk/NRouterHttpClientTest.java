@@ -191,6 +191,14 @@ class NRouterHttpClientTest {
         assertEquals(
                 NRouterException.Kind.RATE_LIMIT,
                 NRouterException.gateway("refused", "byok_fair_use_exceeded", 429, null).kind());
+        NRouterResponseMeta repeatedFailureMeta = NRouterResponseMeta.fromHeaders(HttpHeaders.of(
+                Map.of("x-nr-limit-source", List.of("repeated_failure")), (a, b) -> true));
+        NRouterException repeatedFailure = NRouterException.gateway(
+                "This request repeatedly failed", "repeated_failed_request", 429, repeatedFailureMeta, 60L);
+        assertEquals(NRouterException.Kind.RATE_LIMIT, repeatedFailure.kind());
+        assertEquals("repeated_failed_request", repeatedFailure.code());
+        assertEquals("repeated_failure", repeatedFailure.meta().limitSource());
+        assertEquals(60L, repeatedFailure.retryAfter().orElseThrow().longValue());
         assertEquals(
                 NRouterException.Kind.AUTHENTICATION,
                 NRouterException.gateway("refused", "byok_credential_rejected", 401, null).kind());

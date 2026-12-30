@@ -331,7 +331,7 @@ func classify(code, errType, guardrails, message string, status int) Kind {
 		return KindBudgetExceeded
 	case "model_not_found":
 		return KindNotFound
-	case "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
+	case "rate_limit_exceeded", "repeated_failed_request", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
 		"byok_fair_use_exceeded":
 		return KindRateLimit
 	case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
