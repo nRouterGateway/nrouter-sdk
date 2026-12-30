@@ -105,6 +105,7 @@ sealed class NRouterError implements Exception {
       case 'tpm_limit_exceeded':
       case 'pot_spend_limit_exceeded':
       case 'byok_fair_use_exceeded':
+      case 'repeated_failed_request':
         return NRouterRateLimitError(body);
       case 'credit_check_failed':
       case 'service_unavailable':

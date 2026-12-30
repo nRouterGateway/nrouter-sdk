@@ -377,7 +377,7 @@ not itself the register of which ones exist.
 | `x-nr-total-tokens` | integer | Total token count, including cache tokens |
 | `x-nr-cache-read-tokens` | integer | Cache-read tokens; emitted only when nonzero |
 | `x-nr-cache-write-tokens` | integer | Cache-write tokens; emitted only when nonzero |
-| `x-nr-limit-source` | string | `key`, `plan`, `team`, `user`, `budget`, `plan_window_h8`, `plan_window_day`, `plan_window_week`, `capacity`, `plan_allowance_exhausted`, `plan_required`, `pot_window`, or `byok_fair_use` on 429 and 402 responses |
+| `x-nr-limit-source` | string | `key`, `plan`, `team`, `user`, `budget`, `plan_window_h8`, `plan_window_day`, `plan_window_week`, `capacity`, `plan_allowance_exhausted`, `plan_required`, `pot_window`, `byok_fair_use`, or `repeated_failure` on 429 and 402 responses |
 | `x-nr-budget-warning` | string | A soft budget you configured was crossed by this request, which still served; `<scope> soft_budget <spend>/<ceiling>`, e.g. `org soft_budget 80.00/100.00` |
 | `x-nr-guardrails` | string | Pre-call guardrail posture — `none`, `monitor`, `redacted`, `pass`, `partial`, `blocked` or `unavailable`; absent means the response makes no guardrail claim, never `none`, which is an explicit token |
 | `x-nr-auth-reason` | string | On a 401, 403, or 503 auth refusal, the gateway's stable reason for refusing the key |
@@ -436,6 +436,7 @@ The gateway classifies refusals into typed error codes:
 | `byok_plan_required` | 402 | `nRouterCreditError` | An active BYOK subscription is required to use saved provider keys; models paid from prepaid credits are unaffected |
 | `card_required` | 402 | `nRouterCreditError` | No card is on file for the organization (BYOK included); add a card in Billing, then retry |
 | `byok_fair_use_exceeded` | 429 | `nRouterRateLimitError` | The monthly BYOK token fair-use allowance is reached (`x-nr-limit-source: byok_fair_use`); models paid from prepaid credits keep working |
+| `repeated_failed_request` | 429 | `nRouterRateLimitError` | A temporary key-scoped cooldown paused this repeated failing request shape (`x-nr-limit-source: repeated_failure`, `Retry-After` carries seconds); other shapes stay unaffected |
 | `byok_credential_rejected` | 401 | `nRouterAuthenticationError` | The saved provider API key was rejected by the upstream provider and credit fallback is disabled |
 | `byok_credential_unavailable` | 409 | `nRouterError` | The saved provider API key is unavailable and credit fallback is disabled or cannot cover the request |
 | `waf_method_not_allowed` | 405 | `nRouterRequestError` | HTTP method is not allowed on this gateway endpoint; see the `Allow` response header. Refused at the pre-authentication edge; nothing was reserved and nothing was spent |

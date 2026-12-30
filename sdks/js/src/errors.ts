@@ -394,6 +394,7 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   // No card on file for the organization (every plan, BYOK included).
   card_required: nRouterCreditError,
   byok_fair_use_exceeded: nRouterRateLimitError,
+  repeated_failed_request: nRouterRateLimitError,
   byok_credential_rejected: nRouterAuthenticationError,
   byok_credential_unavailable: nRouterError,
   // 403 model deny lists: no permission class exists, so the base class carries
@@ -465,6 +466,7 @@ export const ERROR_STATUS_BY_CODE: Readonly<Record<string, number>> = Object.fre
   byok_plan_required: 402,
   card_required: 402,
   byok_fair_use_exceeded: 429,
+  repeated_failed_request: 429,
   byok_credential_rejected: 401,
   byok_credential_unavailable: 409,
   model_denied_by_org: 403,
