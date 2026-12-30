@@ -86,9 +86,9 @@
 #                `npm ci && npm run typecheck && npm test && npm run build`.
 #                Prerequisite: npm.
 #
-# Python interpreter resolution, in order: PYTHON_BIN if set; else a repo-local
+# Python 3.12+ resolution, in order: PYTHON_BIN if set; else a repo-local
 # prepared venv ($ROOT/.venv/bin/python, then $ROOT/sdks/python/.venv/bin/python);
-# else python3.13; else python3. The script never creates a venv and never
+# else python3.12, python3.13 or python3. The script never creates a venv and never
 # installs anything — an interpreter missing a prerequisite still SKIPS by name.
 
 set -uo pipefail
@@ -297,24 +297,20 @@ PY_GATE_REQS="pysdk py:httpx2 py:openai pyfloor:openai py:pytest py:yaml git"
 
 # resolve_python <root>
 #
-# Python interpreter resolution, in order: PYTHON_BIN if set and executable;
-# else a repo-local prepared venv ($root/.venv/bin/python, then
-# $root/sdks/python/.venv/bin/python); else python3.13; else python3.
+# An explicit override is authoritative. An unsupported one skips the Python
+# lanes instead of silently testing with a different environment.
 resolve_python() {
-  local root="$1"
-  if [ -n "${PYTHON_BIN:-}" ] && [ -x "$PYTHON_BIN" ]; then
-    printf '%s\n' "$PYTHON_BIN"
-    return 0
-  fi
-  if [ -x "$root/.venv/bin/python" ]; then
-    printf '%s\n' "$root/.venv/bin/python"
-  elif [ -x "$root/sdks/python/.venv/bin/python" ]; then
-    printf '%s\n' "$root/sdks/python/.venv/bin/python"
-  elif command -v python3.13 >/dev/null 2>&1; then
-    command -v python3.13
-  else
-    command -v python3 2>/dev/null || true
-  fi
+  local root="$1" candidate py
+  local candidates=("$root/.venv/bin/python" "$root/sdks/python/.venv/bin/python" python3.12 python3.13 python3)
+  if [ -n "${PYTHON_BIN:-}" ]; then candidates=("$PYTHON_BIN"); fi
+  for candidate in "${candidates[@]}"; do
+    py="$(command -v "$candidate" 2>/dev/null)" || continue
+    if "$py" -c 'import sys; sys.exit(sys.version_info < (3, 12))' >/dev/null 2>&1; then
+      printf '%s\n' "$py"
+      return 0
+    fi
+  done
+  return 1
 }
 
 # discover_gates <root> <owned-bodies>
@@ -658,19 +654,21 @@ except Exception:
   printf '\n== python resolution self-test ==\n'
   local pyroot="$scratch_lanes/pyroot"
   mkdir -p "$pyroot/.venv/bin" "$pyroot/sdks/python/.venv/bin"
-  touch "$pyroot/.venv/bin/python" "$pyroot/sdks/python/.venv/bin/python"
-  chmod +x "$pyroot/.venv/bin/python" "$pyroot/sdks/python/.venv/bin/python"
+  ln -s "$floor_py" "$pyroot/.venv/bin/python"
+  ln -s "$floor_py" "$pyroot/sdks/python/.venv/bin/python"
 
   local resolved
   resolved="$(PYTHON_BIN="" resolve_python "$pyroot")"
   assert_eq ".venv/bin/python preferred" "$resolved" "$pyroot/.venv/bin/python"
 
-  rm -f "$pyroot/.venv/bin/python"
+  ln -sf /usr/bin/false "$pyroot/.venv/bin/python"
   resolved="$(PYTHON_BIN="" resolve_python "$pyroot")"
   assert_eq "sdks/python/.venv/bin/python fallback" "$resolved" "$pyroot/sdks/python/.venv/bin/python"
 
-  resolved="$(PYTHON_BIN="/bin/sh" resolve_python "$pyroot")"
-  assert_eq "PYTHON_BIN override respected" "$resolved" "/bin/sh"
+  resolved="$(PYTHON_BIN="$floor_py" resolve_python "$pyroot")"
+  assert_eq "PYTHON_BIN override respected" "$resolved" "$floor_py"
+  resolved="$(PYTHON_BIN="/usr/bin/false" resolve_python "$pyroot")"
+  assert_eq "unusable override rejected" "$resolved" ""
 
   if [ "$fails" -eq 0 ]; then
     printf '\nok: test-all.sh engine is honest about pass, fail and skip\n'
@@ -724,7 +722,7 @@ if [ -z "${ANDROID_HOME:-}" ]; then
 fi
 
 if [ -z "${PYTHON_BIN:-}" ]; then
-  printf 'WARNING: no Python 3.10+ found; every Python lane will SKIP.\n' >&2
+  printf 'WARNING: no Python 3.12+ found; every Python lane will SKIP.\n' >&2
   printf '         Set PYTHON_BIN to the interpreter to use.\n' >&2
 fi
 
