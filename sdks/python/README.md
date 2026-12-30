@@ -14,6 +14,8 @@ One API key for models across six provider clouds — OpenAI, Anthropic, AWS Bed
 
 ## Installation
 
+Requires Python 3.12 or newer.
+
 ```bash
 pip install nrouter-sdk
 ```
