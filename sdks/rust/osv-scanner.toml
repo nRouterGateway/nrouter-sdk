@@ -3,6 +3,18 @@
 # advisory we cannot fix from this crate today, with the reason and an expiry.
 # An expired entry fails the audit again on purpose: re-check, then renew or
 # remove it. Never add an entry without reading the advisory.
+
+[[IgnoredVulns]]
+# eventsource-stream 0.2.3: panics if an SSE stream begins with a 3-byte UTF-8
+# BOM (U+FEFF) because EventStream slices the first chunk at byte index 1.
 #
-# No active ignores (former GHSA-qwgh-2vcv-g2f7 entry removed; osv-scanner
-# reports 0 findings against sdks/rust/Cargo.lock).
+# Why it is not fixable here: eventsource-stream 0.2.3 is a transitive
+# dependency of async-openai 0.41.3, and no patched version of
+# eventsource-stream has been published on crates.io (osv-scanner reports
+# 0 fixable vulnerabilities).
+#
+# Exposure: nRouter gateway SSE streams emit standard UTF-8 `data:` / `event:`
+# frames without a leading UTF-8 byte order mark.
+id = "RUSTSEC-2026-0733"
+ignoreUntil = 2027-01-30T00:00:00Z
+reason = "eventsource-stream 0.2.3 via async-openai 0.41.3; no patched release on crates.io (0 fixable); nRouter gateway SSE streams do not emit leading UTF-8 BOM. Re-check 2027-01-30."
