@@ -109,10 +109,10 @@ public final class NRouterException extends RuntimeException {
                 case "budget_exceeded": return Kind.BUDGET_EXCEEDED;
                 case "model_not_found": return Kind.NOT_FOUND;
                 case "rate_limit_exceeded":
-                case "repeated_failed_request":
                 case "tpm_limit_exceeded":
                 case "pot_spend_limit_exceeded":
-                case "byok_fair_use_exceeded": return Kind.RATE_LIMIT;
+                case "byok_fair_use_exceeded":
+                case "repeated_failed_request": return Kind.RATE_LIMIT;
                 case "credit_check_failed":
                 case "service_unavailable":
                 case "rate_limit_unavailable":

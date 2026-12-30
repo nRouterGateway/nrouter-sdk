@@ -156,8 +156,8 @@ public sealed class NRouterError(
             -> Credit(body)
             "budget_exceeded" -> BudgetExceeded(body)
             "model_not_found" -> NotFound(body)
-            "rate_limit_exceeded", "repeated_failed_request", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
-            "byok_fair_use_exceeded",
+            "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
+            "byok_fair_use_exceeded", "repeated_failed_request",
             -> RateLimit(body)
             "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
             "platform_maintenance", "upstream_error",

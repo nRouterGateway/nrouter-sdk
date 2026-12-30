@@ -422,10 +422,10 @@ _ERROR_CLASS_BY_CODE: dict[str, type[nRouterError]] = {
 _RATE_LIMIT_CODES = frozenset(
     {
         "rate_limit_exceeded",
-        "repeated_failed_request",
         "tpm_limit_exceeded",
         "pot_spend_limit_exceeded",
         "byok_fair_use_exceeded",
+        "repeated_failed_request",
     }
 )
 

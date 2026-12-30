@@ -25,7 +25,6 @@ NROUTER_ERROR_CLASSES <- c(
   plan_required            = "nrouter_credit_error",
   model_not_found          = "nrouter_not_found_error",
   rate_limit_exceeded      = "nrouter_rate_limit_error",
-  repeated_failed_request  = "nrouter_rate_limit_error",
   tpm_limit_exceeded       = "nrouter_rate_limit_error",
   credit_check_failed      = "nrouter_service_error",
   service_unavailable      = "nrouter_service_error",
@@ -44,6 +43,7 @@ NROUTER_ERROR_CLASSES <- c(
   byok_plan_required       = "nrouter_credit_error",
   card_required            = "nrouter_credit_error",
   byok_fair_use_exceeded   = "nrouter_rate_limit_error",
+  repeated_failed_request  = "nrouter_rate_limit_error",
   byok_credential_rejected = "nrouter_authentication_error",
   byok_credential_unavailable = "nrouter_other_error",
   # 403 model deny lists and key-host policy: no permission class, so the base
