@@ -682,6 +682,7 @@ def test_credit_error_preserves_specific_gateway_codes():
         (402, "insufficient_promo_credit", nRouterCreditError),
         (402, "insufficient_hack_credit", nRouterCreditError),
         (429, "pot_spend_limit_exceeded", nRouterRateLimitError),
+        (429, "repeated_failed_request", nRouterRateLimitError),
         (400, "pot_route_feature_unsupported", nRouterRequestError),
     ],
 )

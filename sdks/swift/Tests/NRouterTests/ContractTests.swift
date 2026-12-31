@@ -108,6 +108,7 @@ final class ContractTests: XCTestCase {
             ("budget_exceeded", "budgetExceeded"),
             ("model_not_found", "notFound"),
             ("rate_limit_exceeded", "rateLimit"),
+            ("repeated_failed_request", "rateLimit"),
             ("tpm_limit_exceeded", "rateLimit"),
             ("credit_check_failed", "service"),
             ("service_unavailable", "service"),
@@ -1578,6 +1579,24 @@ final class ContractTests: XCTestCase {
             XCTAssertEqual(error.body?.retryAfter, 30)
             XCTAssertEqual(error.limitSource, "key")
             XCTAssertTrue(error.isRetryable)
+        }
+
+        let cooldown = Data(#"{"error":{"code":"repeated_failed_request","message":"check the request before trying again"}}"#.utf8)
+        StubProtocol.response = (429, [
+            "content-type": "application/json",
+            "Retry-After": "60",
+            "x-nr-limit-source": "repeated_failure",
+        ], cooldown)
+        do {
+            _ = try await client.chatCompletions(["model": "openai/gpt-5.4-nano"])
+            XCTFail("Expected .rateLimit for the repeated failure cooldown")
+        } catch let error as NRouterError {
+            guard case .rateLimit = error else { return XCTFail("Expected .rateLimit, got \(error)") }
+            XCTAssertEqual(error.body?.status, 429)
+            XCTAssertEqual(error.body?.code, "repeated_failed_request")
+            XCTAssertEqual(error.retryAfter, 60)
+            XCTAssertEqual(error.limitSource, "repeated_failure")
+            XCTAssertFalse(error.isRetryable)
         }
 
         // 2. send() — 503 with Retry-After: 1

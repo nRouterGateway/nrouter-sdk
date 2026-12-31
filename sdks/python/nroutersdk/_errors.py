@@ -507,7 +507,7 @@ def is_retryable(err: Exception | Any) -> bool:
 
     True for rate limits, transient service errors (502/503), transport errors, and 425 Too Early.
     Never retries cancelled/aborted errors, configuration errors, 504 timeout (double-bill hazard),
-    408 waf_body_read_timeout, or body_too_large.
+    408 waf_body_read_timeout, body_too_large, or 429 repeated_failed_request.
     """
     err_cls = getattr(err, "__class__", None)
     cls_name = err_cls.__name__ if err_cls else ""
@@ -519,7 +519,12 @@ def is_retryable(err: Exception | Any) -> bool:
 
     code = getattr(err, "code", None)
     status = getattr(err, "status_code", None)
-    if code in ("timeout", "waf_body_read_timeout", "body_too_large") or status in (408, 504):
+    if code in (
+        "timeout",
+        "waf_body_read_timeout",
+        "body_too_large",
+        "repeated_failed_request",
+    ) or status in (408, 504):
         return False
 
     if isinstance(err, nRouterError):

@@ -1143,7 +1143,7 @@ public struct NRouter: Sendable {
         "model_denied_by_org", "model_denied_by_team", "model_denied_by_key",
         "model_not_on_key_host", "host_not_allowed_for_key",
         "key_model_not_allowed", "org_web_search_disabled",
-        "byok_plan_required", "card_required", "byok_fair_use_exceeded",
+        "byok_plan_required", "card_required", "byok_fair_use_exceeded", "repeated_failed_request",
         "byok_credential_rejected", "byok_credential_unavailable",
         "waf_method_not_allowed", "waf_uri_too_long", "waf_malformed_path",
         "waf_malformed_headers", "waf_ambiguous_length", "waf_headers_too_large",

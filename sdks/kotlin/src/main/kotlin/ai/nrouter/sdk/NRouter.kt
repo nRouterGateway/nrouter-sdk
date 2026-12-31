@@ -1166,6 +1166,7 @@ private val KNOWN_ERROR_CODES: Set<String> = setOf(
     "byok_plan_required",
     "card_required",
     "byok_fair_use_exceeded",
+    "repeated_failed_request",
     "byok_credential_rejected",
     "byok_credential_unavailable",
     "waf_method_not_allowed",

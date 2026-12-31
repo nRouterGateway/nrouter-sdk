@@ -105,6 +105,7 @@ sealed class NRouterError implements Exception {
       case 'tpm_limit_exceeded':
       case 'pot_spend_limit_exceeded':
       case 'byok_fair_use_exceeded':
+      case 'repeated_failed_request':
         return NRouterRateLimitError(body);
       case 'credit_check_failed':
       case 'service_unavailable':
@@ -201,6 +202,7 @@ sealed class NRouterError implements Exception {
     if (status == 408 ||
         status == 504 ||
         code == 'body_too_large' ||
+        code == 'repeated_failed_request' ||
         code == 'timeout' ||
         code == 'waf_body_read_timeout') {
       return false;

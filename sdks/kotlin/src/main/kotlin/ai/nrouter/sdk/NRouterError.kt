@@ -90,6 +90,7 @@ public sealed class NRouterError(
             val code = body?.code
             if (status == 408 || status == 504
                 || code == "body_too_large"
+                || code == "repeated_failed_request"
                 || code == "timeout"
                 || code == "waf_body_read_timeout"
             ) {
@@ -157,7 +158,7 @@ public sealed class NRouterError(
             "budget_exceeded" -> BudgetExceeded(body)
             "model_not_found" -> NotFound(body)
             "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
-            "byok_fair_use_exceeded",
+            "byok_fair_use_exceeded", "repeated_failed_request",
             -> RateLimit(body)
             "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
             "platform_maintenance", "upstream_error",

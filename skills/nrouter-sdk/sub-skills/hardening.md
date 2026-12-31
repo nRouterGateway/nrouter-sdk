@@ -71,7 +71,7 @@ calls (see `testing.md`), and only surfaces the posture so the caller can choose
 content block sends callers to change content nothing objected to. That header is the only thing
 separating a guardrail-capacity 503 from any other.
 
-⚠️ **502, 504, and 408 retryability is a double-bill hazard.** All 56 live gateway error codes are now published in `spec/nrouter-sdk-spec.json` (zero `OWED_TO_SPEC` debt), including `upstream_error` (502, `nRouterServiceError`), `body_too_large` (502, `nRouterError`, permanent/non-retryable by `code`), `timeout` (504, `nRouterError`, **never retryable on billed POST** because the gateway may already have reserved/settled upstream work), and `waf_body_read_timeout` (408, `nRouterRequestError`, non-retryable). Always classify non-retryability on explicit `code` (`body_too_large`, `timeout`, `waf_body_read_timeout`) rather than brittle message substring matches, and never auto-retry a billed `POST` call inside any SDK.
+⚠️ **502, 504, and 408 retryability is a double-bill hazard.** `spec/nrouter-sdk-spec.json` publishes `upstream_error` (502, `nRouterServiceError`), `body_too_large` (502, `nRouterError`, permanent/non-retryable by `code`), `timeout` (504, `nRouterError`, **never retryable on billed POST** because the gateway may already have reserved/settled upstream work), and `waf_body_read_timeout` (408, `nRouterRequestError`, non-retryable). Always classify non-retryability on explicit `code` (`body_too_large`, `timeout`, `waf_body_read_timeout`) rather than brittle message substring matches, and never auto-retry a billed `POST` call inside any SDK.
 
 And the worst case: an SDK with no branch at all may return the **raw vendor exception**, so a
 caller writing `except nRouterError:` catches nothing. Any SDK wrapping a vendor client must
@@ -136,8 +136,15 @@ test-proven on any vendor swap, upgrade or reconfiguration — is stated once in
 Retry helpers may be exposed as **advisory** for a caller's own loop. Advisory means the SDK never
 runs the loop itself.
 
-Retryable kinds: rate-limit, service, transport, plus 408 and 425 regardless of kind. Never
-retryable: anything aborted (§2), and the SDK's own configuration errors.
+Advisory helpers treat transient rate limits, services, transports and HTTP 425 as retryable.
+HTTP 408 and 504, explicit `timeout`, `waf_body_read_timeout`, and `body_too_large`, aborted requests
+(§2), and local configuration errors return false.
+
+HTTP 429 `repeated_failed_request` keeps its rate-limit type, reason, `Retry-After` and
+`x-nr-limit-source: repeated_failure`. The identical-request retry helper returns false for the code.
+JS (`isRetryable` and `error.retryable`), Python (`is_retryable`), Go (`IsRetryable`), Rust (`is_retryable`),
+Java (`isRetryable`), Kotlin and Android (shared `isRetryable`), Swift and Dart (`isRetryable`),
+and R (`nrouter_is_retryable`) apply the same rule. Ordinary 429 errors keep their existing behavior.
 
 ## 5. Timeouts — idle bounds, not whole-request bounds
 

@@ -93,7 +93,7 @@ public enum NRouterError: Error, Equatable {
         case "budget_exceeded": return .budgetExceeded(body)
         case "model_not_found": return .notFound(body)
         case "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
-             "byok_fair_use_exceeded":
+             "byok_fair_use_exceeded", "repeated_failed_request":
             return .rateLimit(body)
         case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
              "platform_maintenance", "upstream_error":
@@ -181,7 +181,8 @@ public enum NRouterError: Error, Equatable {
             return false
         }
         if let code = body?.code,
-           code == "body_too_large" || code == "timeout" || code == "waf_body_read_timeout" {
+           code == "body_too_large" || code == "timeout"
+               || code == "waf_body_read_timeout" || code == "repeated_failed_request" {
             return false
         }
         if let status = body?.status, status == 425 {

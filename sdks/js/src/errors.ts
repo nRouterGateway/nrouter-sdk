@@ -394,6 +394,7 @@ export const ERROR_CLASS_BY_CODE: Readonly<Record<string, typeof nRouterError>> 
   // No card on file for the organization (every plan, BYOK included).
   card_required: nRouterCreditError,
   byok_fair_use_exceeded: nRouterRateLimitError,
+  repeated_failed_request: nRouterRateLimitError,
   byok_credential_rejected: nRouterAuthenticationError,
   byok_credential_unavailable: nRouterError,
   // 403 model deny lists: no permission class exists, so the base class carries
@@ -465,6 +466,7 @@ export const ERROR_STATUS_BY_CODE: Readonly<Record<string, number>> = Object.fre
   byok_plan_required: 402,
   card_required: 402,
   byok_fair_use_exceeded: 429,
+  repeated_failed_request: 429,
   byok_credential_rejected: 401,
   byok_credential_unavailable: 409,
   model_denied_by_org: 403,
@@ -662,8 +664,8 @@ function wasAborted(err: unknown): boolean {
 /**
  * Whether retrying the identical request could plausibly succeed.
  *
- * True for exactly three kinds — rate limit, service, transport — plus transient
- * status codes 408 (Request Timeout) and 425 (Too Early). Everything else names
+ * True for transient rate limit, service, and transport errors, plus 425 (Too Early).
+ * An explicit cooldown asks the caller to fix the request before sending it again. Other errors name
  * a permanent condition, and a retry there burns quota without any chance of a
  * different answer. `configuration` is the one that bites: it is raised locally
  * like `transport`, so treating them alike makes a retry loop spin forever having
@@ -685,6 +687,7 @@ export function isRetryable(err: unknown): boolean {
     err.code === 'timeout' ||
     err.code === 'waf_body_read_timeout' ||
     err.code === 'body_too_large' ||
+    err.code === 'repeated_failed_request' ||
     err.status === 408 ||
     err.status === 504
   ) {

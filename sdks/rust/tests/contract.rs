@@ -98,6 +98,7 @@ fn each_gateway_code_maps_to_its_variant() {
         ("budget_exceeded", "BudgetExceeded"),
         ("model_not_found", "NotFound"),
         ("rate_limit_exceeded", "RateLimit"),
+        ("repeated_failed_request", "RateLimit"),
         ("tpm_limit_exceeded", "RateLimit"),
         ("credit_check_failed", "Service"),
         ("service_unavailable", "Service"),

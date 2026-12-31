@@ -139,7 +139,8 @@ impl NRouterError {
             Some("rate_limit_exceeded")
             | Some("tpm_limit_exceeded")
             | Some("pot_spend_limit_exceeded")
-            | Some("byok_fair_use_exceeded") => Self::RateLimit(body),
+            | Some("byok_fair_use_exceeded")
+            | Some("repeated_failed_request") => Self::RateLimit(body),
             Some("credit_check_failed")
             | Some("service_unavailable")
             | Some("rate_limit_unavailable")
@@ -285,7 +286,12 @@ impl NRouterError {
             // or body_too_large (deterministic oversized upstream response).
             if matches!(
                 body.code.as_deref(),
-                Some("timeout" | "waf_body_read_timeout" | "body_too_large")
+                Some(
+                    "timeout"
+                        | "waf_body_read_timeout"
+                        | "body_too_large"
+                        | "repeated_failed_request"
+                )
             ) || matches!(body.status, Some(408 | 504))
             {
                 return false;

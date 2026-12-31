@@ -16,13 +16,22 @@ use serde_json::json;
 /// The captured request is returned through a channel rather than a shared
 /// mutex so a test cannot read it before the server has finished writing.
 fn serve_once(status: u16, content_type: &str, body: &str) -> (String, mpsc::Receiver<String>) {
+    serve_once_with_headers(status, content_type, body, "")
+}
+
+fn serve_once_with_headers(
+    status: u16,
+    content_type: &str,
+    body: &str,
+    extra_headers: &str,
+) -> (String, mpsc::Receiver<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let addr = listener.local_addr().expect("addr");
     let (tx, rx) = mpsc::channel();
     let response = format!(
         "HTTP/1.1 {status} OK\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\
          x-nr-request-id: req_42\r\nx-nr-request-cost: 0.00042\r\nx-nr-cost-status: exact\r\n\
-         Connection: close\r\n\r\n{body}",
+         {extra_headers}Connection: close\r\n\r\n{body}",
         body.len()
     );
 
@@ -96,6 +105,45 @@ async fn a_call_carries_the_key_and_returns_the_gateway_metadata() {
     assert_eq!(out.meta.request_id.as_deref(), Some("req_42"));
     assert_eq!(out.meta.cost, Some(0.00042));
     assert!(out.meta.is_priced());
+}
+
+#[tokio::test]
+async fn repeated_failure_cooldown_preserves_the_429_and_retry_after() {
+    let message =
+        "Repeated failed requests are paused for 60 seconds. Fix the request before retrying.";
+    let body = json!({
+        "error": {
+            "type": "rate_limit_exceeded",
+            "code": "repeated_failed_request",
+            "message": message,
+        }
+    })
+    .to_string();
+    let headers = "Retry-After: 60\r\nx-nr-limit-source: repeated_failure\r\n";
+
+    for streaming in [false, true] {
+        let (base, received) = serve_once_with_headers(429, "application/json", &body, headers);
+        let client = client(&base);
+        let request = json!({"model": "test-model", "messages": []});
+        let refused = if streaming {
+            client.chat_completions_stream(&request).await.err()
+        } else {
+            client.chat_completions(&request).await.err()
+        };
+        let Some(NRouterError::RateLimit(error)) = &refused else {
+            panic!("expected a rate-limit error with streaming={streaming}, got {refused:?}");
+        };
+        assert_eq!(error.status, Some(429));
+        assert_eq!(error.code.as_deref(), Some("repeated_failed_request"));
+        assert_eq!(error.message, message);
+        assert_eq!(error.limit_source.as_deref(), Some("repeated_failure"));
+        assert_eq!(error.retry_after, Some(60));
+        assert!(!refused.unwrap().is_retryable());
+        assert!(received
+            .recv()
+            .unwrap()
+            .starts_with("POST /v1/chat/completions "));
+    }
 }
 
 #[tokio::test]

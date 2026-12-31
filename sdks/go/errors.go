@@ -257,6 +257,7 @@ func (e *Error) IsRetryable() bool {
 	// Never retry 504 timeout (double-bill hazard on POST), 408 waf_body_read_timeout,
 	// or body_too_large (deterministic oversized upstream response).
 	if e.Code == "timeout" || e.Code == "waf_body_read_timeout" || e.Code == "body_too_large" ||
+		e.Code == "repeated_failed_request" ||
 		e.Status == 408 || e.Status == 504 {
 		return false
 	}
@@ -332,7 +333,7 @@ func classify(code, errType, guardrails, message string, status int) Kind {
 	case "model_not_found":
 		return KindNotFound
 	case "rate_limit_exceeded", "tpm_limit_exceeded", "pot_spend_limit_exceeded",
-		"byok_fair_use_exceeded":
+		"byok_fair_use_exceeded", "repeated_failed_request":
 		return KindRateLimit
 	case "credit_check_failed", "service_unavailable", "rate_limit_unavailable",
 		"platform_maintenance", "upstream_error":

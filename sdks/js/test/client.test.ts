@@ -9,8 +9,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const util = require('node:util');
+const OpenAI = require('openai');
 
-const { nRouter, isRetryable, nRouterError, validateGatewayBaseUrl, extractTraceHeaders, withTraceContext } = require('../dist/index');
+const { nRouter, isRetryable, nRouterCreditError, nRouterError, validateGatewayBaseUrl, extractTraceHeaders, withTraceContext } = require('../dist/index');
 
 const KEY_PREFIX = 'sk-nrouter-';
 const ENV_KEY = 'NROUTER_API_KEY';
@@ -243,6 +244,65 @@ test('a BARE error envelope survives the vendor client and still classifies', as
         return true;
       },
     );
+  }
+});
+
+test('insufficient credits keeps the gateway message, code and status without retrying', async () => {
+  const cases = [
+    [
+      'deepseek/deepseek-v4.1-flash',
+      "This model isn't covered by your promotional credit ($19.95). " +
+        'Your paid balance is $0.00. Choose a Promo model or add credit.',
+    ],
+    [
+      'nrouter/auto',
+      "Automatic routing doesn't use promotional credit. You have $19.95 in promotional credit. " +
+      'Your paid balance is $0.00. Call openai/gpt-6.3-astra directly or add credit.',
+    ],
+    ['openai/gpt-6.3-astra', 'insufficient credits: 0.0000 available, 0.0500 required'],
+  ];
+  const code = 'insufficient_credits';
+  const requestId = 'req-promo-credit-refusal';
+
+  for (const [model, message] of cases) {
+    let attempts = 0;
+    const client = new nRouter({
+      apiKey: TEST_KEY,
+      fetch: async () => {
+        attempts += 1;
+        return jsonResponse({ error: { type: 'gateway_error', code, message } }, 402, {
+          'x-nr-request-id': requestId,
+          'x-nr-limit-source': 'budget',
+        });
+      },
+    });
+    await assert.rejects(
+      () => client.nr.chat({ model, prompt: 'hi' }),
+      (error: InstanceType<typeof nRouterCreditError>) => {
+        assert.ok(error instanceof nRouterCreditError);
+        assert.equal(error.code, code);
+        assert.equal(error.status, 402);
+        assert.equal(error.message, message);
+        assert.equal(error.requestId, requestId);
+        assert.equal(error.limitSource, 'budget');
+        assert.equal(isRetryable(error), false);
+        return true;
+      },
+    );
+    assert.equal(attempts, 1);
+
+    await assert.rejects(
+      () => client.chat.completions.create({ model, messages: [{ role: 'user', content: 'hi' }] }),
+      (error: InstanceType<typeof OpenAI.APIError>) => {
+        assert.ok(error instanceof OpenAI.APIError);
+        assert.equal(error.code, code);
+        assert.equal(error.status, 402);
+        assert.equal(error.error.message, message);
+        assert.equal(error.message, `402 ${message}`);
+        return true;
+      },
+    );
+    assert.equal(attempts, 2);
   }
 });
 
