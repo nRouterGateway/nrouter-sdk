@@ -1,6 +1,19 @@
 skill: nrouter-sdk
 version: 1
 assertions:
+  - id: SDK_REPEATED_FAILURE_COOLDOWN_01
+    requirements: [SDK-10, SDK-12]
+    description: >-
+      The Rust SDK surfaces a gateway cooldown as a typed 429 for both
+      ordinary and streaming chat requests. The error preserves the
+      repeated_failed_request code, message, limit source and Retry-After.
+    severity: high
+    tier: contract
+    invariant: true
+    links:
+      flow: sub-skills/hardening.md
+      code: sdks/rust/src/http.rs
+      test: sdks/rust/tests/http_path.rs
   - id: SDK_STREAM_GUARDRAIL_TYPED_01
     requirements: [SDK-10, SDK-12]
     description: >-
