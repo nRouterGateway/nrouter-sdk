@@ -199,6 +199,8 @@ class NRouterHttpClientTest {
         assertEquals("repeated_failed_request", repeatedFailure.code());
         assertEquals("repeated_failure", repeatedFailure.meta().limitSource());
         assertEquals(60L, repeatedFailure.retryAfter().orElseThrow().longValue());
+        assertFalse(repeatedFailure.isRetryable());
+        assertTrue(NRouterException.gateway("Too many requests", "rate_limit_exceeded", 429, null).isRetryable());
         assertEquals(
                 NRouterException.Kind.AUTHENTICATION,
                 NRouterException.gateway("refused", "byok_credential_rejected", 401, null).kind());

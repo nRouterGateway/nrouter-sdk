@@ -257,6 +257,7 @@ func (e *Error) IsRetryable() bool {
 	// Never retry 504 timeout (double-bill hazard on POST), 408 waf_body_read_timeout,
 	// or body_too_large (deterministic oversized upstream response).
 	if e.Code == "timeout" || e.Code == "waf_body_read_timeout" || e.Code == "body_too_large" ||
+		e.Code == "repeated_failed_request" ||
 		e.Status == 408 || e.Status == 504 {
 		return false
 	}

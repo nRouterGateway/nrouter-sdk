@@ -136,8 +136,15 @@ test-proven on any vendor swap, upgrade or reconfiguration — is stated once in
 Retry helpers may be exposed as **advisory** for a caller's own loop. Advisory means the SDK never
 runs the loop itself.
 
-Retryable kinds: rate-limit, service, transport, plus 408 and 425 regardless of kind. Never
-retryable: anything aborted (§2), and the SDK's own configuration errors.
+Advisory helpers treat transient rate limits, services, transports and HTTP 425 as retryable.
+HTTP 408 and 504, explicit `timeout`, `waf_body_read_timeout`, and `body_too_large`, aborted requests
+(§2), and local configuration errors return false.
+
+HTTP 429 `repeated_failed_request` keeps its rate-limit type, reason, `Retry-After` and
+`x-nr-limit-source: repeated_failure`. The identical-request retry helper returns false for the code.
+JS (`isRetryable` and `error.retryable`), Python (`is_retryable`), Go (`IsRetryable`), Rust (`is_retryable`),
+Java (`isRetryable`), Kotlin and Android (shared `isRetryable`), Swift and Dart (`isRetryable`),
+and R (`nrouter_is_retryable`) apply the same rule. Ordinary 429 errors keep their existing behavior.
 
 ## 5. Timeouts — idle bounds, not whole-request bounds
 

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -523,19 +524,36 @@ func TestEachGatewayCodeMapsToItsKind(t *testing.T) {
 }
 
 func TestRepeatedFailureCooldownPreservesCodeSourceAndWait(t *testing.T) {
-	const code = "repeated_failed_request"
 	const reason = "This request repeatedly failed: use a supported output format."
-	c := newTestClient(t, jsonHandler(http.StatusTooManyRequests, map[string]string{
-		"x-nr-limit-source": "repeated_failure",
-		"retry-after":       "60",
-	}, map[string]any{"error": map[string]any{"code": code, "message": reason}}))
-	_, err := c.Models(context.Background())
-	var e *Error
-	if !errors.As(err, &e) || e.Kind != KindRateLimit || e.Code != code || e.Status != http.StatusTooManyRequests {
-		t.Fatalf("got %v, want a typed 429 %s", err, code)
-	}
-	if e.LimitSource != "repeated_failure" || e.RetryAfter == nil || *e.RetryAfter != 60 {
-		t.Fatalf("cooldown headers not preserved: %+v", e)
+	for _, code := range []string{"repeated_failed_request", "rate_limit_exceeded"} {
+		t.Run(code, func(t *testing.T) {
+			limitSource := "repeated_failure"
+			if code == "rate_limit_exceeded" {
+				limitSource = "key"
+			}
+			writeRefusal := jsonHandler(http.StatusTooManyRequests, map[string]string{
+				"x-nr-limit-source": limitSource,
+				"retry-after":       "60",
+			}, map[string]any{"error": map[string]any{"code": code, "message": reason}})
+			var posts atomic.Int32
+			c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost {
+					posts.Add(1)
+				}
+				writeRefusal(w, r)
+			})
+			_, err := c.ChatCompletions(context.Background(), map[string]any{"model": "m"})
+			var e *Error
+			if !errors.As(err, &e) || e.Kind != KindRateLimit || e.Code != code || e.Status != http.StatusTooManyRequests {
+				t.Fatalf("got %v, want a typed 429 %s", err, code)
+			}
+			if e.LimitSource != limitSource || e.RetryAfter == nil || *e.RetryAfter != 60 {
+				t.Fatalf("cooldown headers not preserved: %+v", e)
+			}
+			if posts.Load() != 1 || e.IsRetryable() != (code == "rate_limit_exceeded") {
+				t.Fatalf("got %d POSTs, IsRetryable=%v for %s", posts.Load(), e.IsRetryable(), code)
+			}
+		})
 	}
 }
 

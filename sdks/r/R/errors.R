@@ -246,7 +246,9 @@ nrouter_transport_condition <- function(message) {
 nrouter_is_retryable <- function(cond) {
   # Never retry 504 timeout (double-bill hazard on POST), 408 waf_body_read_timeout,
   # or body_too_large (deterministic oversized upstream response).
-  if (!is.null(cond$code) && cond$code %in% c("timeout", "waf_body_read_timeout", "body_too_large")) {
+  if (!is.null(cond$code) && cond$code %in% c(
+    "timeout", "waf_body_read_timeout", "body_too_large", "repeated_failed_request"
+  )) {
     return(FALSE)
   }
   if (!is.null(cond$status) && cond$status %in% c(408, 504)) {

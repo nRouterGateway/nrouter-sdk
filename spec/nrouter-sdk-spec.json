@@ -407,7 +407,7 @@
     "repeated_failed_request": {
       "http": 429,
       "class": "nRouterRateLimitError",
-      "description": "A temporary, key-scoped cooldown paused this repeated failing request shape after repeated attributable provider refusals (x-nr-limit-source: repeated_failure; Retry-After carries the cooldown seconds). Other request shapes and models remain unaffected. Fix the underlying request or credential error before retrying; refused before any provider egress, so nothing was reserved and nothing was spent. SDKs do not automatically retry billed POST requests."
+      "description": "A temporary, key-scoped cooldown paused this repeated failing request shape after repeated attributable provider refusals (x-nr-limit-source: repeated_failure; Retry-After carries the cooldown seconds). Other request shapes and models remain unaffected. SDK retry helpers return false for this code. Fix the underlying request or credential error before retrying. The gateway refuses the call before provider egress or a credit reservation. Automatic retries for billed POST requests are disabled by default."
     },
     "tpm_limit_exceeded": {
       "http": 429,

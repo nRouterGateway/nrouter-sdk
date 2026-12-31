@@ -130,7 +130,7 @@ async fn repeated_failure_cooldown_preserves_the_429_and_retry_after() {
         } else {
             client.chat_completions(&request).await.err()
         };
-        let Some(NRouterError::RateLimit(error)) = refused else {
+        let Some(NRouterError::RateLimit(error)) = &refused else {
             panic!("expected a rate-limit error with streaming={streaming}, got {refused:?}");
         };
         assert_eq!(error.status, Some(429));
@@ -138,6 +138,7 @@ async fn repeated_failure_cooldown_preserves_the_429_and_retry_after() {
         assert_eq!(error.message, message);
         assert_eq!(error.limit_source.as_deref(), Some("repeated_failure"));
         assert_eq!(error.retry_after, Some(60));
+        assert!(!refused.unwrap().is_retryable());
         assert!(received
             .recv()
             .unwrap()

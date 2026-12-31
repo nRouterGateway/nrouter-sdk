@@ -4,6 +4,7 @@ Newest first. One line per material change; release notes are built from these l
 
 ## 2026-12-30
 - added: `429 repeated_failed_request` uses the existing rate-limit type, with `Retry-After`, `x-nr-limit-source: repeated_failure`, and the safe gateway explanation.
+- fixed: the retry helper returns false for `repeated_failed_request` in all ten SDKs so callers can correct the failing request before sending it again.
 
 ## 2026-12-25
 - changed: updated `SKILL.md` (v1.5.0), `sub-skills/request-options.md`, `sub-skills/response-headers.md`, and `sub-skills/hardening.md` for coordinated release `3.1.9`, 19 serving routes (16 `/v1/*` + 3 `service_endpoints`), 28 response headers, 9 request headers, 56 published error codes (zero unpublished gateway debt), all 11 closed `extra_body_fields` (incl. `nrouter_tags`), all 12 guardrail-bearing POST routes, and all 10 SDKs (fixing "nine native SDKs")

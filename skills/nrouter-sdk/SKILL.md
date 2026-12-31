@@ -42,7 +42,7 @@ A new wire is `parity` (all SDKs) + `testing` (a contract test per SDK); a class
 
 Every SDK pins automatic client retries to zero on billed calls: the gateway reserves once and owns retry/failover, so a client retry is a second bill. Never mark `504 timeout`, `408 waf_body_read_timeout`, or `502 body_too_large` as retryable. SDKs wrapping a vendor client override its non-zero default — re-assert the pin with a test on any swap or upgrade.
 
-`429 repeated_failed_request` maps to the existing rate-limit type. Preserve `x-nr-limit-source: repeated_failure`, the safe error message and `Retry-After`. Applications can use the message to fix the request and the header to determine when the cooldown ends. The SDK sends each POST attempt once. Test this refusal for both ordinary and streaming calls because the gateway can reject either before streaming starts.
+`429 repeated_failed_request` maps to the existing rate-limit type. The public retry helper returns false for this code in every SDK. Preserve `x-nr-limit-source: repeated_failure`, the safe error message and `Retry-After`. Applications can use the message to fix the request and the header to determine when the cooldown ends. The SDK sends each POST attempt once. Test this refusal for both ordinary and streaming calls because the gateway can reject either before streaming starts.
 
 ### `@nrouter_ai/support-agent`
 

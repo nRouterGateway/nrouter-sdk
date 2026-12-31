@@ -233,6 +233,7 @@ test('a repeated failure cooldown surfaces its reason and retry delay without an
   let calls = 0;
   const client = new nRouter({
     apiKey: 'sk-nrouter-test',
+    maxRetries: 2,
     fetch: async () => {
       calls += 1;
       return new Response(JSON.stringify({ error: { code: 'repeated_failed_request', message } }), {
@@ -253,6 +254,8 @@ test('a repeated failure cooldown surfaces its reason and retry delay without an
   assert.equal(err.limitSource, 'repeated_failure');
   assert.equal(err.retryAfter, 60);
   assert.equal(err.message, message);
+  assert.equal(isRetryable(err), false);
+  assert.equal(err.retryable, false);
 });
 
 test('an HTTP-date Retry-After reaches the error, not just delta-seconds', async () => {

@@ -190,6 +190,7 @@ public final class NRouterException extends RuntimeException {
     public boolean isRetryable() {
         if (status == 408 || status == 504
                 || "body_too_large".equals(code)
+                || "repeated_failed_request".equals(code)
                 || "timeout".equals(code)
                 || "waf_body_read_timeout".equals(code)) {
             return false;

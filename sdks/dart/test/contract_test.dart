@@ -949,6 +949,35 @@ void main() {
       );
     });
 
+    test('the repeated failure cooldown keeps its headers and suppresses retry',
+        () async {
+      var calls = 0;
+      final mock = MockClient((request) async {
+        calls++;
+        expect(request.method, 'POST');
+        return http.Response(
+          '{"error":{"code":"repeated_failed_request","message":"check the request before trying again"}}',
+          429,
+          headers: {
+            'content-type': 'application/json',
+            'x-nr-limit-source': 'repeated_failure',
+            'retry-after': '60',
+          },
+        );
+      });
+      final client = NRouter(apiKey: 'sk-nrouter-test', httpClient: mock);
+      await expectLater(
+        client.chatCompletions({}),
+        throwsA(isA<NRouterRateLimitError>()
+            .having((e) => e.body?.status, 'status', 429)
+            .having((e) => e.body?.code, 'code', 'repeated_failed_request')
+            .having((e) => e.body?.limitSource, 'limitSource', 'repeated_failure')
+            .having((e) => e.body?.retryAfter, 'retryAfter', 60)
+            .having((e) => e.isRetryable, 'isRetryable', isFalse)),
+      );
+      expect(calls, 1);
+    });
+
     test('a bare error envelope still yields a typed error with its code',
         () async {
       // A proxy that unwraps `error` must not downgrade a typed error. Assert

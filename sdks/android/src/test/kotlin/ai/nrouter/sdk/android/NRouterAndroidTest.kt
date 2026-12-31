@@ -312,7 +312,7 @@ class NRouterAndroidTest {
     }
 
     @Test
-    fun repeatedFailureCooldownAsksToCheckTheRequestEvenWithAnOlderKotlinCore() {
+    fun repeatedFailureCooldownUsesTheSharedKotlinRetryPolicy() {
         val error = NRouterError.fromCode(
             ai.nrouter.sdk.NRouterErrorBody(
                 "This request repeatedly failed: use a supported output format.",
@@ -324,6 +324,8 @@ class NRouterAndroidTest {
         )
         assertEquals("repeated_failure", error.body?.limitSource)
         assertEquals(60L, error.body?.retryAfter)
+        assertTrue(error is NRouterError.RateLimit)
+        assertFalse(error.isRetryable)
         assertEquals(
             "This request has failed repeatedly. Check the request before trying again.",
             NRouterAndroid.formatUserMessage(error),

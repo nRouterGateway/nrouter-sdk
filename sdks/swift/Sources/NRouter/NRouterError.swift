@@ -181,7 +181,8 @@ public enum NRouterError: Error, Equatable {
             return false
         }
         if let code = body?.code,
-           code == "body_too_large" || code == "timeout" || code == "waf_body_read_timeout" {
+           code == "body_too_large" || code == "timeout"
+               || code == "waf_body_read_timeout" || code == "repeated_failed_request" {
             return false
         }
         if let status = body?.status, status == 425 {

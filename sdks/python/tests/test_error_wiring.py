@@ -23,6 +23,7 @@ import pytest
 
 from nroutersdk import (
     AsyncnRouter,
+    is_retryable,
     nRouterAuthenticationError,
     nRouterCreditError,
     nRouterError,
@@ -97,6 +98,7 @@ def test_a_429_reports_the_measured_limit_source_not_a_guess():
         with pytest.raises(nRouterRateLimitError) as caught:
             chat(c)
     assert caught.value.limit_source == "budget"
+    assert is_retryable(caught.value)
 
 
 def test_repeated_failure_cooldown_exposes_reason_and_wait_without_retrying():
@@ -122,6 +124,7 @@ def test_repeated_failure_cooldown_exposes_reason_and_wait_without_retrying():
     assert caught.value.limit_source == "repeated_failure"
     assert caught.value.retry_after == 60
     assert str(caught.value) == message
+    assert not is_retryable(caught.value)
 
 
 def test_a_402_budget_exceeded_code_wires_to_budget_exceeded_error():

@@ -1933,6 +1933,23 @@ class ContractTest {
         assertEquals("key", send429.limitSource)
         assertTrue(send429.isRetryable)
 
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(429)
+                .setHeader("content-type", "application/json")
+                .setHeader("Retry-After", "60")
+                .setHeader("x-nr-limit-source", "repeated_failure")
+                .setBody("""{"error":{"code":"repeated_failed_request","message":"check the request before trying again"}}"""),
+        )
+        val cooldown = assertFailsWith<NRouterError.RateLimit> {
+            client.chatCompletions(JSONObject().put("model", "openai/gpt-5.4-nano"))
+        }
+        assertEquals(429, cooldown.body?.status)
+        assertEquals("repeated_failed_request", cooldown.body?.code)
+        assertEquals("repeated_failure", cooldown.limitSource)
+        assertEquals(60L, cooldown.retryAfter)
+        assertFalse(cooldown.isRetryable)
+
         // 2. Buffered send() — 503 with Retry-After: 1
         server.enqueue(
             MockResponse()

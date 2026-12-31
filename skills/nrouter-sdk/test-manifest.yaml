@@ -6,13 +6,14 @@ assertions:
     description: >-
       The Rust SDK surfaces a gateway cooldown as a typed 429 for both
       ordinary and streaming chat requests. The error preserves the
-      repeated_failed_request code, message, limit source and Retry-After.
+      repeated_failed_request code, message, limit source and Retry-After
+      and reports false from the identical-request retry helper.
     severity: high
     tier: contract
     invariant: true
     links:
       flow: sub-skills/hardening.md
-      code: sdks/rust/src/http.rs
+      code: sdks/rust/src/errors.rs
       test: sdks/rust/tests/http_path.rs
   - id: SDK_STREAM_GUARDRAIL_TYPED_01
     requirements: [SDK-10, SDK-12]

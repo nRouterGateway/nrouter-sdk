@@ -286,7 +286,12 @@ impl NRouterError {
             // or body_too_large (deterministic oversized upstream response).
             if matches!(
                 body.code.as_deref(),
-                Some("timeout" | "waf_body_read_timeout" | "body_too_large")
+                Some(
+                    "timeout"
+                        | "waf_body_read_timeout"
+                        | "body_too_large"
+                        | "repeated_failed_request"
+                )
             ) || matches!(body.status, Some(408 | 504))
             {
                 return false;

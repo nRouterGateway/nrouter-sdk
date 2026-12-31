@@ -205,6 +205,10 @@ test_that("repeated failure cooldown exposes its measured source and wait", {
   expect_equal(cond$code, "repeated_failed_request")
   expect_equal(cond$limit_source, "repeated_failure")
   expect_equal(cond$retry_after, 60)
+  expect_false(nrouter_is_retryable(cond))
+  expect_true(nrouter_is_retryable(nrouter_condition(
+    "Slow down", code = "rate_limit_exceeded", status = 429L
+  )))
 })
 
 test_that("an unknown code is never reclassified", {

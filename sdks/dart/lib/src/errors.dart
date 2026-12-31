@@ -202,6 +202,7 @@ sealed class NRouterError implements Exception {
     if (status == 408 ||
         status == 504 ||
         code == 'body_too_large' ||
+        code == 'repeated_failed_request' ||
         code == 'timeout' ||
         code == 'waf_body_read_timeout') {
       return false;

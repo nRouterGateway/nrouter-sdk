@@ -153,9 +153,10 @@ to add money is a wrong answer delivered confidently.
 | `ErrOther` | `model_denied_by_org`, `model_denied_by_team`, `model_denied_by_key`, `model_not_on_key_host`, `host_not_allowed_for_key`, `key_model_not_allowed`, `org_web_search_disabled`, `not_found`, `byok_credential_unavailable`, `body_too_large`, `timeout`, anything newer than this SDK | 403 / 404 / 409 / 502 / 504 / — |
 | `ErrTransport` | never reached the gateway | — |
 
-`IsRetryable()` is true only for `ErrRateLimit`, `ErrService` and `ErrTransport`. Every
-other condition names something permanent, where a retry burns quota and cannot
-change the answer.
+`IsRetryable()` is advisory. In general it returns true for transient rate-limit,
+service and transport errors, and for HTTP 425. For `repeated_failed_request`, it
+returns false. Correct the request or credential before trying again, and use
+`RetryAfter` to see how long the cooldown lasts.
 
 ## Streaming
 
