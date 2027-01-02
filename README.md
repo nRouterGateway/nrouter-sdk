@@ -396,6 +396,12 @@ not itself the register of which ones exist.
 
 Official SDKs parse these headers—including `x-nr-model-deprecated` and `x-nr-deprecation-notice`—into typed response metadata (for example `client.last_response` in Python or `res.meta` / `Response.Meta` in the other SDKs); raw HTTP clients read them directly from response headers.
 
+### Continue with paid credits
+
+For a direct Promo model, surface `pot_spend_limit_exceeded` (429) or `insufficient_promo_credit` (402) to the caller with the gateway message. Those refused calls spend $0. The 429 includes the reset wait in `Retry-After`. If the message offers paid fallback, a workspace Owner can top up purchased credits, and an Owner or Org Admin can enable **Paid fallback for promotional models** in **Settings → Privacy**. Retry on a standard virtual key once the workspace is funded and has opted in. A promo-only key cannot use purchased credits. If the message does not offer paid fallback, follow the reason it provides.
+
+On success, show that purchased credits funded the request when `x-nr-funding-source` is `credits` and `x-nr-pot-fallback` is present. For example, `window_day` means the daily promo window was full. Remaining promo credit is still used first when eligible. Inference calls cannot change the workspace’s billing consent. See the [JavaScript](sdks/js/docs/errors.md#continue-with-paid-credits) and [Python](sdks/python/README.md#continue-with-paid-credits) examples.
+
 ---
 
 ## Error Codes

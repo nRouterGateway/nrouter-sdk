@@ -12,6 +12,10 @@ try {
   await client.nr.chat({ model, prompt });
 } catch (err) {
   if (err instanceof nRouterGuardrailBlockedError) return refuse(err.message);
+  if (err instanceof nRouterError &&
+      (err.code === 'pot_spend_limit_exceeded' || err.code === 'insufficient_promo_credit')) {
+    return refuse(err.message);
+  }
   if (isRetryable(err)) return backoffAndRetry(err.retryAfter);
   throw err;
 }
@@ -89,6 +93,38 @@ retry improves. This is why a rejected option throws a configuration error rathe
 than something transient-looking.
 
 An aborted request is never retryable, however it was aborted.
+
+## Continue with paid credits
+
+Show promo funding refusals before generic rate-limit recovery. Let the caller
+read the original gateway message, which explains whether paid fallback is
+available or when the promo window resets. If fallback is offered, the workspace
+needs purchased credits, **Paid fallback for promotional models** enabled in
+**Settings → Privacy**, and a standard virtual key. Ask the caller to retry once
+those steps are complete.
+
+```ts
+import { nRouter, nRouterError } from '@nrouter_ai/sdk';
+
+const client = new nRouter({ maxRetries: 0 });
+const model = process.env.NROUTER_PROMO_MODEL;
+if (!model) throw new Error('Set NROUTER_PROMO_MODEL to an eligible Promo chat model.');
+
+try {
+  const result = await client.nr.chat({ model, prompt: 'Say hello.' });
+  if (result.meta.fundingSource === 'credits' && result.meta.potFallback) {
+    console.info('Purchased credits funded this request.', result.meta.potFallback);
+  }
+} catch (error) {
+  if (error instanceof nRouterError &&
+      (error.code === 'pot_spend_limit_exceeded' || error.code === 'insufficient_promo_credit')) {
+    console.warn(error.message);
+    if (error.retryAfter != null) console.warn(`Promo window resets in ${error.retryAfter}s.`);
+  } else {
+    throw error;
+  }
+}
+```
 
 ## Fields worth logging
 
