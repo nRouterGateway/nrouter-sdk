@@ -324,9 +324,9 @@ with nRouter() as client:
     except nRouterGuardrailBlockedError as e:
         print(f"Blocked by guardrail: {e}")
     except nRouterCreditError as e:
-        print(f"Insufficient credits: {e}")
+        print(f"Credit request refused: {e}")
     except nRouterRateLimitError as e:
-        print(f"Rate limit exceeded: {e}")
+        print(f"Request limit reached: {e}")
     except nRouterAuthenticationError as e:
         print(f"Invalid API key: {e}")
     except nRouterNotFoundError as e:
@@ -335,6 +335,33 @@ with nRouter() as client:
         print(f"Gateway service unavailable: {e}")
     except nRouterError as e:
         print(f"General nRouter error: {e}")
+```
+
+### Continue with paid credits
+
+Handle promo funding refusals separately from ordinary rate limits. Show the
+gateway message. If it offers paid fallback, the workspace needs purchased
+credits, **Paid fallback for promotional models** enabled in **Settings → Privacy**,
+and a standard virtual key. Ask the caller to retry once those steps are complete.
+
+```python
+import os
+
+from nroutersdk import nRouter, nRouterError
+
+with nRouter(max_retries=0) as client:
+    try:
+        response = client.chat.completions.create(
+            model=os.environ["NROUTER_PROMO_MODEL"],  # An eligible Promo chat model
+            messages=[{"role": "user", "content": "Say hello."}],
+        )
+        meta = client.last_response
+        if meta and meta.funding_source == "credits" and meta.pot_fallback:
+            print(f"Purchased credits funded this request ({meta.pot_fallback}).")
+    except nRouterError as error:
+        if error.code not in {"pot_spend_limit_exceeded", "insufficient_promo_credit"}:
+            raise
+        print(error)
 ```
 
 | Exception | Code(s) | HTTP |
